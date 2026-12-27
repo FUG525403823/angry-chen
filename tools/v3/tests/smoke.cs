@@ -27,6 +27,50 @@ internal static class RoomTest
             Thread.Sleep(3);
         }
     }
+    static void VerifySecondRoom(IPEndPoint endpoint, OnlineServer online)
+    {
+        // A real player may leave a long fight, then recreate or join a room in
+        // the same process. A sample from the old room must never poison the first
+        // loadout (and every retransmission with it) on the new room's timeline.
+        foreach (var session in team) session?.Dispose();
+        team = new Session[2];
+        var sawOffline = new bool[2];
+        var oldPose = new Sample { Seen = 150 * Data.Hz, Yaw = 130, Pitch = -17, X = -1, Held = Held.Aim };
+        for (int i = 0; i < team.Length; ++i) {
+            var s = team[i] = new Session(endpoint, "陈sir", i == 0 ? 0 : team[0].Code, Mode.Endless, 0, 0, Now, online);
+            s.Snapshot = state => {
+                var mate = state.Players[1 - s.Slot];
+                if (mate.Present && !mate.Online) sawOffline[s.Slot] = true;
+            };
+            Until(() => s.Connected);
+            s.Press(Op.Loadout, oldPose, i + 1);
+            s.Press(Op.Loadout, oldPose, 9 + i);
+            s.Press(Op.Loadout, oldPose, 17 + i);
+            s.Press(Op.Loadout, oldPose, 80);
+            s.Press(Op.Loadout, oldPose, 88);
+            if (i == 0) { double joining = Now + .65; Until(() => Now >= joining); }
+        }
+        double checkAt = Now + 4.5;
+        Until(() => Now >= checkAt, 5);
+        foreach (var s in team) {
+            Console.WriteLine("Recreate seat=" + s.Slot + " peerOnline=" + s.State.Players[1 - s.Slot].Online +
+                " ack=" + s.State.Ack + " reconnects=" + s.Reconnections + " sawPeerOffline=" + sawOffline[s.Slot]);
+        }
+        foreach (var s in team) {
+            if (sawOffline[s.Slot] || s.Reconnections != 0 || s.State.Ack != 5 || s.Me.Tool != s.Slot + 1 ||
+                !s.Me.Online || !s.State.Players[1 - s.Slot].Online)
+                throw new Exception("a previous match blocked the new lobby");
+            s.Press(Op.Ready, oldPose, 1);
+        }
+        Until(() => Array.TrueForAll(team, s => s.State.Phase == Phase.Loading));
+        foreach (var s in team) s.Press(Op.Loaded, default);
+        Until(() => Array.TrueForAll(team, s => s.State.Phase == Phase.Fight));
+        foreach (var s in team) s.Press(Op.Fire, oldPose);
+        Until(() => Array.TrueForAll(team, s => s.Me.Shots == 1));
+        foreach (var s in team) s.Press(Op.Extract, oldPose, 1);
+        Until(() => Array.TrueForAll(team, s => s.State.Result == Outcome.Evacuated));
+        Console.WriteLine("REMIX recreate PASS both seats connected, loadout, fire and evacuation");
+    }
     static void VerifyHostTimeout(IPEndPoint endpoint, OnlineServer online)
     {
         // Withhold all traffic from the creator until the reservation has expired.
@@ -140,6 +184,7 @@ internal static class RoomTest
             team[0].Dispose(); team[0] = null;
             Until(() => team[1].State.Host == 1);
             Console.WriteLine("REMIX UDP PASS 4 players, loadouts, map ack, " + shots + " shots, " + hits + " hits, dash, reconnect and host migration");
+            VerifySecondRoom(endpoint, online);
             if (timeoutTest) VerifyHostTimeout(endpoint, online);
         }
         catch (Exception ex)

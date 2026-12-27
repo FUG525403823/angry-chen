@@ -362,7 +362,6 @@ namespace Ac.Remix
             }
             int gun=cycle==0?1:cycle==1?0:2;
             int t=s.Elapsed%285;
-            pose.Seen=session.Seen;
             pose.Pitch=-2;if(s.Elapsed<=104) pose.Yaw=0;
             // Strafe across the open lane while examining the weapons. Aim back
             // into the arena if a charging enemy knocks us towards a fence.
@@ -392,7 +391,6 @@ namespace Ac.Remix
         void Pilot()
         {
             var p=session.Me;
-            pose.Seen=session.Seen;
             if(p.Hp<=0) { pose.Held=Held.Use; return; }
             float best=float.MaxValue;
             Sheep victim=default;

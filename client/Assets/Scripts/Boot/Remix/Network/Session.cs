@@ -116,8 +116,12 @@ namespace Ac.Remix
         public bool Press(Op kind, Sample pose, int value = 0)
         {
             if (!received || Resuming || disposed) return false;
+            // Only this session owns its clock. A recycled camera sample can
+            // point thousands of ticks into the future of a newly created room.
+            // Stamp once at capture, then retransmit that immutable edge.
+            if (State.Phase != Phase.Fight) pose = default;
             pose.Phase = State.Epoch;
-            if (pose.Seen == 0) pose.Seen = Seen;
+            pose.Seen = Seen;
             nextSend = 0;
             return input.Press(kind, pose, value);
         }
@@ -144,6 +148,7 @@ namespace Ac.Remix
             }
             if (!received || now < nextSend) return;
             nextSend = now + (State.Phase == Phase.Fight ? .019 : .09);
+            if (State.Phase != Phase.Fight) pose = default;
             pose.Seen = Seen; pose.Phase = State.Epoch;
             input.Write(output, token, pose);
             Flush();

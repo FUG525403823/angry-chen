@@ -55,6 +55,8 @@ namespace Ac.Remix
         Session session;
         int request;
         uint shownEpoch, prepared;
+        int offlineSeats;
+        bool recovering;
         string error;
         Page page;
         public string Address, Nick;
@@ -138,6 +140,8 @@ namespace Ac.Remix
         {
             session?.Dispose(); session=null;
             launcher?.Dispose(); launcher=null;
+            pose=default;
+            offlineSeats=0; recovering=false;
             prepared=shownEpoch=trackedRun=recordedRun=0;
         }
         public void Leave(string reason=null)
@@ -169,8 +173,10 @@ namespace Ac.Remix
             bool offline=Testing && SimulateOutage();
             if(!offline) session?.Poll(now);
             if(session!=null && session.Error!=null) { Leave(session.Error); return; }
-            if (session!=null && session.Connected && session.State.Epoch!=shownEpoch)
-                Transition(session.State);
+            if (session!=null && session.Connected) {
+                if(session.State.Epoch!=shownEpoch) Transition(session.State);
+                if(!Solo) ObserveLink();
+            }
             if (session==null || !session.Connected || session.State.Phase==Phase.Lobby)
             {
                 Compose(view,hero,heroMap,Clock,false);
@@ -197,6 +203,18 @@ namespace Ac.Remix
                 page==Page.Pause || page==Page.Settings ? 0:.16f;
             audioRig.UpdateMusic(scenery.Map,activity,Mathf.Min(Time.unscaledDeltaTime,.08f));
             ui.Refresh(this,page,view);
+        }
+        // Record changes only. No nicknames, room codes, addresses or credentials.
+        void ObserveLink()
+        {
+            var s=session.State;
+            int missing=0;
+            for(int i=0;i<s.Players.Length;++i)
+                if(s.Players[i].Present && !s.Players[i].Online) missing|=1<<i;
+            if(offlineSeats==missing && recovering==session.Resuming) return;
+            offlineSeats=missing; recovering=session.Resuming;
+            Debug.Log("[remix] link phase="+s.Phase+" run="+s.Run+" tick="+s.Tick+
+                " ack="+s.Ack+" recovering="+recovering+" offlineMask="+missing);
         }
         // A reconnect can jump from a vote to the next fight. Always assemble
         // that map even if the loading snapshot belonged to the missing interval.

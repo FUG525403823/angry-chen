@@ -109,7 +109,6 @@ namespace Ac.Remix
                 return;
             }
             if (!Application.isFocused || session.Resuming || proof!=null) return;
-            pose.Seen=session.Seen;
             pose.X=HeldKey(Bind.Right)-HeldKey(Bind.Left);
             pose.Z=HeldKey(Bind.Forward)-HeldKey(Bind.Back);
             if (Down(Bind.Extract) && session.State.Mode==Mode.Endless)
