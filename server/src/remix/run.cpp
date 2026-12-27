@@ -114,7 +114,8 @@ void Run::fight() {
   constexpr int duration[] = {75,105,100,105,125,150};
   change(Phase::Fight, duration[static_cast<int>(goal)] * kHz);
   spawned = slain = bossHp = bossMax = picked = progress = carried = 0;
-  formations = escorts = cooling = 0;
+  formations = escorts = cooling = combo = chainClock = 0;
+  for (auto& member : players) member.bounce = 0;
   contested = false;
   quota = (bossRound() ? 16 : 32) + (team - 1) * 17;
   required = quota;

@@ -26,7 +26,7 @@ struct Member {
   Inbox input{};
   Fighter body{};
   std::array<int,3> offer{};
-  int loot = -1, channel = 0;
+  int loot = -1, channel = 0, bounce = 0;
   int choice = -1, vote = -1, revive = 0, target = -1, rescues = 0;
   int tool = 0, toolLock = 0, pingLock = 0, lastHit = 0;
   std::uint32_t cards = 0;
@@ -51,6 +51,7 @@ struct Run {
   Vec objective{}, ping{};
   int pingTime = 0, pingOwner = 0, cooling = 0;
   bool contested = false;
+  int combo = 0, chainClock = 0;
   Tick now = 0, epoch = 1, instance = 0, runId = 0, eventId = 0;
   std::uint32_t seed = 1;
   bool paused = false, local = false;
@@ -90,6 +91,7 @@ struct Run {
   void evacuate();
   void volcano();
   void market();
+  void pinball();
   bool frozen(Vec at) const {
     return map == 3 && std::abs(std::abs(at.x)-13) < 5 && std::abs(std::abs(at.z)-10) < 3;
   }

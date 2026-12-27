@@ -40,6 +40,7 @@ namespace Ac.Remix
                 case 1: Fairground(); break;
                 case 2: Volcano(); break;
                 case 3: Market(); break;
+                case 4: Pinball(); break;
                 default: Ranch(); break;
             }
         }

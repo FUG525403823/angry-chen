@@ -9,6 +9,7 @@ namespace Ac.Remix
         Transform tide, warning, steam;
         public void Effects(State s)
         {
+            if(Map==4) DisplayScore(s.Score);
             if(Map!=2) return;
             int t=s.Elapsed%850;
             tide.gameObject.SetActive(s.Cooling==0 && t>=575);

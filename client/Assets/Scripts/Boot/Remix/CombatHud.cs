@@ -93,7 +93,7 @@ namespace Ac.Remix
             ammo.color=p.Ammo[p.Gun]==0?Coral:Paper;
             dash.text="空格  闪避  "+Cool(p.DashLock);
             tool.text="G  急救  "+Cool(p.ToolLock);
-            score.text="击杀 "+p.Kills+"     得分 "+s.Score;
+            score.text=(s.Combo>0?"弹射 ×"+s.Combo:"击杀 "+p.Kills)+"     得分 "+s.Score;
             string hint=s.Elapsed<350?Data.Maps[s.Map].Tip:"";
             GoalHint(game,view,ref hint);
             if (s.Escorts>0) hint="击倒标记护卫解除护盾，获得弹药与治疗";

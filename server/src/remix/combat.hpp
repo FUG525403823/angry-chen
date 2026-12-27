@@ -28,6 +28,7 @@ struct Sheep {
   int elite = 0, timer = 0, cooldown = 0, slow = 0, burn = 0, mark = 0;
   int killer = -1, flashes = 0;
   bool shielded = false, escort = false;
+  int bounce = 0;
   Intent state = Intent::Chase;
   History history{};
   bool boss() const { return breed == Breed::Boss; }

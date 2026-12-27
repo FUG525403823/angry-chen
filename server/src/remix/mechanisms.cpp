@@ -21,6 +21,7 @@ void Run::mechanisms() {
     case 1: carnival(); break;
     case 2: volcano(); break;
     case 3: market(); break;
+    case 4: pinball(); break;
     default: break;
   }
 }
@@ -107,6 +108,48 @@ void Run::volcano() {
     if (players[i].present && hot(players[i].body.at)) wound(i,9,players[i].body.at);
   for (auto& s : herd)
     if (hot(s.at) && !s.boss() && !s.shielded) { s.hp -= 34; s.burn = 32; }
+}
+
+void Run::pinball() {
+  if (chainClock > 0 && --chainClock==0) combo=0;
+  const float angle = 18.f + 31.f * std::sin(static_cast<float>(elapsed) * .052f);
+  auto contact = [&](Vec at,float radius) {
+    for(const auto& b:layout().boxes) {
+      if(b.material!=11) continue;
+      const Vec gap=at-b.center;
+      if (gap.len() < radius+2.06f) return gap.unit()*17.f;
+    }
+    for (int sign : {-1,1}) {
+      const float k = static_cast<float>(sign);
+      const Vec axis=forward(-k*(90.f-angle));
+      const auto d = at - Vec{k*12,-15};
+      const Vec gap = d - axis * std::clamp(d.dot(axis),0.f,7.4f);
+      if (gap.len() < radius+.52f) return Vec{-k*6.9f,18};
+    }
+    return Vec{};
+  };
+  for(int i=0;i<4;++i) {
+    auto& p=players[i];
+    if(!p.present || !p.online || p.body.hp<=0) continue;
+    if (p.bounce>0) {--p.bounce; continue;}
+    const auto impulse=contact(p.body.at,.38f);
+    if(impulse.len()<1) continue;
+    p.body.force=impulse*1.55f;
+    p.bounce=25;
+    event(Fx::Dodge,i,p.body.at);
+  }
+  for(auto& s:herd) {
+    if (s.bounce>0) {--s.bounce;continue;}
+    const auto impulse=contact(s.at,s.radius);
+    if(impulse.len()<1) continue;
+    s.impulse=impulse*1.6f;
+    s.bounce=21;
+    if(!s.shielded) s.hp-=48;
+    combo=std::min(combo+1,15);
+    chainClock=150;
+    score+=combo*50;
+    event(Fx::Hazard,0,s.at,{},48);
+  }
 }
 
 void Run::market() {

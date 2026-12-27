@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0x63ac91afu;
+inline constexpr std::uint32_t kContent = 0xdae65e58u;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -67,11 +67,23 @@ inline constexpr std::array<Box, 10> kBoxes3{{
   {{0, 3}, {1.28f, 1.42f}, 1.83f, 10},
   {{0, -6}, {1.25f, 1.58f}, 1.8f, 10},
 }};
-inline constexpr std::array<MapInfo, 4> kMaps{{
+inline constexpr std::array<Box, 9> kBoxes4{{
+  {{-10, -6}, {1.32f, 1.32f}, 1.5f, 11},
+  {{10, -6}, {1.32f, 1.32f}, 1.5f, 11},
+  {{-11, 7}, {1.32f, 1.32f}, 1.5f, 11},
+  {{11, 7}, {1.32f, 1.32f}, 1.5f, 11},
+  {{-4, 12}, {1.27f, 1.27f}, 1.5f, 11},
+  {{4, 12}, {1.27f, 1.27f}, 1.5f, 11},
+  {{-17, 0}, {1.52f, 3.6f}, 1.72f, 12},
+  {{17, 0}, {1.52f, 3.6f}, 1.72f, 12},
+  {{0, -4}, {1.37f, 1.37f}, 1.61f, 11},
+}};
+inline constexpr std::array<MapInfo, 5> kMaps{{
   {1, 24, kBoxes0, {{{0, -16}, {5, -8}, {0, 0}, {-1, 8}, {0, 17}}}, {{{0, 0}, {-15, -5}, {15, -12}, {-13, 14}, {14, 13}}}},
   {2, 24, kBoxes1, {{{0, -16}, {-4, -7}, {-6, 1}, {0, 8}, {0, 17}}}, {{{-6, 1}, {-16, -9}, {15, -12}, {-12, 14}, {15, 11}}}},
   {3, 24, kBoxes2, {{{0, -16}, {-3, -8}, {1, 0}, {1, 9}, {0, 17}}}, {{{1, 0}, {-12, -6}, {12, -8}, {-15, 13}, {13, 8}}}},
   {1, 24, kBoxes3, {{{0, -16}, {-5, -8}, {-4, 0}, {-4, 8}, {0, 17}}}, {{{-4, 0}, {-14, -10}, {13, -10}, {-13, 11}, {14, 11}}}},
+  {2, 24, kBoxes4, {{{0, -16}, {5, -8}, {4, 0}, {2, 8}, {0, 18}}}, {{{0, 2}, {-14, -12}, {14, -12}, {-14, 14}, {14, 14}}}},
 }};
 inline constexpr int kCards = 10;
 }  // namespace ac::remix

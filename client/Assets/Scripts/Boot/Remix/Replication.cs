@@ -92,7 +92,7 @@ namespace Ac.Remix
         public Outcome Result;
         public int Map, Difficulty, Host, Team, Stage, Wave, Time, Elapsed, Played;
         public bool Paused, Contested;
-        public int Cooling;
+        public int Cooling, Combo;
         public int Quota, Slain, Progress, Required, Integrity, Score, Carried, Picked, Escorts, PingTime, PingOwner;
         public Point Objective, Ping;
         public readonly Player[] Players = { new Player(), new Player(), new Player(), new Player() };
@@ -106,7 +106,7 @@ namespace Ac.Remix
             Map = r.Byte(); Difficulty = r.Byte(); Host = r.Byte(); Team = r.Byte(); Paused = r.Byte() != 0;
             Stage = r.Byte(); Wave = r.U16(); Time = (int)r.U32(); Elapsed = (int)r.U32(); Played = (int)r.U32();
             Quota = r.U16(); Slain = r.U16(); Progress = (int)r.U32(); Required = (int)r.U32();
-            Cooling = r.U16(); Contested = r.Byte()!=0;
+            Combo = r.Byte(); Cooling = r.U16(); Contested = r.Byte()!=0;
             Integrity = r.U16(); Score = (int)r.U32(); Objective = r.Pos();
             Carried = r.Byte(); Picked = r.Byte(); Escorts = r.Byte(); PingTime = r.U16(); PingOwner = r.Byte(); Ping = r.Pos();
             foreach (var p in Players) p.Read(r);

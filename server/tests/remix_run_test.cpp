@@ -328,3 +328,22 @@ AC_TEST(remix_market_opposite_carts_and_frozen_tiles) {
   r.market();
   AC_CHECK(r.herd[0].slow>0);
 }
+
+AC_TEST(remix_pinball_chain_times_out_and_bumpers_have_a_cooldown) {
+  auto r=team(1); r.map=4;
+  auto& p=r.players[0].body;
+  p.at={-10,-8};
+  r.spawn(Breed::Wool,{10,-8});
+  r.spawn(Breed::Wool,{-11,9});
+  r.pinball();
+  AC_CHECK(r.combo==2 && r.score==150 && p.force.z<0);
+  AC_CHECK(r.herd[0].hp<86);
+  r.pinball();
+  AC_CHECK_EQ(r.score,150);
+  r.herd.clear();
+  for (int i=0;i<150;++i) r.pinball();
+  AC_CHECK_EQ(r.combo,0);
+  p.at={-12,-15};r.players[0].bounce=0;
+  r.pinball();
+  AC_CHECK(p.force.z>0);
+}

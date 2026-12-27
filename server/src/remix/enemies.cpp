@@ -61,6 +61,14 @@ void Run::attack(Sheep& s, int slot) {
   if (s.state == Intent::Rush) {
     const Vec delta = s.heading * ((big ? 22.f : 17.f) / kHz);
     if (!arena().free(s.at + delta, s.radius)) {
+      if (big && map == 4 && s.timer > 12 && s.bounce == 0) {
+        const auto edge = s.at + delta;
+        if (!arena().free({edge.x,s.at.z},s.radius)) s.heading.x *= -1;
+        if (!arena().free({s.at.x,edge.z},s.radius)) s.heading.z *= -1;
+        s.bounce = 7;
+        event(Fx::Crash,slot,s.at,{},0);
+        return;
+      }
       s.state = Intent::Dizzy;
       s.timer = big ? 112 : 80;
       if (!s.shielded) s.hp -= big ? 190 : 80;
