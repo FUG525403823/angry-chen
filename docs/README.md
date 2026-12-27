@@ -1,13 +1,13 @@
 # 文档地图
 
-[重制路线与阶段验证](v3.md)
+[试玩与操作](v3-start.md) · [重制路线与阶段验证](v3.md) · [构建与验证](../README.md#从源码构建) · [真人试玩记录](evidence/v3-playtest.md)
 
-## 完整增强方案
+## 早期增强方案与旧版资料
 
 - [玩法、Roguelite、UI/交互与防回归计划](enhancement-plan.md)
 - [P0基线复测与框架加固证据](evidence/enhancement-p0.md)
 - [P0接续小包：依赖摘要契约与当前复测](evidence/enhancement-resume.md)
-- [证据索引：当前 P1/P0/v2 验收与 fixtures](evidence/README.md)
+- [证据索引与历史验收](evidence/README.md)
 - [v1 冻结实现恢复说明](evidence/v1-frozen-reference.md)
 
 本目录是《愤怒的陈sir vs 发疯的羊群》**v2（C++ 权威服务器 + Unity 客户端）**的全部施工依据。按顺序读、按顺序做，不需要额外的口头上下文。

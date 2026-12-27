@@ -5,6 +5,40 @@ namespace Ac.Remix
 {
     internal sealed partial class GearMesh
     {
+        void Accelerator()
+        {
+            // Broad heat fins and a chevron distinguish the rapid-fire receiver.
+            Plate(44,4,Dark,(-58,-10),(-47,19),(16,19),(30,-1),(17,-12));
+            Plate(48,1,Brass,(-54,-8),(-44,15),(-36,15),(-45,-8));
+            for(int j=0;j<4;j++) {
+                Rib(50,3,-28+j*12,5,24,7,Steel,23);
+                Rib(53,3,-28+j*12,3,12,4,Heat,23);
+            }
+            for(int j=0;j<3;j++) Lathe(7,387+j*12,393+j*12,26,26,j==1?Brass:coat);
+            Box(0,39,-26,70,12,54,Quiet,3);
+        }
+        void RangeKit()
+        {
+            // Reinforced fore-end, tapered muzzle shroud and indexed side dial.
+            Lathe(7,479,502,34,35,Steel);
+            Lathe(7,502,529,35,34,Quiet);
+            Lathe(7,525,532,36,36,Brass);
+            for(int i=0;i<4;i++) Rib(34,7,489+i*10,4,15,5,Deep,-14);
+            for(int side=-1;side<=1;side+=2) {
+                Link(P(side*32,-32,194),P(side*32,-32,310),18,16,Steel,4);
+                Link(P(side*41,-32,211),P(side*41,-32,300),4,5,Brass,1);
+                V Knob(float x) => P(side*x,89,72);
+                Tube(Knob(35),Knob(48),15,15,Dark);
+                Tube(Knob(48),Knob(52),16,14,Brass);
+                Tube(Knob(52),Knob(54),11,11,Void);
+                Tube(Knob(54),Knob(55),5,5,Glass,8);
+                for(int i=0;i<8;i++) {
+                    V pos=Knob(51)+Quaternion.AngleAxis(45*i,V.right)*V.up*.014f;
+                    Tube(pos,pos+V.right*side*.002f,1.8f,1.8f,Deep,6);
+                }
+            }
+        }
+
         void Drum()
         {
             // A scalloped cast rim, visible round windows, inset spokes and
@@ -73,6 +107,9 @@ namespace Ac.Remix
                 Lathe(81,-83,-80,5.3f,5.3f,Void,20*s);
                 Lathe(81,-84,-83,3.5f,3.5f,Glass,20*s);
             }
+            // The front blade sits on a dovetail that follows the moving slide.
+            Box(0,55,136,25,11,33,Steel,3);
+            Box(0,62,137,20,8,26,Dark,2);
             Box(0,73,137,14,21,24,Quiet,3);
             Box(0,83,137,9,7,12,Heat,2);
             if(mod==3) {

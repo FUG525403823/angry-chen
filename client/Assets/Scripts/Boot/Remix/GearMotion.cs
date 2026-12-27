@@ -33,7 +33,11 @@ namespace Ac.Remix
                 Hull(coat,(151,38,-55,-9,11),(171,51,-66,4,12),(299,51,-66,4,13),(318,37,-48,-2,10));
                 for(int j=0;j<9;++j) Box(0,-35,179+14*j,106,67,10,Rubber,4);
                 Rib(52,-18,234,6,14,98,Dark);
-                Rib(55,-18,234,3,6,80,trim);
+                if(mod==3) {
+                    Rib(55,-18,234,3,6,80,Deep);
+                    for(int j=0;j<5;j++) Rib(56,-18,198+j*18,4,12,8,Brass,-18);
+                    Rib(54,-33,295,6,50,12,trim);
+                } else Rib(55,-18,234,3,6,80,trim);
                 Rib(54,-28,173,5,53,13,Brass);
             }
         }
@@ -49,18 +53,42 @@ namespace Ac.Remix
                     Box(0,-181,132,59,23,75,Rubber,5,-13);
                     Box(0,-72,107,53,7,67,Brass,2,-13);
                 }
+                // Top cartridge is exposed when the magazine clears the receiver.
+                Lathe(-46,76,116,9,9,Brass);
+                Lathe(-46,116,132,9,3,Pin);
+                Lathe(-46,74,78,10,10,Edge);
             } else if(gun==0) {
                 Box(0,-109,-46,34,86,36,Dark,5,17);
-                if(mod==2) Box(0,-161,-61,42,63,49,Steel,4,17);
+                Rib(17,-96,-42,3,48,25,Steel,17);
+                for(int i=0;i<4;i++) Rib(19,-77-i*11,-37-i*3,2,4,14,Brass,17);
+                Lathe(-65,-50,-31,7,7,Brass);
+                Lathe(-65,-31,-23,7,3,Pin);
+                if(mod==2) {
+                    Box(0,-161,-61,42,63,49,Steel,4,17);
+                    Rib(21,-166,-62,3,36,42,Dark,17);
+                    for(int i=0;i<4;i++) Rib(23,-155-i*7,-59-i*2,3,4,35,Brass,17);
+                }
                 Box(0,mod==2?-189:-148,mod==2?-70:-58,53,15,63,coat,4,17);
                 Box(0,mod==2?-197:-155,mod==2?-72:-60,52,9,63,Dark,3,17);
             } else {
                 Lathe(-47,85,156,12,12,0xe7382a);
                 Lathe(-47,78,91,13,13,Brass);
+                Lathe(-47,76,80,14,14,Edge);
+                Lathe(-47,144,153,12.6f,12.6f,trim);
+                Lathe(-47,153,157,12,9,Dark);
             }
         }
-        void Sleeve(V wrist,V fore,V elbow) {
-            V axis=(elbow-fore).normalized;
+        // The glove follows its prop. The cuff and sleeve pivot independently
+        // around the heel of the glove, with their local Z towards the elbow.
+        public static V Wrist(int gun,bool left)
+        {
+            if(!left) return P(39,gun==0?-111:-123,-68);
+            return gun==0?P(-41,-132,-47):gun==2?P(-85,-89,226):P(-72,-77,203);
+        }
+        void Sleeve(bool left) {
+            V axis=V.forward, wrist=V.zero, fore=P(0,0,left?154:140), elbow=P(0,0,690);
+            a.Ball(V.zero,P(41,40,41),Rubber,14,8);
+
             Tube(fore,elbow,60,84,0x42d4158);
             Tube(fore,fore+axis*.046f,65,68,0x43e5867);
             Tube(fore+axis*.047f,fore+axis*.065f,64,70,Deep);
@@ -72,11 +100,18 @@ namespace Ac.Remix
             }
             Tube(fore-axis*.016f,fore,62,58,Dark);
             Tube(fore-axis*.011f,fore-axis*.006f,63,63,trim);
+            if(!left) return;
+            Tube(P(0,0,36),P(0,0,89),56,57,Deep);
+            Tube(P(0,0,44),P(0,0,81),57,57,Steel);
+            Box(0,50,63,63,24,58,Dark,8);
+            Box(0,62,63,55,7,51,Pin,3);
+            Box(0,66,63,47,4,44,Deep,2);
+            for(int i=0;i<3;i++) Box((i-1)*10,69,63,6,3,24,i==2?Heat:Glass,1,-3,12);
+            Box(-31,52,54,5,8,12,coat,2);
         }
         void StrongHand(int gun)
         {
             float y=gun==0?-76:-88;
-            Sleeve(P(41,y-41,-71),P(100,y-107,-169),P(254,-303,-365));
             a.Ball(P(32,y-4,-46),P(38,45,44),Rubber,15,8);
             a.Ball(P(-11,y+18,-54),P(31,23,30),Rubber,10,7,-17);
             Link(P(17,y+6,-64),P(-33,y+21,-30),33,26,Rubber,7);
@@ -95,17 +130,6 @@ namespace Ac.Remix
             float x=gun==0?-20:gun==2?-64:-51;
             float y=gun==0?-98:gun==2?-55:-43;
             float z=gun==0?-19:gun==2?254:231;
-            V wrist=P(x-21,y-34,z-28);
-            V fore=P(x-91,y-113,z-137);
-            Sleeve(wrist,fore,P(-369,-321,-149));
-            var axis=(fore-wrist).normalized;
-            Tube(wrist+axis*.038f,wrist+axis*.087f,56,57,Deep);
-            Tube(wrist+axis*.049f,wrist+axis*.079f,57,57,Steel);
-            V badge=wrist+axis*.065f+P(-24,39,-17);
-            a.Box(badge,P(58,24,54),Dark,.008f,-18,38,29);
-            a.Box(badge+P(-6,11,-2),P(50,7,44),Pin,.003f,-18,38,29);
-            a.Box(badge+P(-8,15,-3),P(43,5,40),Deep,.002f,-18,38,29);
-            for(int i=0;i<3;i++) a.Box(badge+P(-16+i*7,14+i*4,1-i*6),P(5,4,21),i==2?Heat:Glass,.001f,-18,38,29);
             a.Ball(P(x,y-7,z),P(34,41,59),Rubber,15,10,9);
             a.Ball(P(x-23,y+1,z-1),P(14,26,45),Quiet,12,8,10);
             for(int k=0;k<3;k++) Box(x-35,y,z-18+k*16,6,33,9,Dark,2,16);

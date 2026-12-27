@@ -1,93 +1,14 @@
 using System;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static Ac.Remix.Art;
-using V = UnityEngine.Vector3;
 
 namespace Ac.Remix
 {
-    internal sealed class Turntable : MonoBehaviour, IDragHandler
-    {
-        Camera lens;
-        RenderTexture canvas;
-        Transform holder;
-        float yaw=72, pitch, released;
-        Squad actor;
-        Player dressed;
-        public void Display(int gun,int skin,int mod,bool outfit)
-        {
-            var root=Child(transform,"Studio");
-            root.localScale=V.one;
-            root.position=At(0,-700,0);
-            var pivot=Child(root,"Turntable");
-            holder=pivot;
-            var weapon=Child(pivot,"Exhibit");
-            var bounds=new Bounds();
-            if(outfit) {
-                yaw=154;
-                weapon.localPosition=V.down*.99f;
-                actor=new Squad(weapon,0);
-                dressed=new Player {Hp=100,Skin=skin,Gun=gun,Mods=mod<<(gun*2)};
-                actor.Pose(dressed,0,0,true);
-            } else for(int i=0;i<3;++i) {
-                if(gun==2 && i==2) continue;
-                var piece=GearMesh.Mount(weapon,gun,skin,mod,(Part)i,false);
-                var local=piece.GetComponent<MeshFilter>().sharedMesh.bounds;
-                if(i==0) bounds=local; else bounds.Encapsulate(local);
-            }
-            if(!outfit) weapon.localPosition=-bounds.center;
-            else Put(weapon,Cached("Fitting dais",a=>{
-                a.Tube(V.down*.13f,V.up*.012f,.91f,.88f,0x26354d,22);
-                a.Ring(V.up*.018f,.87f,.033f,Lit(Mint),30,true);
-                a.Ring(V.up*.017f,.69f,.014f,0x6687aa);
-            }),default,false);
-            // Detach the model from canvas scaling in both the game and the capture camera.
-            root.SetParent(null,false);
-            root.position=At(0,-700,0);
-            studio=root;
-            lens=Child(root,"Inspect",At(0,.08f,-1.8f)).gameObject.AddComponent<Camera>();
-            lens.transform.LookAt(root);
-            lens.enabled=false;
-            lens.orthographic=true;
-            lens.orthographicSize=outfit?1.12f:Mathf.Max(.177f,bounds.size.z*.306f);
-            lens.nearClipPlane=.1f;lens.farClipPlane=4;
-            lens.clearFlags=CameraClearFlags.SolidColor;
-            lens.backgroundColor=Overlay.Alpha(Overlay.Dark,0);
-            lens.allowHDR=false;lens.allowMSAA=true;
-            canvas=RenderTexture.GetTemporary(1280,620,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
-            lens.targetTexture=canvas;
-            GetComponent<RawImage>().texture=canvas;
-            Draw();
-        }
-        Transform studio;
-        public void OnDrag(PointerEventData e)
-        {
-            yaw+=e.delta.x*.42f;
-            pitch=Mathf.Clamp(pitch-e.delta.y*.25f,-52,52);
-            released=Time.unscaledTime;
-        }
-        void Draw()
-        {
-            if(!lens) return;
-            float t=Time.unscaledTime;
-            float rock=Mathf.Clamp01(t-released-2)*Mathf.Sin(t*.75f)*9;
-            if(actor!=null) actor.Pose(dressed,Time.unscaledDeltaTime,t,true);
-            holder.localRotation=Quaternion.Euler(pitch+(actor==null?6:0),yaw+rock,actor==null?-4:0);
-            lens.Render();
-        }
-        void Update() { Draw(); }
-        void OnDestroy()
-        {
-            if(lens) lens.targetTexture=null;
-            if(studio) Destroy(studio.gameObject);
-            if(canvas) RenderTexture.ReleaseTemporary(canvas);
-        }
-    }
-
     internal sealed partial class RemixGame
     {
         public int GearTab=1, LibraryTab;
+        public void PreviewSound(int gun) => audioRig.Play(gun,view.transform.position,true,.43f);
         public void CloseGear() {
             SaveCareer();
             if(session!=null && session.Connected && session.State.Phase==Phase.Lobby) {
@@ -109,12 +30,15 @@ namespace Ac.Remix
             label.rectTransform.anchoredPosition=new Vector2(h*.23f,1);
             Mark(btn.transform,icon,-w*.5f+h*.62f,0,h*.52f,primary?Dark:Aqua);
         }
-        static void Studio(Transform root,float x,float y,float width,int gun,int skin,int mod,bool outfit=false)
+        public Turntable Bench {get;private set;}
+        void Studio(Transform root,float x,float y,float width,int gun,int skin,int mod,bool outfit=false)
         {
             var holder=Rect(root,"Model",x,y,width,width*620/1280);
             var preview=holder.gameObject.AddComponent<RawImage>();
             preview.raycastTarget=true;
-            holder.gameObject.AddComponent<Turntable>().Display(gun,skin,mod,outfit);
+            var previous=Bench;
+            Bench=holder.gameObject.AddComponent<Turntable>();
+            Bench.Display(gun,skin,mod,outfit,previous);
         }
         void Gear(RemixGame g)
         {
@@ -146,7 +70,11 @@ namespace Ac.Remix
                 Label(page,tab==5?Career.Titles[profile.title]:mod==0?"标准":Data.Mods[gun*3+mod-1][0],
                     66,-207,22,Sun,180);
                 Studio(page,-268,0,811,gun,profile.skin,mod,tab==5);
-                Label(page,"拖动旋转",-287,213,18,Sub);
+                Bench.PreviewSound=()=>g.PreviewSound(gun);
+                Label(page,"拖动旋转   /   滚轮缩放",-477,214,18,Sub,341,TextAnchor.MiddleLeft);
+                if(tab!=5) PictButton(page,Icon.Crosshair,"试射",-89,209,142,44,Aqua,Bench.Fire,true,19);
+                var reset=ActionButton(page,"",52,209,66,44,Slate,Bench.ResetAngle);
+                Mark(reset.transform,Icon.Reload,0,0,27,Paper);
                 int n=tab==5?6:4;
                 for(int i=0;i<n;i++) {
                     int choice=i;bool dye=tab==5;

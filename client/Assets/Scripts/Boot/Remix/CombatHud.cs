@@ -20,6 +20,7 @@ namespace Ac.Remix
         readonly Meter[] tagBars=new Meter[4];
         readonly Emblem[] tagIcons=new Emblem[4];
         readonly RectTransform[] reticle=new RectTransform[4];
+        GameObject centerDot;
         readonly RectTransform[] marker=new RectTransform[4];
         readonly Text[] threats=new Text[8];
         readonly Emblem[] arrows=new Emblem[8];
@@ -41,11 +42,15 @@ namespace Ac.Remix
             targetIcon=Mark(page,Icon.Sheep,-720,-388,41,Sun);
             target=Digits(page,"",-640,-390,28,Paper,142);
             if(s.Mode==Mode.Endless) {
-                Digits(page,"W"+s.Wave.ToString("00"),-516,-391,28,Aqua);
+                Panel(page,-515,-387,116,52,Alpha(Dark,.85f),12);
+                Mark(page,Icon.Wave,-549,-388,30,Aqua);
+                Digits(page,s.Wave.ToString("00"),-502,-390,26,Aqua,72);
                 string key=g.Key(Bind.Extract);
-                Panel(page,586,-329,Mathf.Clamp(16+key.Length*11,33,99),25,Dark,5);
-                Digits(page,key,586,-330,key.Length>7?12:17,Paper);
-                Mark(page,Icon.Exit,650,-329,30,Paper);
+                float cap=Mathf.Clamp(16+key.Length*11,33,99);
+                Panel(page,681-cap*.5f,-330,151+cap,41,Alpha(Dark,.86f),9);
+                Panel(page,619-cap*.5f,-329,cap,25,Paper,5);
+                Digits(page,key,619-cap*.5f,-330,key.Length>7?12:17,Dark);
+                Mark(page,Icon.Exit,650,-329,30,Aqua);
             }
             exitVotes=Digits(page,"",713,-331,21,Paper);
             Panel(page,0,-397,145,48,Alpha(Dark,.85f),10);
@@ -74,7 +79,8 @@ namespace Ac.Remix
                 feedback.localRotation=Quaternion.Euler(0,0,45+90*i);
                 marker[i]=Panel(feedback,0,-19,4,14,Sun).rectTransform;
             }
-            Panel(page,0,0,7,7,Dark); Panel(page,0,0,4,4,Paper);
+            centerDot=Panel(page,0,0,7,7,Dark).gameObject;
+            Panel(centerDot.transform,0,0,4,4,Paper);
             damage=Digits(page,"",68,-47,30,Sun,340,TextAnchor.MiddleCenter,3);
             tip=Label(page,"",0,202,23,Paper,820,TextAnchor.MiddleCenter,false,2);
 
@@ -170,6 +176,8 @@ namespace Ac.Remix
             if (p.Ammo[p.Gun]==0 && p.Reload==0) hint=p.Reserve[p.Gun]==0?game.Key(Bind.Pistol)+"   切换手枪":game.Key(Bind.Reload)+"   装填";
             if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 "+game.Key(Bind.Use)+" 自救":"等待救援";
             flash.color=Alpha(Coral,Mathf.Clamp01(p.LastHit/18f)*.22f);
+            bool sight=p.Hp>0 && !game.Inspecting;
+            centerDot.SetActive(sight);
             for(int i=0;i<4;++i)
             {
                 var ally=s.Players[i];
@@ -189,7 +197,7 @@ namespace Ac.Remix
                 }
                 marker[i].gameObject.SetActive(since<.14f);
                 bool aiming=(game.Pose.Held&Held.Aim)!=0 && p.Reload==0;
-                reticle[i].gameObject.SetActive(!aiming && p.Hp>0);
+                reticle[i].gameObject.SetActive(!aiming && sight);
                 reticle[i].anchoredPosition=new Vector2(0,(p.Gun==2?24:16)+game.AimSpread);
             }
             if(p.Revive>0) hint="救援   "+(p.Revive*100/p.RescueTicks)+"%";

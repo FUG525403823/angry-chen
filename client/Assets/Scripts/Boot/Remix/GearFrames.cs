@@ -60,6 +60,8 @@ namespace Ac.Remix
             Lathe(7,364,378,24,24,Quiet);Lathe(7,378,386,25,25,Brass);
             Lathe(7,386,428,18,18,Dark);
             for(int i=0;i<4;i++) Lathe(7,389+i*9,393+i*9,21,21,Steel);
+            if(mod==1) Accelerator();
+            if(mod==2) RangeKit();
             float end=mod==2?545:502;
             Lathe(7,421,438,19,32,Quiet); Lathe(7,438,end-6,32,32,Dark);
             for(int i=0;i<3;i++) Rib(31,7,452+i*13,3,21,7,Void,15);
@@ -84,6 +86,9 @@ namespace Ac.Remix
             if(mod==1) {
                 Lathe(31,185,214,24,24,Steel);
                 Lathe(31,198,204,25,25,coat);
+                Rib(24,31,190,4,14,6,Void,-12);
+                Rib(24,31,209,4,14,6,Void,-12);
+                Box(0,54,200,13,4,21,Brass,1);
                 a.Barrel(P(0,31,216),.024f,.014f,.013f,C(Quiet),C(Void));
             }
         }
@@ -128,7 +133,22 @@ namespace Ac.Remix
                 for(int j=0;j<4;j++) Lathe(9,436+12*j,441+12*j,25,25,mod==2?Brass:Dark,x);
                 a.Barrel(P(x,9,end-5),.025f,.020f,.023f,C(Edge),C(Void));
             }
-            Lathe(-30,110,374,18,18,Dark);
+            Lathe(-30,110,mod==3?338:374,18,18,Dark);
+            if(mod==3) {
+                // A short, fluted tube with an exposed copper collar.
+                Lathe(-30,326,355,21,21,Brass);
+                Lathe(-30,355,362,21,16,Deep);
+                for(int i=0;i<3;i++) Lathe(-30,334+i*7,337+i*7,22,22,Quiet);
+            }
+            if(mod==1) for(int side=-1;side<=1;side+=2) {
+                Lathe(9,485,531,27,27,Dark,side*26);
+                Lathe(9,481,488,28,28,Brass,side*26);
+                Lathe(9,529,536,28,28,coat,side*26);
+                for(int j=0;j<3;j++) {
+                    Box(side*52,9,496+12*j,5,20,6,Void,1,20);
+                    Box(side*26,35,496+12*j,16,5,6,Pin,1);
+                }
+            }
             Box(0,30,284,21,12,344,Quiet,4);
             Box(0,37,318,11,4,244,Brass,1);
             Box(0,47,412,20,31,29,Dark,4);Box(0,68,411,9,13,13,Heat,2);

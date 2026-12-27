@@ -52,7 +52,6 @@ namespace Ac.Remix
                     Rib(20.5f,-45,89+i*11,3,8,2,Steel,-23);
                 }
                 Box(0,-59,107,24,3,55,Rubber,1);
-                if(mod==2) for(int i=0;i<4;i++) Rib(23,-159-i*7,-58-i*2,3,4,38,Brass,17);
             } else if(gun==1) {
                 Badge(39,-42,153,10,1);
                 // Shoulder latch, perforated barrel collar and rear sight hardware.
@@ -85,10 +84,6 @@ namespace Ac.Remix
                 Box(56,4,9,3,21,61,Void,1);
                 Box(58,4,9,3,11,55,Brass,1);
                 Box(59,4,24,2,12,29,Dark,1);
-                if(mod==3) {
-                    Lathe(-30,352,443,20,20,Dark);
-                    Lathe(-30,421,441,21,21,coat);
-                }
             }
         }
     }

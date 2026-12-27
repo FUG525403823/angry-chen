@@ -26,19 +26,7 @@ namespace Ac.Remix
             rig=audio;
             for(int i=0;i<types.Length;i++) {
                 int gun=i;
-                types[i]=Cached("Spent shell "+i,a=>{
-                    float r=gun==2?.013f:.0076f;
-                    float length=gun==0?.025f:gun==1?.048f:.065f;
-                    V p=V.back*length*.5f;
-                    V q=V.forward*length*.5f;
-                    const int gold=0x2ffbd56, rim=0x2ffe291;
-                    a.Tube(p,q,r,gun==1?r*.72f:r,gun==2?0xeb4938:gold,12);
-                    a.Tube(p,p+V.forward*(gun==2?.014f:.005f),r*1.07f,r*1.07f,gold,14);
-                    a.Tube(p-V.forward*.002f,p,r*1.23f,r*1.23f,rim,14);
-                    a.Tube(p-V.forward*.0024f,p-V.forward*.002f,r*.58f,r*.56f,0x2a97848,10);
-                    a.Tube(q,q+V.forward*.001f,r*.58f,r*.58f,Ink,10);
-                    a.Tube(q-V.forward*.002f,q,r*.84f,r*.83f,rim,12);
-                });
+                types[i]=Model(gun);
             }
             for(int i=0;i<Size;i++) {
                 var t=Put(parent,types[0],default,false);
@@ -46,6 +34,21 @@ namespace Ac.Remix
                 t.gameObject.SetActive(false);cases[i].View=t;
             }
         }
+        public static Mesh Model(int gun) => Cached("Spent shell "+gun,a=>{
+                float r=gun==2?.013f:.0076f;
+                float length=gun==0?.025f:gun==1?.048f:.065f;
+                V p=V.back*length*.5f;
+                V q=V.forward*length*.5f;
+                const int gold=0x2ffbd56, rim=0x2ffe291;
+                a.Tube(p,q,r,gun==1?r*.72f:r,gun==2?0xeb4938:gold,12);
+                a.Tube(p,p+V.forward*(gun==2?.014f:.005f),r*1.07f,r*1.07f,gold,14);
+                a.Tube(p-V.forward*.002f,p,r*1.23f,r*1.23f,rim,14);
+                a.Tube(p-V.forward*.0024f,p-V.forward*.002f,r*.58f,r*.56f,0x2a97848,10);
+                a.Tube(q,q+V.forward*.001f,r*.58f,r*.58f,Ink,10);
+                a.Tube(q-V.forward*.002f,q,r*.84f,r*.83f,rim,12);
+            });
+        public static V Port(int gun) =>
+            gun==0?At(.031f,.047f,.037f):gun==1?At(.052f,.018f,.082f):At(.059f,.019f,.011f);
         public void Clear()
         {
             foreach(var c in cases) c.View.gameObject.SetActive(false);
@@ -56,8 +59,7 @@ namespace Ac.Remix
             ref var c=ref cases[cursor++%Size];
             c.View.GetComponent<MeshFilter>().sharedMesh=types[gun];
             c.View.gameObject.SetActive(true);
-            c.View.SetPositionAndRotation(hand.TransformPoint(gun==0?At(.031f,.047f,.037f):
-                gun==1?At(.052f,.018f,.082f):At(.059f,.019f,.011f)),hand.rotation);
+            c.View.SetPositionAndRotation(hand.TransformPoint(Port(gun)),hand.rotation);
             float seed=Mathf.Sin(++Count*23.311f);
             c.Spin=At(410+seed*290,750+seed*260,430);
             c.Landed=false;

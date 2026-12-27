@@ -26,6 +26,7 @@ namespace Ac.Remix
         int shotsPredicted;
         public V Feet => feet;
         public float AimSpread => weapon.Bloom;
+        public bool Inspecting => weapon.Inspecting;
         public Sample Pose => pose;
         public bool TryPoint(int id, out V p)
         {

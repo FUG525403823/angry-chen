@@ -75,6 +75,11 @@ try {
         $row=$log|Where-Object {$_ -match "\[proof\] party=True slot=$i team=4 run=$($again+1) "}
         if(!$row -or !($log -match '\[remix\] audio gain=0 ') -or ($log -match 'Exception:|Shader error|ERROR') -or
             !($log -match '\[proof\] career readback=True')) { throw "Seat $i proof incomplete" }
+        foreach($shot in @('lobby','squad','result')) {
+            if(!(Test-Path -LiteralPath "$root/seat-$i/$shot.png" -PathType Leaf)){throw "Seat $i missing $shot"}
+        }
+        if($again -and (!($log -match 'unanimous replay requested') -or
+            !(Test-Path -LiteralPath "$root/seat-$i/result-2.png" -PathType Leaf))) {throw "Seat $i replay failed"}
         if($i -eq 3 -and $cut -and !($log -match '\[proof\] caught up instance=3 ')) { throw 'Map resume failed' }
         $profile=Get-Content -LiteralPath (Join-Path $root "seat-$i/career-v1.json") -Encoding utf8 -Raw|ConvertFrom-Json
         if($i -eq 0){$score=$profile.highScore}

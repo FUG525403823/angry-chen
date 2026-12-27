@@ -2,13 +2,15 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Arsenal','Showroom','Menus','Pause','Music','Ranch','Tour','Endless','Soak')][string]$Case='Arsenal',
+    [ValidateSet('Arsenal','Clip','Showroom','Menus','Pause','Music','Ranch','Tour','Endless','Soak')][string]$Case='Arsenal',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,7)][int]$Route=7,
     [ValidateRange(0,3)][int]$Difficulty=0,
     [ValidateRange(0,63)][int]$Mods=61,
     [ValidateRange(1,7200)][int]$Seconds=3600,
-    [ValidateRange(1,99)][int]$Waves=1
+    [ValidateRange(1,99)][int]$Waves=1,
+    [string]$Career='',
+    [switch]$RecoverBackup
 )
 $ErrorActionPreference='Stop'
 $folder=(Resolve-Path -LiteralPath $Player).Path
@@ -17,15 +19,33 @@ if(!(Test-Path -LiteralPath $exe -PathType Leaf)){ throw "Missing player $exe" }
 if(Test-Path -LiteralPath $Output){throw "Output already exists $Output"}
 $target=(New-Item -ItemType Directory -Path $Output -Force).FullName
 $log=Join-Path $target 'player.log'
+$profile=Join-Path $target 'career-v1.json'
+if($RecoverBackup -and !$Career){throw 'Provide a known good -Career file for backup recovery'}
+if($Career) {
+    if($Case -ne 'Menus'){throw '-Career is only supported with -Case Menus'}
+    $inputProfile=(Resolve-Path -LiteralPath $Career).Path
+    $known=(Get-FileHash -LiteralPath $inputProfile).Hash
+    if($RecoverBackup) {
+        Copy-Item -LiteralPath $inputProfile -Destination "$profile.bak"
+        # Simulate a torn write only inside the new test directory.
+        [IO.File]::WriteAllText($profile,'{"format":1,"runs":')
+    } else {
+        Copy-Item -LiteralPath $inputProfile -Destination $profile
+    }
+}
 $limit=110
 $expected=@()
 $extra=switch($Case) {
     'Arsenal' {
-        $expected=foreach($g in 0..2){foreach($shot in 'hip','aim','fire','view','load'){"$shot-$g"}}
+        $expected=foreach($g in 0..2){foreach($shot in 'hip','aim','fire','case','view','load','out','in'){"$shot-$g"}}
         @('-proofMode','2','-proofArsenal','1')
+    }
+    'Clip' {
+        @('-proofMode','2','-proofArsenal','1','-proofClip','1','-proofMute','1')
     }
     'Showroom' {
         $expected=foreach($g in 0..2){foreach($m in 0..3){"mod-$g-$m"}}
+        $expected+=@(foreach($g in 0..2){foreach($frame in 'shot','eject','tilt','zoom'){"bench-$frame-$g"}})
         @('-proofShowroom','1')
     }
     'Menus' {
@@ -57,9 +77,11 @@ $extra=switch($Case) {
         @('-proofMode','6','-proofDuration',$Seconds)
     }
 }
-$options=@('-screen-fullscreen','0','-screen-width','1920','-screen-height','1080','-force-d3d11',
+$width,$height=if($Case -eq 'Clip'){1280,720}else{1920,1080}
+$options=@('-screen-fullscreen','0','-screen-width',$width,'-screen-height',$height,'-force-d3d11',
     '-logFile',('"'+$log+'"'),'-remixProof',('"'+$target+'"'),'-proofMap',$Map,
-    '-proofDifficulty',$Difficulty,'-proofTool','2','-proofMods',$Mods) + @($extra)
+    '-proofDifficulty',$Difficulty) + @($extra)
+if(!$Career){$options+=@('-proofTool','2','-proofMods',$Mods)}
 $p=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $options -PassThru -WindowStyle Hidden
 $null=$p.Handle
 try {
@@ -77,16 +99,40 @@ try {
         }
     } while(!$p.WaitForExit(30000))
     $lines=Get-Content -LiteralPath $log -Encoding utf8
-    if($p.ExitCode -ne 0 -or ($lines -match 'Exception:|Shader error|ERROR') -or
+    $issues=@($lines -match 'Exception:|Shader error|ERROR')
+    if($RecoverBackup -and $issues.Count -eq 1 -and $issues[0] -match '^\[profile\] JSON parse error:') {
+        $issues=@()
+    }
+    if($p.ExitCode -ne 0 -or $issues.Count -gt 0 -or
         !($lines -match '\[remix\] audio gain=(0|0[.,]01) .*proof=True')) {
-        $lines|Select-Object -Last 18
+        $issues | Select-Object -First 12
+        $lines | Where-Object {$_ -match '\[remix\]|\[proof\]'} | Select-Object -Last 8
         throw "Player proof failed with $($p.ExitCode)"
     }
     foreach($item in $expected) {
         if(!(Test-Path -LiteralPath "$target/$item.png" -PathType Leaf)){throw "Missing frame $item"}
     }
+    if($Career) {
+        if((Get-FileHash -LiteralPath $profile).Hash -ne $known) {throw 'Profile changed on reload'}
+        if($RecoverBackup -and (!($lines -match '\[profile\] recovered backup') -or
+            (Get-FileHash -LiteralPath "$profile.bak").Hash -ne $known)) {throw 'Backup was lost'}
+        Write-Output "Career roundtrip OK. Recovery=$RecoverBackup ($known)"
+    }
+    if($Case -eq 'Menus' -and !($lines -match 'rebind swap .* gain cap verified')) {throw 'Configuration checks'}
+    if($Case -eq 'Showroom' -and @($lines -match 'bench fire, casing, drag, zoom and reset gun=').Count -ne 3) {
+        throw 'Incomplete weapon controls'
+    }
+    if($Case -in 'Ranch','Tour','Endless','Pause','Soak' -and !($lines -match 'career readback=True')) {
+        throw 'Missing career readback'
+    }
     if($Case -eq 'Music' -and @($lines -match 'two stems started').Count -ne 6){throw 'Missing music test'}
-    if($Case -eq 'Arsenal' -and !($lines -match 'arsenal complete shells=3')){throw 'Ejection count'}
+    if($Case -eq 'Arsenal' -and !($lines -match 'arsenal complete shells=3 shots=3')){throw 'Ejection count'}
+    if($Case -eq 'Clip') {
+        $captured=@(Get-ChildItem -LiteralPath $target -Filter 'frame-*.jpg')
+        if($captured.Count -lt 300 -or !($lines -match '\[remix\] audio gain=0 ') -or
+            !($lines -match 'arsenal complete shells=(\d+) shots=\1$')){throw 'Clip capture incomplete'}
+        Write-Output "Captured $($captured.Count) frames at 30 Hz in $target"
+    }
     if($Case -eq 'Pause' -and !($lines -match 'pause freeze ticks=')){throw 'Pause clock'}
     if($Case -eq 'Soak') {
         $frames=Import-Csv -LiteralPath "$target/playback.csv"

@@ -2,7 +2,13 @@
 
 本目录保存**当前仍需被 ADR、计划或验收引用的证据**。2026-11-05 仓库清洗后，已完成里程碑的旧证据已移出工作树（可从 git 历史恢复），本页是唯一入口。
 
-## 1. 当前 P1（进行中）
+## 重制版
+
+- [重制路线与开发里程碑](../v3.md)
+- [操作与局域网联机](../v3-start.md)
+- [两轮真人试玩记录](v3-playtest.md)
+
+## 1. 早期 P1 记录
 
 - [enhancement-p1-agent-handoff.md](enhancement-p1-agent-handoff.md)：P1 代理交接、已完成项与下一轮入口。
 - [enhancement-p1-checklist.md](enhancement-p1-checklist.md)：P1 验收清单与门禁口径。

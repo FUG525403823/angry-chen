@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using static Ac.Remix.Art;
 using V = UnityEngine.Vector3;
 
@@ -13,6 +14,10 @@ namespace Ac.Remix
         // cannot modify the server, freeze enemies or substitute a render scene.
         string proof;
         PlaybackReport report;
+        // Optional, silent gameplay capture. Never used in the timing probe.
+        bool recordClip;
+        float clipStart;
+        int recordedFrame=-1;
         readonly HashSet<string> captured=new HashSet<string>();
         float proofStart, nextAction;
         uint pausedAt;
@@ -28,6 +33,7 @@ namespace Ac.Remix
             Directory.CreateDirectory(proof);
             proofStart=Clock;
             SetupPartyProof();
+            recordClip=Arg("-proofClip")=="1" && Arg("-proofArsenal")=="1" && !partyProof && Arg("-proofDuration")==null;
             if(int.TryParse(Arg("-proofDuration"),out int seconds) && seconds>=1 && seconds<=7200) {
                 Mode=Mode.Endless; report=new PlaybackReport(proof,seconds);
             }
@@ -37,12 +43,17 @@ namespace Ac.Remix
         void Capture(string name)
         {
             if(captureName!=null || !captured.Add(name)) return;
-            if(report==null) captureName=name;
+            if(report==null && !recordClip) captureName=name;
         }
         string captureName;
         void LateUpdate()
         {
-            if (captureName==null) return;
+            if(recordClip && page==Page.Battle) {
+                if(recordedFrame<0) clipStart=Clock;
+                int frame=Mathf.FloorToInt((Clock-clipStart)*30);
+                if(frame<=recordedFrame || frame>=600) return;
+                recordedFrame=frame;
+            } else if(captureName==null) return;
             var canvas=ui.Root.GetComponentInParent<Canvas>();
             var old=RenderTexture.active;
             var tex=RenderTexture.GetTemporary(Screen.width,Screen.height,24,RenderTextureFormat.ARGB32);
@@ -57,9 +68,12 @@ namespace Ac.Remix
                 view.Render();
                 RenderTexture.active=tex;
                 image.ReadPixels(new Rect(0,0,tex.width,tex.height),0,0,false);
-                image.Apply();
-                File.WriteAllBytes(Path.Combine(proof,captureName+".png"),image.EncodeToPNG());
-                Debug.Log("[proof] screenshot "+captureName);
+                if(recordClip) {
+                    File.WriteAllBytes(Path.Combine(proof,"frame-"+recordedFrame.ToString("0000")+".jpg"),image.EncodeToJPG(94));
+                } else {
+                    File.WriteAllBytes(Path.Combine(proof,captureName+".png"),image.EncodeToPNG());
+                    Debug.Log("[proof] screenshot "+captureName);
+                }
             }
             finally
             {
@@ -173,7 +187,10 @@ namespace Ac.Remix
                 Debug.Log("[proof] settings return + pause freeze ticks="+(session.State.Tick-pausedAt));
                 Resume(); return;
             }
-            if(page==Page.Gear) { CloseGear(); return; }
+            if(page==Page.Gear) {
+                if(Arg("-proofShowroom")=="1" && ReviewBench()) return;
+                CloseGear();return;
+            }
             if(page==Page.Select) { Show(Page.Home); return; }
             if(page==Page.Library) { Show(Page.Home);return; }
             if(page==Page.Settings) {
@@ -236,6 +253,7 @@ namespace Ac.Remix
             if (s.Elapsed>940) Capture("combat-"+s.Stage);
             if(Arg("-proofShort")=="1" && s.Elapsed>553) { Debug.Log("[proof] short complete"); Application.Quit(); return; }
             Pilot();
+            if (session.Me.Hp<=0 || (partyProof && HelpSquad(s))) return;
             if (s.Seals>0 && s.Escorts==0) {
                 Capture("relay-"+s.Stage);
                 V step=autoPath.Waypoint(s.Map,feet,XZ(s.Objective))-feet;
@@ -266,25 +284,89 @@ namespace Ac.Remix
                 pose.Z=(target-feet).magnitude<1.25f ? 0:Math.Sign(Mathf.Round(dir.z));
             }
         }
+        float benchStarted;
+        bool ReviewBench()
+        {
+            var bench=ui.Bench;
+            int g=GearTab;
+            if(g>=3 || Record.Mod(g)!=(g==0?1:g==1?3:2)) return false;
+            var pointer=new PointerEventData(EventSystem.current);
+            if(!captured.Contains("bench-shot-"+g)) {
+                benchStarted=Clock;
+                ExecuteEvents.Execute(bench.gameObject,pointer,ExecuteEvents.pointerClickHandler);
+                Capture("bench-shot-"+g); return true;
+            }
+            float elapsed=Clock-benchStarted;
+            if(elapsed>3) {
+                Debug.LogError("[proof] bench timeout gun="+g);
+                Application.Quit(4);return true;
+            }
+            if(!captured.Contains("bench-eject-"+g)) {
+                if(bench.Ejecting) Capture("bench-eject-"+g);
+                return true;
+            }
+            if(elapsed<.62f) return true;
+            if(captured.Add("drag-"+g)) {
+                pointer.delta=new Vector2(-43,-225);
+                ExecuteEvents.Execute(bench.gameObject,pointer,ExecuteEvents.dragHandler);
+                return true;
+            }
+            if(!captured.Contains("bench-tilt-"+g)) {Capture("bench-tilt-"+g);return true;}
+            if(captured.Add("zoom-"+g)) {
+                pointer.delta=new Vector2(158,165);
+                ExecuteEvents.Execute(bench.gameObject,pointer,ExecuteEvents.dragHandler);
+                pointer.scrollDelta=new Vector2(0,3);
+                ExecuteEvents.Execute(bench.gameObject,pointer,ExecuteEvents.scrollHandler);
+                return true;
+            }
+            if(!captured.Contains("bench-zoom-"+g)) {
+                if(bench.Zoom>1.5f) Capture("bench-zoom-"+g);
+                return true;
+            }
+            if(captured.Add("compare-"+g)) {
+                Show(Page.Gear);
+                if(ui.Bench.Zoom<1.5f) {
+                    Debug.LogError("[proof] lost comparison angle");Application.Quit(4);
+                }
+                return true;
+            }
+            if(captured.Add("reset-"+g)) {
+                pointer.button=PointerEventData.InputButton.Right;
+                ExecuteEvents.Execute(bench.gameObject,pointer,ExecuteEvents.pointerClickHandler);
+                return true;
+            }
+            if(Mathf.Abs(bench.Zoom-1)>.01f) return true;
+            Debug.Log("[proof] bench fire, casing, drag, zoom and reset gun="+g);
+            return false;
+        }
         int lastCycle=-1;
         void ReviewGear(State s)
         {
             int cycle=s.Elapsed/285;
             if(cycle>=3) {
-                Debug.Log("[proof] arsenal complete shells="+weapon.ShellCount);
-                Application.Quit(weapon.ShellCount==3?0:4);return;
+                int shells=weapon.ShellCount;
+                bool match=shells==session.Me.Shots && (recordClip?shells>=5:shells==3);
+                Debug.Log("[proof] arsenal complete shells="+shells+" shots="+session.Me.Shots);
+                Application.Quit(match?0:4);return;
             }
             int gun=cycle==0?1:cycle==1?0:2;
             int t=s.Elapsed%285;
             pose.Seen=session.Seen;
-            pose.Pitch=-2;pose.Yaw=0;
-            pose.X=s.Elapsed<104?0:s.Elapsed<240?1:s.Elapsed<474?-1:1;
-            if(s.Elapsed>176) pose.Z=s.Elapsed<320?1:s.Elapsed<503?-1:0;
+            pose.Pitch=-2;if(s.Elapsed<=104) pose.Yaw=0;
+            // Strafe across the open lane while examining the weapons. Aim back
+            // into the arena if a charging enemy knocks us towards a fence.
+            int span=(s.Elapsed-104)/118;
+            int direction=s.Elapsed<104?0:(span%2==0?1:-1);
+            if(feet.x*direction<7.7f) pose.X=direction;
+            pose.Z=feet.z<-17?1:feet.z>-14?-1:0;
+            if(s.Elapsed>104)
+                pose.Yaw=Mathf.MoveTowardsAngle(pose.Yaw,-feet.x*2.9f,Time.unscaledDeltaTime*97);
             if(lastCycle!=cycle) {lastCycle=cycle;Press(Op.Switch,gun);}
             if(t>=22) Capture("hip-"+gun);
             if(t>=37 && t<71) pose.Held|=Held.Aim;
             if(t>=59) Capture("aim-"+gun);
             if(t>=81 && captured.Add("shoot"+gun)) Press(Op.Fire);
+            if(recordClip && gun==1 && t>=81 && t<98) pose.Held|=Held.Automatic;
             if(t>=81 && t<101 && weapon.Firing) Capture("fire-"+gun);
             if(t>=(gun==2?94:87) && t<110 && weapon.ShellCount>cycle) Capture("case-"+gun);
             if(t>=101 && captured.Add("load"+gun)) Press(Op.Reload);

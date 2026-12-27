@@ -1,6 +1,14 @@
-# server —— C++ 权威服务器
+# 陈sir Vs 羊问界 · C++ 权威服务器
 
-**当前发布版号：`0.1.0`（`--version` → `ac_server 0.1.0 protocol=1 tick=50ms`）；协议版本：`1`**（独立于语义化版本）。
+重制逻辑在 [src/remix](src/remix)，协议 4，模拟频率 50 Hz。联机运行 `ac_server.exe --v3 --udp-port=8788`，仅本机可加 `--loopback`。单人由客户端自动启动 `--v3 --solo`。房码用于选房，只在可信网络内使用。
+
+[构建与回放](../README.md#从源码构建) · [操作与联机](../docs/v3-start.md) · [重制记录](../docs/v3.md) · [确定性回放工具](tools/remix_trial.cpp)
+
+## 旧版服务端资料
+
+下文记录早期服务的设计和部署。旧入口为 `--serve`，版号和协议说明仅适用于其对应的历史版本。
+
+**历史发布版号为 `0.1.0`（`--version` → `ac_server 0.1.0 protocol=1 tick=50ms`）；协议版本：`1`**（独立于语义化版本）。
 版号由构建注入 `AC_SERVER_VERSION`（见 §18、`server/CMakeLists.txt`）。
 
 本目录是 v2 重构后的**服务端工程根**。它与 `client/`（Unity 客户端）**完全分离**，两者只通过 [ADR-009](../docs/00-共识/ADR/ADR-009-UDP传输与协议重构.md) 冻结的 UDP 协议通信，不共享源码。

@@ -1,51 +1,71 @@
-# Angry Chen
+# 陈sir Vs 羊问界
 
-[重制路线、里程碑与验证记录](docs/v3.md) · 新玩法采用协议 4，既有协议保留回归。
+Windows 64 位第一人称合作射击，支持单人和 2–4 人局域网组队。团结引擎客户端与 C++20 权威服务端随包提供。重制版使用协议 4，服务端每秒更新 50 次。
 
-现役实现是独立的 **Unity 客户端 `client/`** 与 **C++ 权威服务器 `server/`**，两者通过 UDP 协议通信。
+[试玩与操作](docs/v3-start.md) · [重制路线与阶段记录](docs/v3.md) · [验收索引](docs/evidence/README.md) · [开发文档](docs/README.md)
 
-| 路径 | 用途 |
+## 开战
+
+完整解压试玩包，双击 `angry-chen.exe`。单人模式自动启动本机服务端。局域网组队由一人先运行 `start-lan.cmd`，队员在「联机组队」填主机地址和房码。请在可信网络里使用同一版客户端，房码没有身份认证功能。
+
+- **牧场速战** 先清三批羊，挑一张强化，再对付铁头领班。
+- **三幕远征** 三次地图投票组成八条路线，六战之间有五次强化选择。
+- **自由作战** 六图各有清剿、防守、护送、收集撤离和无尽。可选休闲、普通、疯狂、地狱四档难度。
+- **整备** 手枪、步枪和霰弹枪各有原厂配置和三种改装。拖动旋转，滚轮缩放，左键试射，右键复位。战斗中按 V 检视。
+- **设置** 新档总音量为 1%。主菜单或 ESC 菜单可以静音、分轨调音、调整视野和灵敏度、重新绑定按键。
+
+| 地图 | 需要留意 |
 |---|---|
-| [client/](client/README.md) | 团结引擎/Unity 工程根；客户端构建入口 `client/build.ps1` |
-| [server/](server/README.md) | C++ 服务端工程根；开发、测试与部署说明 |
-| [docs/](docs/README.md) | 共识、协议、计划与证据 |
-| [运维手册](docs/运维手册.md) | 客户端构建、分发、配置与排障 |
-| `deploy/`、`tools/` | 部署资产与仓库质量门脚本 |
-| `data/`、`ac-*-data/` | 运行时数据目录（脚本按需重建，不入库） |
+| 疯狂牧场 | 草垛掩体和领班的护卫 |
+| 咩叫游乐园 | 旋转木马与巡游列车 |
+| 烤全羊火山 | 熔岩上涨与降温喷口 |
+| 午夜大卖场 | 购物车道与冷冻区 |
+| 巨型弹珠台 | 弹射柱、活动挡板和连击 |
+| 月背咩咩空间站 | 低重力、气闸与激光 |
 
-根目录不再保留空的 `Assets/` 历史目录。`build/`、`client/Build/`、`server/build/`、`client/Logs/` 都是**可再生的本地产物**，不入库；2026-11-05 清洗已删除全部历史产物，不要用历史目录判断最新播放器。旧 TypeScript 实现已移出，源码在 git 历史 `cea8adb^`。
+## 从源码构建
 
-## 仓库卫生与恢复
+在仓库根目录使用 Windows PowerShell。需要 Git、Node.js、CMake 3.28 以上、Visual Studio 2022 的 MSBuild 和 x64 C++ 组件，以及已激活的团结引擎 2022.3.62t16 与 Windows Mono 模块。若编辑器安装在其他位置，将环境变量 `AC_UNITY` 指向其可执行文件。
 
 ```powershell
-# 默认 dry-run，只列出将删除的可再生产物；确认后加 -Apply
-powershell -NoProfile -File tools/clean-artifacts.ps1
-powershell -NoProfile -File tools/clean-artifacts.ps1 -Apply
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/remix-build.ps1 -Run preview
 ```
 
-- 默认保留 `client/Library`、`client/.codely-cli`、`client/.codely.packages`；后两者是 `client/Packages/manifest.json` 的本地 `file:` 依赖，删除会导致 Unity 无法解析包。
-- 仓库外旧备份 `angry-chen-bak` / `angry-chen-fixture` / `angry-chen-permission-recovery` 已于 2026-11-05 删除；v1 源码从 git `cea8adb^` 恢复，步骤见 [docs/evidence/v1-frozen-reference.md](docs/evidence/v1-frozen-reference.md)。
-- 当前证据入口：[docs/evidence/README.md](docs/evidence/README.md)。
+脚本默认从 Git HEAD 生成隔离副本，检查两端数据、编译服务端、运行 CTest 和 UDP 联测、检查编辑器自检结果，再构建、打包并校验播放器。产物在 `build/v3/packages/preview/`，包含 `player/`、ZIP、SHA256 和逐文件的 `manifest.json`。重复构建用新编号。需要验证未提交代码时换一个编号并加 `-WorkingTree`，产物会标为本地版。
 
-## 客户端发布
+[客户端入口](client/README.md) · [服务端入口](server/README.md) · [双端内容源](content/remix.json) · [打包脚本](tools/remix-build.ps1)
 
-在仓库根执行：
+## 验证
+
+下面的示例沿用上一步的构建编号。播放器测试使用独立档案，单人音量最高 1%，四端测试静音。每轮选择未使用的输出目录。
 
 ```powershell
-powershell -NoProfile -File client/build.ps1 -Target Windows64 -Output Build/Windows64 -Backend auto
+$run = 'build/v3/packages/preview'
+$player = "$run/player"
+& "$run/native/Release/ac_remix_trial.exe" --coverage
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/remix-smoke.ps1 -Server "$player/ac_server.exe" -NetworkReport "$run/network.csv"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/remix-player.ps1 -Player $player -Output "$run/showroom" -Case Showroom
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/remix-player.ps1 -Player $player -Output "$run/weapons" -Case Arsenal
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/remix-player.ps1 -Player $player -Output "$run/frames" -Case Clip
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/remix-party.ps1 -Player $player -Output "$run/party" -Mode Tour -Route 7
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/remix-player.ps1 -Player $player -Output "$run/hour" -Case Soak -Seconds 3600
 ```
 
-`AC_UNITY` 指向编辑器可执行文件；`-Output` 相对 `client/` 根，只接受目录，不接受 exe。每次构建生成独立 `client/Build/Windows64/stage/<run-id>/`，只从该 stage 打包。发布归档、SHA256 与 manifest 在 `release/<run-id>/`，最新入口是 `client/Build/Windows64/release/latest.txt`（`<run-id>/<归档名> <sha256>`，路径相对 release）。校验通过才原子更新指针，失败不破坏旧发布。成功末行 `BUILD OK <归档名>`。
+`Clip` 仅在显式选择时以 30 Hz 写入游戏内的静音画面序列。`Soak` 不采集截图。`Menus` 可搭配 `-Career` 和 `-RecoverBackup`，在新的输出目录里模拟主档损坏并校验备份恢复。
 
-发布包仅带 `server.txt.example`，不含真实 `server.txt`。解压后按运维手册配置连接地址。
+`--coverage` 按难度记录 624 局的胜利、撤离、战败和异常。只有异常会使覆盖检查失败。CTest 中的 `--routes` 和 `--matrix` 要求普通难度下全部胜利或撤离。真人反馈独立记录在[试玩表](docs/evidence/v3-playtest.md)。
 
-无需 Unity 的脚本回归及质量门：
+更改 `content/remix.json` 后运行 `node tools/remix-content.mjs`，同步生成两端代码。提交前运行以下检查。
 
 ```powershell
-powershell -NoProfile -File client/tools/test-build.ps1
-powershell -NoProfile -File client/tools/test-player-discovery.ps1
-powershell -NoProfile -File tools/remote-pose-check.ps1
-powershell -NoProfile -File tools/sheep-state-check.ps1
-node tools/check-docs.mjs
+node tools/remix-content.mjs --check
 node tools/check-assets.mjs
+node tools/check-docs.mjs
 ```
+
+## 旧版与工作区
+
+- 旧客户端回归参数为 `-classic`，旧服务端使用 `--serve`。原有 [client/build.ps1](client/build.ps1) 和[运维手册](docs/运维手册.md) 记录独立客户端和旧版部署流程。
+- `build/`、`client/Build/`、`server/build/` 和 `client/Logs/` 保存本地产物。清理前先备份试玩包、日志与截图，再用 `powershell -NoProfile -File tools/clean-artifacts.ps1` 预览，确认范围后加 `-Apply`。
+- 保留 `client/Library`、`client/.codely-cli`、`client/.codely.packages`。后两者用于编辑器本地包解析，重制版隔离构建会排除编辑器专用依赖。
+- 旧 TypeScript 源码可从 Git 历史 `cea8adb^` 恢复，见 [v1 冻结资料](docs/evidence/v1-frozen-reference.md)。

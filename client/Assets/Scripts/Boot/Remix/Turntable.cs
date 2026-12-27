@@ -1,0 +1,170 @@
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using static Ac.Remix.Art;
+using V = UnityEngine.Vector3;
+
+namespace Ac.Remix
+{
+    internal sealed class Turntable : MonoBehaviour, IDragHandler, IScrollHandler, IPointerClickHandler
+    {
+        Camera lens;
+        RenderTexture canvas;
+        Transform holder;
+        float yaw=72, pitch, released, zoom=1, zoomGoal=1, shotAt=-5, baseSize;
+        Transform mechanism, flash, shell;
+        V extents;
+        int kind, variant, rounds;
+        bool manual;
+        float idleOrbit;
+        public Action PreviewSound;
+        public float Zoom => zoom;
+        public bool Ejecting => shell && shell.gameObject.activeSelf;
+        Squad actor;
+        Player dressed;
+        public void Display(int gun,int skin,int mod,bool outfit,Turntable previous)
+        {
+            kind=gun; variant=mod;
+            var root=Child(transform,"Studio");
+            root.localScale=V.one;
+            root.position=At(0,-700,0);
+            var pivot=Child(root,"Turntable");
+            holder=pivot;
+            var weapon=Child(pivot,"Exhibit");
+            var bounds=new Bounds();
+            if(outfit) {
+                yaw=154;
+                weapon.localPosition=V.down*.99f;
+                actor=new Squad(weapon,0);
+                dressed=new Player {Hp=100,Skin=skin,Gun=gun,Mods=mod<<(gun*2)};
+                actor.Pose(dressed,0,0,true);
+            } else for(int i=0;i<3;++i) {
+                if(gun==2 && i==2) continue;
+                var piece=GearMesh.Mount(weapon,gun,skin,mod,(Part)i,false);
+                if(i==1) mechanism=piece;
+                var local=piece.GetComponent<MeshFilter>().sharedMesh.bounds;
+                if(i==0) bounds=local; else bounds.Encapsulate(local);
+            }
+            if(!outfit) {
+                extents=bounds.extents;
+                weapon.localPosition=-bounds.center;
+                flash=Put(weapon,Armory.FlashMesh(),default,false);
+                shell=Put(weapon,Brass.Model(gun),default,false);
+                shell.GetComponent<MeshRenderer>().sharedMaterial=Resources.Load<Material>("RemixGear");
+            }
+            else Put(weapon,Cached("Fitting dais",a=>{
+                a.Tube(V.down*.13f,V.up*.012f,.91f,.88f,0x26354d,22);
+                a.Ring(V.up*.018f,.87f,.033f,Lit(Mint),30,true);
+                a.Ring(V.up*.017f,.69f,.014f,0x6687aa);
+            }),default,false);
+            // Detach the model from canvas scaling in both the game and the capture camera.
+            if(previous && previous.kind==kind && (previous.actor!=null)==outfit) {
+                // Preserve a chosen angle when comparing two parts on the same weapon.
+                manual=previous.manual;
+                yaw=previous.yaw; pitch=previous.pitch;
+                zoom=previous.zoom; zoomGoal=previous.zoomGoal; released=previous.released;
+            }
+            root.SetParent(null,false);
+            root.position=At(0,-700,0);
+            studio=root;
+            lens=Child(root,"Inspect",At(0,.08f,-1.8f)).gameObject.AddComponent<Camera>();
+            lens.transform.LookAt(root);
+            lens.enabled=false;
+            lens.orthographic=true;
+            baseSize=outfit?1.12f:Mathf.Max(.152f,bounds.size.z*.298f);
+            lens.orthographicSize=baseSize;
+            lens.nearClipPlane=.1f;lens.farClipPlane=4;
+            lens.clearFlags=CameraClearFlags.SolidColor;
+            lens.backgroundColor=Overlay.Alpha(Overlay.Dark,0);
+            lens.allowHDR=false;lens.allowMSAA=true;
+            canvas=RenderTexture.GetTemporary(1280,620,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
+            lens.targetTexture=canvas;
+            GetComponent<RawImage>().texture=canvas;
+            Draw();
+        }
+        Transform studio;
+        void TakeControl() {
+            if(!manual) yaw+=idleOrbit;
+            manual=true; released=Time.unscaledTime;
+        }
+        public void OnDrag(PointerEventData e)
+        {
+            e.eligibleForClick=false;
+            TakeControl();
+            yaw+=e.delta.x*.42f;
+            pitch=Mathf.Clamp(pitch-e.delta.y*.25f,-52,52);
+        }
+        public void OnScroll(PointerEventData e) {
+            TakeControl();
+            zoomGoal=Mathf.Clamp(zoomGoal*Mathf.Pow(1.16f,e.scrollDelta.y),.86f,2.3f);
+        }
+        public void OnPointerClick(PointerEventData e) {
+            if(e.button==PointerEventData.InputButton.Right) ResetAngle();
+            else if(e.button==PointerEventData.InputButton.Left) Fire();
+        }
+        public void ResetAngle() {
+            manual=false;
+            yaw=actor==null?72:154;
+            pitch=0; zoomGoal=1; released=Time.unscaledTime;
+        }
+        public void Fire() {
+            if(actor!=null || Time.unscaledTime-shotAt<(kind==2?.55f:.24f)) return;
+            ++rounds;
+            shotAt=released=Time.unscaledTime;
+            PreviewSound?.Invoke();
+            Draw();
+        }
+        void PreviewMotion(float age) {
+            float kick=Mathf.Clamp01(1-age*7);
+            float arc=kind==2?Mathf.Sin(Mathf.PI*Mathf.Clamp01(age*2.6f)):kick;
+            mechanism.localPosition=V.back*(arc*(kind==2?.078f:kind==1?.039f:.046f));
+            flash.gameObject.SetActive(age<.094f);
+            flash.localPosition=Armory.Muzzle(kind,variant,rounds);
+            flash.localRotation=Quaternion.Euler(0,0,age*1240);
+            flash.localScale=V.one*((kind==0?.35f:.56f)*kick);
+            float flight=age-(kind==2?.14f:.024f);
+            shell.gameObject.SetActive(flight>=0 && flight<.43f);
+            if(shell.gameObject.activeSelf) {
+                shell.localPosition=Brass.Port(kind)+At(.99f,1.25f-flight*4.5f,-.26f)*flight;
+                shell.localRotation=Quaternion.Euler(797*flight,609*flight,363*flight);
+                shell.localScale=V.one*Mathf.Clamp01((.43f-flight)*14);
+            }
+        }
+        float VisibleExtent(V direction) {
+            var v=holder.InverseTransformDirection(direction);
+            return Mathf.Abs(v.x)*extents.x+Mathf.Abs(v.y)*extents.y+Mathf.Abs(v.z)*extents.z;
+        }
+        void Draw()
+        {
+            if(!lens) return;
+            float t=Time.unscaledTime;
+            idleOrbit=manual?0:Mathf.Clamp01(t-released-2)*Mathf.Sin(t*.75f)*9;
+            if(actor!=null) actor.Pose(dressed,Time.unscaledDeltaTime,t,true);
+            float age=t-shotAt;
+            float kick=Mathf.Clamp01(1-age*5);
+            holder.localRotation=Quaternion.Euler(pitch+(actor==null?6:0)-kick*kick*10,yaw+idleOrbit,actor==null?-4:0);
+            float fit=baseSize;
+            if(actor==null) {
+                holder.localPosition=holder.forward*(-.019f*kick);
+                PreviewMotion(age);
+                // The tall and wide projections vary independently as the model turns.
+                // At normal zoom even a fully tilted stock must fit in the frame.
+                float height=VisibleExtent(lens.transform.up);
+                float width=VisibleExtent(lens.transform.right);
+                fit=Mathf.Max(fit,1.055f*Mathf.Max(height,width*canvas.height/canvas.width));
+            }
+            zoom=Mathf.Lerp(zoom,zoomGoal,1-Mathf.Exp(-16*Time.unscaledDeltaTime));
+            lens.orthographicSize=fit/zoom;
+            lens.Render();
+        }
+        void Update() { Draw(); }
+        void OnDestroy()
+        {
+            if(lens) lens.targetTexture=null;
+            if(studio) Destroy(studio.gameObject);
+            if(canvas) RenderTexture.ReleaseTemporary(canvas);
+        }
+    }
+
+}

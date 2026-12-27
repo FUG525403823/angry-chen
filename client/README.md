@@ -1,4 +1,12 @@
-# client —— Unity 客户端
+# 陈sir Vs 羊问界 · 客户端
+
+[操作与联机](../docs/v3-start.md) · [Windows 整包构建](../README.md#从源码构建) · [阶段记录](../docs/v3.md)
+
+默认启动场景为 `Assets/Scenes/Remix.unity`。主要逻辑在 [Boot/Remix](Assets/Scripts/Boot/Remix)，全局启动分流在 [GameBootstrap.cs](Assets/Scripts/Boot/GameBootstrap.cs)。运行单人需要同目录的 ac_server.exe。编辑器可用环境变量 `AC_REMIX_SERVER` 指定服务端。
+
+## 旧版客户端工程和协议回归
+
+以下资料保留旧客户端的开发与打包流程。启动参数 `-classic` 可以切回旧入口。
 
 本目录是 v2 重构后的**客户端工程根**（Unity 工程）。它与 `server/`（C++ 权威服务器）**完全分离**，两者只通过 [ADR-009](../docs/00-共识/ADR/ADR-009-UDP传输与协议重构.md) 冻结的 UDP 协议通信，不共享源码。
 

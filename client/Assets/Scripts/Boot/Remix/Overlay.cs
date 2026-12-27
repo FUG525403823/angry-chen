@@ -25,6 +25,7 @@ namespace Ac.Remix
         public void Show(RemixGame game, Page kind)
         {
             if (page) { page.gameObject.SetActive(false); UnityEngine.Object.Destroy(page.gameObject); }
+            if(kind!=Page.Gear || (game.GearTab==3 || game.GearTab==4)) Bench=null;
             page=Rect(Root,kind.ToString(),0,0,1600,900);
             switch(kind)
             {

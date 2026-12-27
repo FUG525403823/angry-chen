@@ -1,5 +1,6 @@
 using System.IO;
 using UnityEngine;
+using static Ac.Remix.Art;
 
 namespace Ac.Remix
 {
@@ -81,6 +82,38 @@ namespace Ac.Remix
                 if(s.Elapsed>85 && readyEpoch!=s.Epoch) {
                     Debug.Log("[proof] unanimous replay requested run="+s.Run);
                     Press(Op.Again,1); readyEpoch=s.Epoch;
+                }
+                return true;
+            }
+            return false;
+        }
+        // The closest active player can break off to help. All other seats keep
+        // working on the objective. No server-side rescue or position overrides.
+        bool HelpSquad(State state)
+        {
+            for(int i=0;i<state.Players.Length;++i) {
+                var patient=state.Players[i];
+                if(!patient.Online || !patient.Present || patient.Hp>0) continue;
+                int rescuer=-1;
+                float nearest=float.PositiveInfinity;
+                var dest=XZ(patient.At);
+                for(int j=0;j<state.Players.Length;++j) {
+                    var mate=state.Players[j];
+                    if(!mate.Online || !mate.Present || mate.Hp<=0) continue;
+                    if(mate.Target==i && mate.Revive>0) { rescuer=j;break; }
+                    float distance=(XZ(mate.At)-dest).sqrMagnitude;
+                    if(distance<nearest) { nearest=distance; rescuer=j; }
+                }
+                if(rescuer!=session.Slot) continue;
+                if((XZ(session.Me.At)-dest).sqrMagnitude<6.25f) {
+                    pose.X=pose.Z=0;
+                    pose.Held|=Held.Use;
+                    if(session.Me.Revive>8) Capture("rescue");
+                } else {
+                    var step=autoPath.Waypoint(state.Map,feet,dest)-feet;
+                    var local=Quaternion.Euler(0,-pose.Yaw,0)*step.normalized;
+                    pose.X=System.Math.Sign(Mathf.Round(local.x)); pose.Z=System.Math.Sign(Mathf.Round(local.z));
+                    pose.Held|=Held.Sprint;
                 }
                 return true;
             }

@@ -9,6 +9,7 @@ namespace Ac.Remix
     {
         public int format=1, runs, wins, tours, shots, hits, kills, rescues, bestWave, highScore, maps;
         public int mods, contract, tool, skin, title;
+        [NonSerialized] bool recovered;
         public int cards, relics, foes, bosses;
         public static readonly string[] Coats={"原色","薄荷","日出","星云","绯樱","极昼"};
         public static readonly string[] Titles={"新兵","突围者","王牌","领航员","守夜人","羊王克星"};
@@ -64,6 +65,8 @@ namespace Ac.Remix
                     data.contract=Mathf.Clamp(data.contract,0,Data.Contracts.Length-1);
                     if(!data.Unlocked(data.title)) data.title=0;
                     if(!data.Unlocked(data.skin)) data.skin=0;
+                    data.recovered=path!=file;
+                    if(data.recovered) Debug.Log("[profile] recovered backup");
                     return data;
                 }
                 catch(Exception e) {Debug.LogWarning("[profile] "+e.Message);}
@@ -76,8 +79,10 @@ namespace Ac.Remix
             try {
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
                 File.WriteAllText(temp,JsonUtility.ToJson(this,true));
-                if(File.Exists(file)) File.Replace(temp,file,file+".bak");
+                // A corrupt primary must never overwrite the last good backup.
+                if(File.Exists(file)) File.Replace(temp,file,recovered?null:file+".bak");
                 else File.Move(temp,file);
+                recovered=false;
                 return true;
             }
             catch(Exception e) { Debug.LogWarning("[profile] "+e.Message);return false; }

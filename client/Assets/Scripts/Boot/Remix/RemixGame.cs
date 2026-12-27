@@ -20,6 +20,7 @@ namespace Ac.Remix
         public static bool Install(string address)
         {
             requestedAddress=address;
+            if(Arg("-remixProof")!=null) AudioListener.volume=0;
             useRemix=!Application.isBatchMode && !Array.Exists(args,a => a=="-classic" ||
                 a.StartsWith("-frameBench", StringComparison.OrdinalIgnoreCase) ||
                 a.StartsWith("-selftest", StringComparison.OrdinalIgnoreCase) ||
@@ -76,7 +77,7 @@ namespace Ac.Remix
             audioRig=new AudioRig(transform);
             Mix(false);
             Debug.Log("[remix] audio gain="+AudioListener.volume+" effects="+Effects+"% proof="+Testing);
-            ui = new Overlay(transform);
+            ui = new Overlay(transform,Testing);
             scenery = new Scenery(transform,0);
             hero = new Flock(transform,Breed.Boss,0);
             SetupView();

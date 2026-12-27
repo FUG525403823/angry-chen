@@ -12,7 +12,9 @@ namespace Ac.Remix
         readonly Transform chest,head,gun,burst,signal,pack,shadow;
         readonly Transform[] thigh=new Transform[2], shin=new Transform[2], boot=new Transform[2],
             upper=new Transform[2], lower=new Transform[2], hand=new Transform[2];
-        Transform outfit, model;
+        Transform outfit, model, mechanism, magazine;
+        ReloadMotion loader;
+        float pump;
         int marks=-1,lastWeapon=-1;
         float cycle,motion,lean,down,reviving,fire,stagger,lastWound,turn,air;
         V last;
@@ -132,9 +134,10 @@ namespace Ac.Remix
             lastWeapon=code;
             if(model) {model.gameObject.SetActive(false);Object.Destroy(model.gameObject);}
             model=Child(gun,"Equipment");
-            for(int i=0;i<(weapon==2?2:3);i++) GearMesh.Mount(model,weapon,skin,mod,(Part)i,false);
-            burst.localPosition=weapon==0?At(0,.031f,mod==1?.236f:.207f):
-                weapon==1?At(0,.007f,mod==2?.557f:.516f):At(0,.009f,mod==1?.56f:.51f);
+            GearMesh.Mount(model,weapon,skin,mod,Part.Frame,false);
+            mechanism=GearMesh.Mount(model,weapon,skin,mod,Part.Slide,false);
+            magazine=GearMesh.Mount(model,weapon,skin,mod,Part.Feed,false);
+            loader=default; pump=0;
         }
         static void Limb(Transform piece,V a,V b)
         {
@@ -142,14 +145,16 @@ namespace Ac.Remix
             piece.localPosition=a;piece.localScale=At(1,1,axis.magnitude);
             piece.localRotation=Quaternion.LookRotation(axis,Mathf.Abs(axis.normalized.y)>.97f?V.forward:V.up);
         }
-        public void Hide() {Root.gameObject.SetActive(false);fire=stagger=motion=down=reviving=air=0;lastWound=0;}
-        public V Fire() {fire=1;return burst.position;}
+        public void Hide() {Root.gameObject.SetActive(false);fire=stagger=motion=down=reviving=air=pump=lean=0;lastWound=0;loader=default;}
+        public V Fire() {fire=pump=1;return burst.position;}
         public void Pose(Player p,float dt,float t,bool display=false)
         {
             bool fresh=!Root.gameObject.activeSelf;
             Root.gameObject.SetActive(true);
             int g=p.Gun;
-            Dress(p.Skin,g,(p.Mods>>(2*g))&3);
+            int mod=(p.Mods>>(2*g))&3;
+            Dress(p.Skin,g,mod);
+            burst.localPosition=Armory.Muzzle(g,mod,p.Shots);
             V pos=display?V.zero:XZ(p.At,p.Height);
             float rate=fresh?1:1-Mathf.Exp(-dt*27);
             V from=fresh?pos:Root.localPosition;
@@ -176,7 +181,14 @@ namespace Ac.Remix
             chest.localRotation=Quaternion.Euler(5+lean*18+down*49+reviving*17-stagger*16,
                 2*pace,-pace*3-stagger*7);
             head.localRotation=Quaternion.Euler(-p.Pitch*.65f-5+down*11,display?17:0,-2+stagger*8);
-            float load=p.Reload>0?1:0;
+            loader.Step(g,p.Reload,dt);
+            float load=loader.Tilt;
+            float stroke=g==2?Mathf.Sin(Mathf.PI*pump)*.078f:g==1?fire*.039f:fire*.046f;
+            pump=Mathf.MoveTowards(pump,0,dt*2.56f);
+            mechanism.localPosition=V.back*stroke;
+            V rest=g==0?At(-.037f,-.084f,-.01f):At(-.033f,-.043f,.217f);
+            if(g==2) rest+=mechanism.localPosition;
+            V offHand=loader.MoveFeed(magazine,g,mod,rest,out var rotation);
             gun.localPosition=At(.156f,.142f+fire*.039f+load*.014f,.508f-.073f*fire);
             gun.localRotation=Quaternion.Euler(-p.Pitch*.72f+8-fire*11+load*18+reviving*26-(display?17:0),
                 -7-load*34+(display?-31:0),-6-load*28);
@@ -195,13 +207,12 @@ namespace Ac.Remix
                 boot[i].localPosition=foot;
                 boot[i].localRotation=Quaternion.Euler(walk*16+58*kneel,side*7,0);
                 V shoulder=At(side*.285f,.16f,0);
-                V grip=i==1?At(.018f,-.066f,-.038f):g==0?At(-.037f,-.084f,-.01f):At(-.033f,-.043f,.217f);
+                V grip=i==1?At(.018f,-.066f,-.038f):offHand;
                 V wrist=gun.localPosition+gun.localRotation*(grip*1.47f);
-                if(i==0) wrist+=At(-.049f,-.13f,-.11f)*load;
                 wrist=V.Lerp(wrist,At(side*.245f,-.327f,.432f),kneel);
                 V elbow=V.Lerp(shoulder,wrist,.49f)+At(side*.122f,-.228f,-.054f);
                 Limb(upper[i],shoulder,elbow);Limb(lower[i],elbow,wrist);
-                hand[i].localPosition=wrist;hand[i].localRotation=gun.localRotation;
+                hand[i].localPosition=wrist;hand[i].localRotation=i==0?gun.localRotation*rotation:gun.localRotation;
             }
             shadow.localPosition=V.up*(.024f-Root.localPosition.y);
             shadow.gameObject.SetActive(!display);

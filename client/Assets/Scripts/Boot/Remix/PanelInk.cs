@@ -41,10 +41,11 @@ namespace Ac.Remix
             t.anchoredPosition = new Vector2(x,-y);
             return t;
         }
-        public Overlay(Transform parent)
+        public Overlay(Transform parent,bool testing)
         {
             var canvas = new GameObject("Remix UI",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
             canvas.transform.SetParent(parent,false);
+            if(testing) canvas.GetComponent<GraphicRaycaster>().enabled=false;
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvas.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;

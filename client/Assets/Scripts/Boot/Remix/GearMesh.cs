@@ -5,7 +5,7 @@ using static Ac.Remix.Art;
 
 namespace Ac.Remix
 {
-    internal enum Part { Frame, Slide, Feed, Grip, Support }
+    internal enum Part { Frame, Slide, Feed, Grip, Support, LeftSleeve, RightSleeve }
     // Coordinates here use a local art grid. The held rigs and the equipment
     // preview share meshes. Dye affects the enamel, leaving the metal and fabric intact.
     internal sealed partial class GearMesh
@@ -27,7 +27,10 @@ namespace Ac.Remix
         }
         public static Transform Mount(Transform parent,int gun,int skin,int mod,Part part,bool held)
         {
-            string name="C"+(gun+1)+"-"+skin+"-"+mod+"-"+part;
+            // Gloves only depend on the coat and grip, not on the attached magazine.
+            int shape=part>=Part.Grip?0:mod;
+            if(part==Part.Slide && gun==2 && mod!=3) shape=0;
+            string name="C"+(gun+1)+"-"+skin+"-"+shape+"-"+part;
             var mesh=Cached(name,m=>{
                 var draw=new GearMesh(m,gun,skin);
                 switch(part) {
@@ -41,6 +44,8 @@ namespace Ac.Remix
                     case Part.Feed: draw.Feed(gun,mod); break;
                     case Part.Grip: draw.StrongHand(gun); break;
                     case Part.Support: draw.SupportArm(gun); break;
+                    case Part.LeftSleeve: draw.Sleeve(true); break;
+                    case Part.RightSleeve: draw.Sleeve(false); break;
                 }
             });
             var item=Put(parent,mesh,default,false);

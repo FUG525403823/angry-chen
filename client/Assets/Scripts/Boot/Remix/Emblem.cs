@@ -7,7 +7,7 @@ namespace Ac.Remix
     {
         Heart, Shield, Med, Dash, Rage, Snow, Crate, Pistol, Rifle, Scatter, Crosshair, Star,
         Sheep, Crown, Truck, Exit, Down, Space, Clock, Gear, Play, Team, Map, Book, Bolt,
-        ShieldBreak, Stack, Spark, Warning, Horns, Tick, Skull, Target, Reload, Speaker, Flag
+        ShieldBreak, Stack, Spark, Warning, Horns, Tick, Skull, Target, Reload, Speaker, Flag, Wave
     }
 
     // Single-draw vector pictograms. Coordinates are in a 100-unit square, Y down.
@@ -153,6 +153,16 @@ namespace Ac.Remix
                     } break;
                 case Icon.Book:
                     Q(P(6,14),P(46,23),P(46,89),P(6,80));Q(P(54,23),P(94,14),P(94,80),P(54,89));break;
+                case Icon.Wave:
+                    for(int row=0;row<3;row++) {
+                        float y=20+row*27;
+                        for(int k=0;k<12;k++) {
+                            float a=k*Mathf.PI/6, b=a+Mathf.PI/6;
+                            float h=y-9*Mathf.Sin(a), next=y-9*Mathf.Sin(b);
+                            Q(P(2+8*k,h-7),P(10+8*k,next-7),P(10+8*k,next+7),P(2+8*k,h+7));
+                        }
+                    }
+                    break;
                 case Icon.Stack:
                     for(int j=0;j<3;j++) { B(15+j*26,34,18,39); T(15+j*26,34,24+j*26,14,33+j*26,34); B(15+j*26,77,18,7); }
                     break;
