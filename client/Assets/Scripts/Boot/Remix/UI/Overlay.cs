@@ -281,7 +281,7 @@ namespace Ac.Remix
                 if((me.Cards&(1u<<i))!=0) Item(Data.Cards[i][0],CardMarks[i],GroupColor(i));
             for(int i=0;i<Data.Relics.Length;++i)
                 if((me.Relics&(1<<i))!=0) Item(Data.Relics[i][0],RelicMarks[i],Sun);
-            string reward=me.Bonus>0?Data.Contracts[me.Contract][0]+"   +"+me.Bonus:"";
+            string reward=me.Bonus>0?ContractText(me.Role,me.Contract)+"   +"+me.Bonus:"";
             if(game.NewUnlocks!=0) {
                 string names="";
                 for(int j=1;j<6;j++) if((game.NewUnlocks&(1<<j))!=0) names+="   "+Career.Coats[j];

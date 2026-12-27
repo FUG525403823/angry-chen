@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0x87dbb0d9u;
+inline constexpr std::uint32_t kContent = 0x6af3a807u;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;

@@ -193,6 +193,12 @@ namespace Ac.Remix
                         Record.SetMod(g,m);
                         Show(Page.Gear); Capture(name); return;
                     }
+                    foreach(int id in new[]{1,2,6}) {
+                        string name="contract-"+id;
+                        if(captured.Contains(name)) continue;
+                        GearTab=4;Record.contract=id;
+                        Show(Page.Gear);Capture(name);return;
+                    }
                     Debug.Log("[proof] showroom complete");
                     Application.Quit(); return;
                 }

@@ -66,10 +66,25 @@ void Member::equip(int slot) {
     }
   }
   switch (contract) {
-    case 1: body.maxHp = body.hp = 70; t.damage = 1.2f; break;
+    case 1:
+      body.maxHp -= 30;
+      body.hp = body.maxHp;
+      t.damage = 1.2f;
+      break;
+    case 2:
+      // Ammunition contracts must still carry a cost on a pistol-free run.
+      // Apply this after the blade mod, before any in-run cards or relics.
+      if (role == 2) body.meleeHeal /= 2;
+      break;
     case 3: t.dashCooldown += kHz; break;
     case 4: t.speed *= .85f; break;
-    case 6: t.reload *= 1.5f; break;
+    case 6:
+      t.reload *= 1.5f;
+      if (role == 2) {
+        t.interval[1] *= 1.15f;
+        t.interval[2] *= 1.15f;
+      }
+      break;
   }
 }
 
@@ -136,7 +151,10 @@ void Run::useTool(int slot) {
       body.shield = std::min(100, body.shield + 28);
       other.stock(60, 12);
     }
-    if (p.card(21)) other.stock(30, 6);
+    if (p.card(21)) {
+      if (body.role == 2) body.shield = std::min(100, body.shield + 12);
+      else other.stock(30, 6);
+    }
   }
   if (p.tool == 1) {
     for (auto& s : herd) {

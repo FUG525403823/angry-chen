@@ -96,8 +96,10 @@ for (const [key, count] of Object.entries(sizes)) {
   const rows = d[key];
   assert.equal(rows.length, count, key);
   assert.equal(new Set(rows.map(c=>c[0])).size,count);
-  for (const r of rows) {
-    assert.equal(r.length, key === 'cards' ? 3 : 2);
+  for (const [index, r] of rows.entries()) {
+    // The two ammunition contracts have a distinct name and cost for the blade loadout.
+    const meleeAlternative = key === 'contracts' && (index === 2 || index === 6);
+    assert.equal(r.length, key === 'cards' ? 3 : meleeAlternative ? 4 : 2);
     assert(r.every(x=>typeof x === 'string' && x.trim().length));
   }
   cpp += 'inline constexpr int k'+cap(key)+' = '+count+';\n';

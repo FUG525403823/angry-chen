@@ -93,6 +93,40 @@ AC_TEST(remix_parry_empty_or_early_blocks_every_action_for_20_ticks_with_exact_4
   AC_CHECK_EQ(f.parry,12);
 }
 
+AC_TEST(remix_parry_sweeps_every_degree_and_contact_tick_with_repeated_input) {
+  const auto initial=duel();
+  for(int contact=-1;contact<16;++contact) for(int degree=-180;degree<180;++degree) {
+    auto r=initial;
+    auto& f=r.players[0].body;
+    f.rage=100;
+    if(contact<0) {
+      charging(r,static_cast<float>(degree));
+      r.step();
+      r.herd.clear();
+    }
+    const bool valid=contact>=0 && contact<12 && std::abs(degree)<=60;
+    edge(r,Op::Parry);
+    int locked=0;
+    for(int t=0;t<45;++t) {
+      if(t==contact) charging(r,static_cast<float>(degree));
+      if(f.stagger) {
+        AC_CHECK(f.stagger==20-locked);
+        ++locked;
+        for(auto op:{Op::Switch,Op::Fire,Op::Dash,Op::Tool,Op::Rage}) edge(r,op);
+      }
+      edge(r,Op::Parry);
+      AC_CHECK_EQ(f.parryLock,45-t);
+      if(valid && t==contact+1) edge(r,Op::Fire);
+      r.step();
+      if(t==contact) AC_CHECK((f.riposte>0)==valid);
+      if(contact>=0 && t==contact+1) r.herd.clear();
+    }
+    AC_CHECK(locked==(valid?0:20) && !f.stagger && !f.parryLock);
+    AC_CHECK(f.hp==(valid?100:85) && f.shots==(valid?1:0) && f.kills==f.shots);
+    AC_CHECK(f.gun==1 && !f.dashLock && !r.players[0].toolLock && !f.fury);
+  }
+}
+
 AC_TEST(remix_parry_first_and_twelfth_tick_120_degree_cone_no_damage_or_delayed_rush) {
   for(float angle:{-60.f,0.f,60.f}) for(int delay:{0,11}) {
     auto r=duel(); auto& f=r.players[0].body;

@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x87dbb0d9u;
+    public const uint Content = 0x6af3a807u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -126,7 +126,7 @@ internal static class Data {
         new[] { "弹道回收", "每 4 次命中向当前弹匣返还 1 发", "精准猎手" },
         new[] { "快切反击", "换枪后首发伤害 +65%", "破阵冲锋" },
         new[] { "超导", "对燃烧或减速的羊增伤 35%", "控场连锁" },
-        new[] { "战地补给", "使用工具时为附近队友补弹", "援护工程" },
+        new[] { "战地补给", "工具为附近队友补弹，宿三获 12 盾", "援护工程" },
         new[] { "疾风怒号", "闪避获得 10 怒气", "破阵冲锋" },
         new[] { "防爆背心", "受到的伤害降低 20%", "援护工程" },
     };
@@ -170,11 +170,11 @@ internal static class Data {
     public static readonly string[][] Contracts = {
         new[] { "轻装上阵", "无额外风险，标准积分" },
         new[] { "玻璃大炮", "生命上限 -30 · 伤害 +20%" },
-        new[] { "节省弹药", "步枪与霰弹初始备弹减半" },
+        new[] { "节省弹药", "主武器与第二武器初始备弹减半", "绷带紧缺", "近战击杀回血减半并向下取整，含汲血改装" },
         new[] { "单程冲刺", "闪避冷却增加 1 秒" },
         new[] { "逆风", "移速 -15%" },
         new[] { "战地封锁", "工具冷却延长 50%" },
-        new[] { "烫手机匣", "装填时间延长 50%" },
+        new[] { "烫手机匣", "装填时间延长 50%", "沉重兵刃", "近战攻击间隔 +15% · 手枪装填时间 +50%" },
     };
     public static readonly string[][] Tools = {
         new[] { "急救", "治疗 7 米内的队友 38 生命" },

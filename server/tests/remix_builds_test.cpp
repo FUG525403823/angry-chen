@@ -146,6 +146,58 @@ AC_TEST(remix_contract_risks_reward_wins_never_early_exit) {
   AC_CHECK(p.bonus==350 && r.score==350 && !r.players[1].bonus);
 }
 
+AC_TEST(remix_contract_costs_follow_each_hero_including_melee_only_loadouts) {
+  auto r=prepared();
+  auto& p=r.players[0];
+  auto& f=p.body;
+  constexpr int health[]={100,135,100,80};
+  for(int hero=0;hero<4;++hero) {
+    p.role=hero;
+    p.contract=1; r.begin();
+    AC_CHECK(f.maxHp==health[hero]-30 && f.hp==f.maxHp && f.tune.damage==1.2f);
+    r.apply(0,3); p.discover(3);
+    AC_CHECK(f.maxHp==health[hero]+8 && f.hp==f.maxHp);
+    p.contract=2; r.begin();
+    AC_CHECK(f.reserve[0]==-1);
+    if(hero==2) {
+      AC_CHECK(f.meleeHeal==2 && f.reserve[1]==-1 && f.reserve[2]==-1);
+      p.mods=3<<2; r.begin(); r.fight();
+      f.hp=50; r.herd={dummy(1,f.at+Vec{0,2},1)};
+      AC_CHECK(f.meleeHeal==4 && shot(r)==1 && f.hp==54);
+      p.mods=0;
+    } else {
+      AC_CHECK(f.reserve[1]==f.baseReserve(1)/2 && f.reserve[2]==f.baseReserve(2)/2);
+    }
+    p.contract=6; r.begin();
+    AC_CHECK(f.tune.reload==1.5f && f.tune.interval[0]==1);
+    for(int slot:{1,2}) AC_CHECK(f.tune.interval[slot]==(hero==2?1.15f:1.f));
+    if(hero==2) {
+      r.apply(0,4);
+      AC_CHECK(f.tune.interval[1]==1.15f*.83f && f.tune.interval[2]==1.15f*.83f);
+    }
+    p.contract=0; r.begin();
+    AC_CHECK(f.maxHp==health[hero] && f.meleeHeal==5 && f.tune.interval[1]==1.f);
+  }
+}
+
+AC_TEST(remix_supply_card_rewards_nearby_melee_and_ranged_recipients_once) {
+  auto r=prepared(4);
+  for(int i:{0,2,3}) r.players[i].role=2;
+  r.begin(); r.fight();
+  auto& caster=r.players[0].body;
+  auto& rifle=r.players[1].body;
+  auto& near=r.players[2].body;
+  auto& far=r.players[3].body;
+  caster.at={}; rifle.at={2,0}; near.at={7,0}; far.at={8,0};
+  near.shield=95;
+  r.apply(0,21);
+  r.action(0,{1,0,r.epoch,Op::Tool});
+  r.action(0,{2,0,r.epoch,Op::Tool});
+  AC_CHECK(caster.shield==12 && near.shield==100 && !far.shield);
+  AC_CHECK(rifle.reserve[1]==210 && rifle.reserve[2]==48 && !rifle.shield);
+  AC_CHECK(caster.reserve[0]==-1 && caster.reserve[1]==-1 && caster.reserve[2]==-1);
+}
+
 AC_TEST(remix_three_tools_respect_radius_and_six_distinct_relics) {
   auto r=prepared(3);
   auto& p=r.players[0];

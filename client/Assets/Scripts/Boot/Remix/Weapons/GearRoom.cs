@@ -21,6 +21,12 @@ namespace Ac.Remix
     {
         static readonly Color Slate=C(0x303959);
         static readonly string[] ArmoryTabs={"手枪","主武器","第二武器","工具","契约","涂装"};
+        static string ContractText(int role,int id,bool details=false)
+        {
+            var item=Data.Contracts[id];
+            int start=role==2 && item.Length==4?2:0;
+            return item[start+(details?1:0)];
+        }
         static readonly Icon[] GearTypes={Icon.Pistol,Icon.Rifle,Icon.Scatter,Icon.Crate,Icon.Bolt,Icon.Star};
         static void PictButton(Transform parent,Icon icon,string title,float x,float y,float w,float h,
                                 Color color,Action action,bool primary=false,int size=22)
@@ -112,17 +118,18 @@ namespace Ac.Remix
                 var items=risk?Data.Contracts:Data.Tools;
                 int pick=risk?profile.contract:profile.tool;
                 Mark(page,risk?Icon.Bolt:pick==0?Icon.Med:pick==1?Icon.Snow:Icon.Crate,0,-168,109,Sun);
-                Label(page,items[pick][0],0,-59,39,Paper);
-                Label(page,items[pick][1],0,6,24,Aqua);
-                Label(page,risk?(pick==0?"标准积分":"每胜一场   +350 分"):g.Key(Bind.Tool)+"    /    冷却 18 秒",0,63,20,Sub);
+                Label(page,risk?ContractText(profile.role,pick):items[pick][0],0,-59,39,Paper);
+                Label(page,risk?ContractText(profile.role,pick,true):items[pick][1],0,6,24,Aqua);
+                string toolHint=g.Key(Bind.Tool)+"    /    冷却 "+(profile.contract==5?27:18)+" 秒";
+                Label(page,risk?(pick==0?"标准积分":"每胜一场   +350 分"):toolHint,0,63,20,Sub);
                 for(int i=0;i<items.Length;i++) {
                     int v=i;bool on=i==pick;
-                    ActionButton(page,items[i][0],(i-(items.Length-1)*.5f)*(risk?207:315),185,
+                    ActionButton(page,risk?ContractText(profile.role,i):items[i][0],(i-(items.Length-1)*.5f)*(risk?207:315),185,
                         risk?184:271,77,on?Sun:Slate,()=>Pick(v),on,24);
                 }
             }
             Mark(page,profile.tool==0?Icon.Med:profile.tool==1?Icon.Snow:Icon.Crate,-682,352,39,Aqua);
-            Label(page,Data.Tools[profile.tool][0]+"    /    "+Data.Contracts[profile.contract][0],-383,352,23,
+            Label(page,Data.Tools[profile.tool][0]+"    /    "+ContractText(profile.role,profile.contract),-383,352,23,
                 Sub,502,TextAnchor.MiddleLeft);
             PictButton(page,Icon.Team,"换角色  ·  "+Data.Roles[profile.role][0],202,352,320,58,Slate,g.OpenHeroes,false,21);
             ActionButton(page,"完成",586,352,276,69,Sun,g.CloseGear,true);

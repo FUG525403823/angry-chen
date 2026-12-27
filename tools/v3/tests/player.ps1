@@ -53,6 +53,7 @@ $extra=switch($Case) {
     }
     'Showroom' {
         $expected=foreach($g in 0..2){foreach($m in 0..3){"mod-$g-$m"}}
+        $expected+=@('contract-1','contract-2','contract-6')
         $expected+=@(foreach($g in 0..2){foreach($frame in 'shot','eject','tilt','zoom','pan'){"bench-$frame-$g"}})
         @('-proofShowroom','1')
     }
