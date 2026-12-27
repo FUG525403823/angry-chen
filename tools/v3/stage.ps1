@@ -45,11 +45,15 @@ foreach($item in $runtime.Keys) {
     Copy-Item -LiteralPath $file -Destination (Join-Path $player $runtime[$item]) -Recurse
 }
 Copy-Item -LiteralPath $Server -Destination (Join-Path $player 'ac_server.exe')
+& "$PSScriptRoot/updater/build.ps1" -Output "$player/ac_update.exe"
+$edition=Get-Content "$source/Assets/Scripts/Boot/Remix/Profile/Edition.cs" -Raw -Encoding UTF8
+$version=[regex]::Match($edition,'Version = "([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
+if(!$version){throw 'Release version missing'}
 [IO.File]::WriteAllLines("$player/online.cfg",$settings,[Text.Encoding]::ASCII)
 $plain=($intro -replace '(?m)^#+ ','') -replace '\r?\n',[Environment]::NewLine
 [IO.File]::WriteAllText("$folder/操作与联机说明.txt",$plain,[Text.UTF8Encoding]::new($true))
 $meta=[ordered]@{
-    game=$title; channel=$kind; platform='win64'; backend='mono'; engine=$engine
+    game=$title; version=$version; channel=$kind; platform='win64'; backend='mono'; engine=$engine
     protocol=[int]$protocol; content=$id; commit=$Commit; builtUtc=$BuildTime
 }
 $json=$meta|ConvertTo-Json
@@ -65,7 +69,7 @@ foreach($item in $items) {
        (!$Development -and $relative -match '\.(pdb|mdb)$')) { throw "Non-runtime file $relative" }
     $hashes[$relative]=(Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 }
-foreach($required in @("$title.exe","$($title)_Data/Managed/Ac.Boot.dll","$($title)_Data/level0",'ac_server.exe','online.cfg','version.json')) {
+foreach($required in @("$title.exe","$($title)_Data/Managed/Ac.Boot.dll","$($title)_Data/level0",'ac_server.exe','ac_update.exe','online.cfg','version.json')) {
     if(!$hashes.Contains($required)){throw "Package is missing $required"}
 }
 $help=(Get-FileHash -LiteralPath "$folder/操作与联机说明.txt" -Algorithm SHA256).Hash.ToLowerInvariant()

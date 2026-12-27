@@ -6,7 +6,7 @@ using V = UnityEngine.Vector3;
 
 namespace Ac.Remix
 {
-    internal enum Page { Home, Network, Connect, Lobby, Load, Battle, Cards, Vote, End, Pause, Settings, Library, Select, Gear, Heroes }
+    internal enum Page { Home, Network, Connect, Lobby, Load, Battle, Cards, Vote, End, Pause, Settings, Library, Select, Gear, Heroes, Updates, Feedback }
     internal sealed partial class RemixGame : MonoBehaviour
     {
         static readonly string[] args=Environment.GetCommandLineArgs();
@@ -102,6 +102,7 @@ namespace Ac.Remix
             SetupView();
             StartCapture();
             Show(Page.Home);
+            DistributionStart();
         }
         public void Show(Page next)
         {
@@ -181,6 +182,7 @@ namespace Ac.Remix
         {
             double now=Now;
             ObserveDisplay();
+            CheckHelper();
             if (session==null && launcher!=null)
             {
                 try
@@ -218,6 +220,8 @@ namespace Ac.Remix
                 else if (page==Page.Settings) ExitSettings();
                 else if (page==Page.Gear || page==Page.Heroes) CloseGear();
                 else if (page==Page.Library) CloseLibrary();
+                else if (page==Page.Updates) LeaveUpdates();
+                else if (page==Page.Feedback) BackFromFeedback();
                 else if (page==Page.Select) CancelSelection();
                 else if (page==Page.Network) Show(Page.Home);
                 else if (page==Page.Connect || page==Page.Lobby || page==Page.End) Leave();
@@ -301,6 +305,6 @@ namespace Ac.Remix
             Show(Page.Battle);
         }
         void OnApplicationQuit() { Close(); }
-        void OnDestroy() { Close(); audioRig?.Dispose(); scenery?.Dispose(); DropPhotos(); Art.ClearCache(); }
+        void OnDestroy() { StopHelper(); Close(); audioRig?.Dispose(); scenery?.Dispose(); DropPhotos(); Art.ClearCache(); }
     }
 }

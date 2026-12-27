@@ -36,6 +36,8 @@ namespace Ac.Remix
                 case Page.Home: Home(game); break;
                 case Page.Gear: Gear(game); break;
                 case Page.Heroes: Heroes(game); break;
+                case Page.Feedback: FeedbackForm(game); break;
+                case Page.Updates: UpdatePage(game); break;
                 case Page.Library: Library(game); break;
                 case Page.Select: SelectMode(game); break;
                 case Page.Network: Join(game); break;
@@ -58,7 +60,8 @@ namespace Ac.Remix
                     PictButton(page,Icon.Book,"本图首领攻略",0,24,320,53,Slate,game.CurrentGuide);
                     ActionButton(page,"继续战斗",0,98,320,68,Sun,game.Resume,true);
                     ActionButton(page,"设置",0,191,320,58,C(0x343b5a),game.Settings);
-                    ActionButton(page,"退出本局",0,275,320,58,Coral,()=>game.Leave()); break;
+                    PictButton(page,Icon.Flag,"意见反馈",0,269,320,56,Slate,game.OpenFeedback,false,22);
+                    ActionButton(page,"退出本局",0,349,320,57,Coral,()=>game.Leave()); break;
             }
             network=Label(page,"",0,-423,22,Sun,800,TextAnchor.MiddleCenter,false,2);
         }
@@ -97,6 +100,7 @@ namespace Ac.Remix
             PictButton(page,Icon.Gear,"设置",-472,324,167,55,Slate,game.Settings);
             var exit=ActionButton(page,"",-342,324,59,55,Slate,()=>Application.Quit());
             Mark(exit.transform,Icon.Exit,0,0,28,Paper);
+            ServiceButtons(game);
             if(game.SaveWarning) Label(page,"档案保存失败",-507,407,19,Coral);
             if (!string.IsNullOrEmpty(game.Error))
             {
@@ -216,6 +220,7 @@ namespace Ac.Remix
             Panel(page,0,0,3400,2300,Alpha(Dark,.955f));
             Mark(page,won?Icon.Crown:Icon.ShieldBreak,-663,-355,78,ink);
             Label(page,reason,-374,-358,59,ink,451,TextAnchor.MiddleLeft,false,3,true);
+            PictButton(page,Icon.Flag,"意见反馈",-71,-349,182,52,Slate,game.OpenFeedback,false,21);
             Mark(page,Icon.Clock,140,-348,41,Sub);
             Digits(page,TimeText(s.Played),269,-354,37,Paper,211);
             Mark(page,Icon.Star,492,-355,53,Sun);
@@ -306,6 +311,7 @@ namespace Ac.Remix
         }
         public void Refresh(RemixGame game, Page type, Camera view)
         {
+            RefreshService(game,type);
             var link=game.Link;
             if(link==null || !link.Connected) return;
             var s=link.State;

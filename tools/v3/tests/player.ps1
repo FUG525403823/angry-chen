@@ -12,6 +12,7 @@ param(
     [ValidateRange(1,99)][int]$Waves=1,
     [string]$Career='',
     [switch]$RecoverBackup,
+    [switch]$ReleaseCheck,
     [switch]$Silent
 )
 $ErrorActionPreference='Stop'
@@ -57,6 +58,8 @@ $extra=switch($Case) {
     }
     'Menus' {
         $expected=@('gear-5','book-6','scene-5','config-3','swapped')
+        $expected+=@('feedback-0','feedback-5','updates')
+        if($ReleaseCheck){$expected+='live-release'}else{$expected+='progress'}
         $expected+=@(0..3 | ForEach-Object {"hero-$_"})
         $expected+=@(0..5 | ForEach-Object {"boss-guide-$_"})
         @('-proofMenus','1')
@@ -66,7 +69,7 @@ $extra=switch($Case) {
         @('-proofDisplay','1')
     }
     'Pause' {
-        $expected=@('paused','paused-sound','result')
+        $expected=@('paused','paused-sound','paused-feedback','result','result-feedback')
         @('-proofMode','6','-proofPause','1','-proofWaves','1')
     }
     'Music' { @('-proofMusic','1') }
@@ -94,6 +97,10 @@ $width,$height=if($Case -eq 'Clip'){1280,720}elseif($Case -eq 'Display'){800,450
 $options=@('-screen-fullscreen','0','-screen-width',$width,'-screen-height',$height,'-force-d3d11',
     '-logFile',('"'+$log+'"'),'-remixProof',('"'+$target+'"'),'-proofMap',$Map,
     '-proofDifficulty',$Difficulty) + @($extra)
+if($ReleaseCheck){
+    if($Case -ne 'Menus'){throw '-ReleaseCheck requires -Case Menus'}
+    $options+=@('-proofCheck','1')
+}
 if(!$Career){$options+=@('-proofTool','2','-proofMods',$Mods,'-proofRole',$Role)}
 if($Silent -and $Case -ne 'Clip') {
     if($Case -eq 'Music'){throw 'The scheduled music check needs the 1% test mix'}
@@ -153,6 +160,8 @@ try {
     if($Case -in 'Ranch','Tour','Endless','Pause','Soak' -and !($lines -match 'career readback=True')) {
         throw 'Missing career readback'
     }
+    if($Case -eq 'Menus' -and !($lines -match 'feedback draft checked from Home')){throw 'Home feedback'}
+    if($Case -eq 'Pause' -and (!($lines -match 'feedback draft checked from Pause') -or !($lines -match 'feedback draft checked from End'))){throw 'Pause and end feedback'}
     if($Case -eq 'Music' -and @($lines -match 'two stems started').Count -ne 6){throw 'Missing music test'}
     $shells=if($Role -eq 2){1}else{3}
     if($Case -eq 'Arsenal' -and !($lines -match "arsenal complete shells=$shells shots=3")){throw 'Ejection count'}

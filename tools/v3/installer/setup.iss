@@ -3,16 +3,17 @@
 [Setup]
 AppId={{196ED0C8-E9BF-4DC4-ADEC-5A67304375B2}
 AppName={#Title}
-AppVersion=3.0.3-{#Commit}
+AppVersion={#Edition}-{#Commit}
 AppVerName={#Title}
 AppPublisher={#Title}
-VersionInfoVersion=3.0.3.0
+VersionInfoVersion={#Edition}.0
 VersionInfoDescription={#Title} · 安装程序
 VersionInfoProductName={#Title}
-VersionInfoProductVersion=3.0.3.0
+VersionInfoProductVersion={#Edition}.0
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 DefaultDirName={code:GameFolder}
+Uninstallable=not Staging
 CreateUninstallRegKey=CanRegister
 DefaultGroupName={#Title}
 DisableProgramGroupPage=yes
@@ -54,8 +55,8 @@ Source: "{#Staging}\游戏文件\*"; DestDir: "{app}\游戏文件"; Flags: ignor
 Source: "{#Staging}\游戏说明\*"; DestDir: "{app}\游戏说明"; Flags: ignoreversion
 
 [Icons]
-Name: "{app}\{#Title}"; Filename: "{app}\游戏文件\{#Title}.exe"; WorkingDir: "{app}\游戏文件"; IconFilename: "{app}\游戏文件\chen.ico"
-Name: "{app}\游戏说明\卸载游戏"; Filename: "{uninstallexe}"
+Name: "{app}\{#Title}"; Filename: "{app}\游戏文件\{#Title}.exe"; WorkingDir: "{app}\游戏文件"; IconFilename: "{app}\游戏文件\chen.ico"; Check: not Staging
+Name: "{app}\游戏说明\卸载游戏"; Filename: "{uninstallexe}"; Check: not Staging
 Name: "{group}\{#Title}"; Filename: "{app}\游戏文件\{#Title}.exe"; WorkingDir: "{app}\游戏文件"; IconFilename: "{app}\游戏文件\chen.ico"; Check: CanRegister
 Name: "{group}\联机图解"; Filename: "{app}\游戏说明\联机图解.png"; Check: CanRegister
 Name: "{group}\操作说明"; Filename: "{app}\游戏说明\操作与联机说明.txt"; Check: CanRegister
@@ -71,12 +72,18 @@ function RegOpenKeyEx(Key: LongWord; Subkey: String; Options, Access: LongWord; 
 function RegCloseKey(Key: LongWord): Longint;
   external 'RegCloseKey@advapi32.dll stdcall';
 
+function Staging: Boolean;
+begin
+  Result := ExpandConstant('{param:ACSTAGE|0}') = '1';
+end;
+
 function CanRegister: Boolean;
 var
   Opened: LongWord;
   Status: Longint;
 begin
   Result := False;
+  if Staging or (ExpandConstant('{param:ACLOCAL|0}') = '1') then Exit;
   { Probe the existing parent without creating a registry key. }
   Status := RegOpenKeyEx(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall', 0, 4, Opened);
   if Status = 2 then

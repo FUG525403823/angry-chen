@@ -63,6 +63,9 @@ jobs:
       - name: Verify successful release player discovery
         shell: powershell
         run: ./client/tools/test-player-discovery.ps1
+      - name: Test signed manifests, replacement and rollback with an ephemeral key
+        shell: powershell
+        run: ./tools/v3/updater/test.ps1
 
   server:
     name: server (cmake + ninja + ctest)

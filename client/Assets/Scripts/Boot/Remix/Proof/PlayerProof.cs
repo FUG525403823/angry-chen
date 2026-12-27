@@ -117,11 +117,52 @@ namespace Ac.Remix
                 }
                 return;
             }
+            if(page==Page.Feedback) {
+                string publicBody=Uri.UnescapeDataString(IssueDraft);
+                if(!publicBody.StartsWith(Edition.Repository+"/issues/new?title=[",StringComparison.Ordinal) ||
+                   !publicBody.Contains(IssueDetails) || !publicBody.Contains(Feedback.Topics[Topic])) {
+                    Debug.LogError("[proof] public feedback fields");Application.Quit(4);return;
+                }
+                if(feedbackFrom==Page.Home && Topic+1<Feedback.Topics.Length) {
+                    ++Topic; Show(Page.Feedback);Capture("feedback-"+Topic);return;
+                }
+                Debug.Log("[proof] feedback draft checked from "+feedbackFrom);
+                BackFromFeedback();return;
+            }
+            if(page==Page.Updates && Arg("-proofMenus")=="1") {
+                if(Arg("-proofCheck")=="1") {
+                    if(Patch==PatchState.Checking) return;
+                    if(Patch!=PatchState.Current && Patch!=PatchState.Available) {
+                        Debug.LogError("[proof] online release verification failed");Application.Quit(4);return;
+                    }
+                    if(!captured.Contains("live-release")) {Capture("live-release");return;}
+                } else if(!captured.Contains("progress")) {
+                    ReceivedBytes=PatchSize/2;
+                    SetPatch(PatchState.Downloading);
+                    Capture("progress");return;
+                } else {
+                    Patch=PatchState.Idle;
+                    PatchVersion=PatchNotes="";
+                }
+                LeaveUpdates();return;
+            }
             if (page==Page.Home)
             {
                 if(report!=null) { Enter(true); return; }
                 if(!captured.Contains("home")) { Capture("home"); return; }
                 if(Arg("-proofMenus")=="1") {
+                    if(!captured.Contains("feedback-0")) {
+                        if(!ui.ClickForProof("意见反馈")) {Application.Quit(4);return;}
+                        Capture("feedback-0");return;
+                    }
+                    if(!captured.Contains("updates")) {
+                        if(Arg("-proofCheck")!="1") {
+                            Patch=PatchState.Available; PatchVersion="3.1.1";PatchSize=28678512;
+                            PatchNotes="测试预览  ·  武器平衡与联机体验改进。";
+                        }
+                        if(!ui.ClickForProof("检查更新")) {Application.Quit(4);return;}
+                        Capture("updates");return;
+                    }
                     for(int t=0;t<6;t++) if(!captured.Contains("scene-"+t)) {
                         PreviewLocation(Mode.Cull,t,Difficulty);
                         Capture("scene-"+t); return;
@@ -193,6 +234,10 @@ namespace Ac.Remix
                     pausedAt=session.State.Tick;freezeTime=session.State.Played; resumeAt=Clock+.7f;
                     Capture("paused"); return;
                 }
+                if(!captured.Contains("paused-feedback")) {
+                    if(!ui.ClickForProof("意见反馈")) {Application.Quit(4);return;}
+                    Capture("paused-feedback");return;
+                }
                 if(!captured.Contains("paused-sound")) {
                     Settings(); Capture("paused-sound"); return;
                 }
@@ -244,6 +289,10 @@ namespace Ac.Remix
             if (page==Page.End)
             {
                 Capture(s.Run==1?"result":"result-"+s.Run);
+                if(Arg("-proofPause")=="1" && !captured.Contains("result-feedback") && s.Elapsed>14) {
+                    if(!ui.ClickForProof("意见反馈")) {Application.Quit(4);return;}
+                    Capture("result-feedback");return;
+                }
                 if (s.Elapsed>85)
                 {
                     Debug.Log("[proof] "+s.Result+" shots="+session.Me.Shots+" hits="+session.Me.Hits+" kills="+session.Me.Kills);

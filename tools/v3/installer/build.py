@@ -135,10 +135,12 @@ def main():
     commit = meta['build']['commit']
     require(re.fullmatch('[0-9a-f]{40}', commit) and meta['build']['channel'] == 'preview'
             and meta['build']['game'] == GAME, 'Use a committed Windows player')
+    version = meta['build']['version']
+    require(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version), 'Missing version')
     source = (opt.package / 'player').resolve()
     help_file = opt.package / '操作与联机说明.txt'
     require(sha(help_file) == meta['instructions'], 'Instructions changed')
-    require({'online.cfg', 'version.json', GAME + '.exe', 'ac_server.exe'} <= meta['files'].keys(),
+    require({'online.cfg', 'version.json', GAME + '.exe', 'ac_server.exe', 'ac_update.exe'} <= meta['files'].keys(),
             'Incomplete runtime')
     out = opt.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -163,7 +165,11 @@ def main():
     paint(home, out)
     guide(home, opt.screens / 'duo' / 'seat-0', docs / GUIDE)
 
-    subprocess.run([str(opt.compiler.resolve()), '/Q', '/DStaging=' + str(out),
+    index = player / 'managed-files.txt'
+    managed = [p.relative_to(out).as_posix() for base in (player, docs)
+               for p in sorted(base.rglob('*')) if p.is_file()]
+    index.write_text('\n'.join(managed) + '\n', encoding='utf-8')
+    subprocess.run([str(opt.compiler.resolve()), '/Q', '/DEdition=' + version, '/DStaging=' + str(out),
                     '/DCommit=' + commit[:8], str(script)], check=True)
     setup = out / (GAME + '-安装包.exe')
     require(setup.is_file() and setup.stat().st_size > 10000000, 'Incomplete installer')
