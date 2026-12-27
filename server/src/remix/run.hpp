@@ -48,7 +48,8 @@ struct Run {
   int picked = 0, formations = 0, escorts = 0;
   void regroup();
   Vec objective{}, ping{};
-  int pingTime = 0, pingOwner = 0;
+  int pingTime = 0, pingOwner = 0, cooling = 0;
+  bool contested = false;
   Tick now = 0, epoch = 1, instance = 0, runId = 0, eventId = 0;
   std::uint32_t seed = 1;
   bool paused = false, local = false;
@@ -84,6 +85,8 @@ struct Run {
   void mechanisms();
   void carnival();
   void hold();
+  void escort();
+  void volcano();
   int lastStage() const;
   void objectiveStep();
   bool bossRound() const { return goal == Goal::Captain || goal == Goal::King; }

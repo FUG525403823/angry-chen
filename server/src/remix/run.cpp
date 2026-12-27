@@ -73,7 +73,7 @@ void Run::begin() {
 }
 int Run::lastStage() const {
   if (mode == Mode::Ranch) return 1;
-  if (mode == Mode::Tour) return 2;
+  if (mode == Mode::Tour) return 3;
   return 0;
 }
 void Run::load() {
@@ -113,7 +113,8 @@ void Run::fight() {
   constexpr int duration[] = {75,105,100,105,125,150};
   change(Phase::Fight, duration[static_cast<int>(goal)] * kHz);
   spawned = slain = bossHp = bossMax = picked = progress = carried = 0;
-  formations = escorts = 0;
+  formations = escorts = cooling = 0;
+  contested = false;
   quota = (bossRound() ? 16 : 32) + (team - 1) * 17;
   required = quota;
   integrity = 100;
@@ -121,6 +122,11 @@ void Run::fight() {
   if (goal == Goal::Hold) {
     required = 68 * kHz;
     quota = 54 + 19 * (team - 1);
+  }
+  if (goal == Goal::Escort) {
+    objective = layout().route[0];
+    required = 66 * kHz;
+    quota = 48 + 17 * (team - 1);
   }
   if (bossRound()) spawn(Breed::Boss, {0, 16});
 }
@@ -301,6 +307,7 @@ void Run::step() {
 }
 void Run::objectiveStep() {
   if (goal == Goal::Hold) return hold();
+  if (goal == Goal::Escort) return escort();
   if (bossRound()) {
     regroup();
     progress = bossMax - bossHp;

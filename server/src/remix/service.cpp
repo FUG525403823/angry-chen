@@ -53,7 +53,7 @@ void Service::receive(net::Endpoint from, std::span<const std::uint8_t> bytes) {
     int code = r.u16();
     const int mode = r.u8(), map = r.u8(), level = r.u8();
     const auto name = r.str(24);
-    if (!r.done() || !validName(name) || mode > static_cast<int>(Mode::Hold) ||
+    if (!r.done() || !validName(name) || mode > static_cast<int>(Mode::Escort) ||
         map >= static_cast<int>(kMaps.size()) || level != 1)
       return reject(from, key, Reject::Invalid);
     for (auto& [id, room] : rooms) {

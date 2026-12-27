@@ -198,3 +198,52 @@ AC_TEST(remix_carousel_and_train_push_both_factions) {
   r.carnival();
   AC_CHECK(p.force.x > 15);
 }
+
+AC_TEST(remix_escort_needs_proximity_stops_for_sheep_and_reaches_route_end) {
+  Run r = team(1);
+  r.mode = Mode::Escort;
+  r.map = 2;
+  r.load(); r.fight();
+  auto& p = r.players[0].body;
+  p.at = {0,17};
+  r.escort();
+  AC_CHECK_EQ(r.progress,0);
+  p.at = r.objective;
+  r.spawn(Breed::Wool,r.objective);
+  r.escort();
+  AC_CHECK(r.contested && r.integrity == 97 && r.progress == 0);
+  r.herd.clear();
+  for (int tick=0;tick<r.required;++tick) { p.at = r.objective; r.escort(); }
+  AC_CHECK(r.result == Result::Victory);
+  AC_CHECK((r.objective-r.layout().route.back()).len() < .01f);
+}
+
+AC_TEST(remix_tide_warns_and_vents_suppress_damage_for_everyone) {
+  Run r = team(2);
+  r.map = 2;
+  auto& p = r.players[1].body;
+  p.at = {0,8}; p.immune = 0;
+  r.elapsed = 525;
+  r.volcano();
+  AC_CHECK_EQ(p.hp,100);
+  r.elapsed = 595;
+  r.volcano();
+  AC_CHECK_EQ(p.hp,91);
+  p.immune = 0;
+  r.players[0].body.at = r.layout().nodes[1];
+  r.players[0].input.controls.held = Use;
+  r.volcano();
+  AC_CHECK(r.cooling > 0 && p.hp == 91);
+  r.elapsed += 35;
+  r.volcano();
+  AC_CHECK_EQ(p.hp,91);
+}
+AC_TEST(remix_all_cart_segments_clear_static_cover) {
+  for (const auto& m : kMaps) {
+    Arena a{m.limit,m.boxes};
+    for (int i=0; i<4; ++i) for(int step=0;step<=80;++step) {
+      Vec pos = m.route[i]+(m.route[i+1]-m.route[i])*(static_cast<float>(step)/80.f);
+      AC_CHECK(a.free(pos,1.08f));
+    }
+  }
+}

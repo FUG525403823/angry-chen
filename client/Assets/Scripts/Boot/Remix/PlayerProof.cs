@@ -97,9 +97,10 @@ namespace Ac.Remix
             if (s.Elapsed>940) Capture("combat-"+s.Stage);
             if(Arg("-proofShort")=="1" && s.Elapsed>553) { Debug.Log("[proof] short complete"); Application.Quit(); return; }
             Pilot();
-            if (s.Goal==Goal.Hold)
+            if (s.Goal==Goal.Hold || s.Goal==Goal.Escort)
             {
                 V to=XZ(s.Objective)-feet;
+                if(s.Goal==Goal.Escort) to.z-=2.6f;
                 V dir=Quaternion.Euler(0,-pose.Yaw,0)*to.normalized;
                 pose.X=to.magnitude<1.25f ? 0:Math.Sign(Mathf.Round(dir.x));
                 pose.Z=to.magnitude<1.25f ? 0:Math.Sign(Mathf.Round(dir.z));

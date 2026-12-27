@@ -38,6 +38,7 @@ namespace Ac.Remix
             switch (map)
             {
                 case 1: Fairground(); break;
+                case 2: Volcano(); break;
                 default: Ranch(); break;
             }
         }

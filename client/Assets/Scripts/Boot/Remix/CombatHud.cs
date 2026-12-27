@@ -21,6 +21,7 @@ namespace Ac.Remix
             var link=g.Link;
             var s=link.State;
             var level=Data.Maps[s.Map];
+            tipLava=Label(page,"",0,-249,23,Sun,640,TextAnchor.MiddleCenter,false,2);
             beacon=Label(page,"",0,0,27,Aqua,240,TextAnchor.MiddleCenter,false,2);
             flash=Panel(page,0,0,3200,2100,Color.clear);
             Panel(page,-559,-366,400,101,Alpha(Dark,.9f),19);

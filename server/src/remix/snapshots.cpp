@@ -45,6 +45,7 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u8(r.map); w.u8(r.difficulty); w.u8(r.host); w.u8(r.team); w.u8(r.paused);
   w.u8(r.stage); w.u16(r.wave); w.u32(r.timer); w.u32(r.elapsed); w.u32(r.played);
   w.u16(r.quota); w.u16(r.slain); w.u32(r.progress); w.u32(r.required);
+  w.u16(r.cooling); w.u8(r.contested);
   w.u16(r.integrity); w.u32(r.score); w.pos(r.objective);
   w.u8(r.carried); w.u8(r.picked); w.u8(r.escorts); w.u16(r.pingTime); w.u8(r.pingOwner); w.pos(r.ping);
   for (const auto& p : r.players) member(w, p);

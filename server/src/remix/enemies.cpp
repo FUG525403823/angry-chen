@@ -85,6 +85,12 @@ void Run::attack(Sheep& s, int slot) {
       for (int i = 0; i < 5; ++i)
         hazards.push_back({1, f.at + forward(static_cast<float>(i * 72)) * 3.4f, {}, 2.1f, 14, 65 + i * 6, 13});
     }
+    if (big && map == 2) {
+      for (int i = 0; i < 6; ++i) {
+        const auto dir = forward(static_cast<float>(i * 60) + s.heading.yaw());
+        hazards.push_back({2, s.at + dir * 2.f, dir * 6.5f, 1.7f, 134, 47, 17});
+      }
+    }
     if (big && s.hp < s.maxHp / 2) {
       hazards.push_back({1, f.at, {}, 3.2f, 14, 66, 18});
     }
@@ -117,7 +123,7 @@ void Run::attack(Sheep& s, int slot) {
 }
 
 void Run::enemies() {
-  const int spacing = (bossRound() ? 90 : goal == Goal::Hold ? 82 : 60) * kHz / std::max(1, quota - 3);
+  const int spacing = (bossRound() ? 90 : (goal == Goal::Hold || goal == Goal::Escort) ? 82 : 60) * kHz / std::max(1, quota - 3);
   if (spawned < quota && elapsed >= std::max(0, spawned - 3) * spacing &&
       herd.size() < 36 && elapsed % 4 == 0) {
     for (int tries = 0; tries < 12; ++tries) {

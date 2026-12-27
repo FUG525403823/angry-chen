@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/remix-content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x23986aabu;
+    public const uint Content = 0x1fc6dc06u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -39,6 +39,18 @@ internal static class Data {
             new Obstacle(-19, 0, 1.35f, 2, 2.5f, 5),
             new Obstacle(18, 14, 2, 1.25f, 3, 4),
         }, new Point[] { new Point(0, -16), new Point(-4, -7), new Point(-6, 1), new Point(0, 8), new Point(0, 17) }, new Point[] { new Point(-6, 1), new Point(-16, -9), new Point(15, -12), new Point(-12, 14), new Point(15, 11) }),
+        new MapData("烤全羊火山", "熔岩羊王", "亮红色的地缝会涨潮。靠近蓝色冷却喷口按 E，可暂时压住熔岩。", 3, 24, new Obstacle[] {
+            new Obstacle(-13, -14, 2.5f, 2.5f, 3.3f, 6),
+            new Obstacle(10, -14, 2.35f, 1.7f, 2.55f, 6),
+            new Obstacle(-15, 4, 2, 3, 3.5f, 6),
+            new Obstacle(-4, 1, 1.45f, 2.6f, 1.95f, 7),
+            new Obstacle(9, 1, 2.5f, 2.45f, 3.3f, 7),
+            new Obstacle(-10, 11, 2.7f, 2, 2.6f, 6),
+            new Obstacle(6, 13, 1.75f, 2.75f, 2.5f, 6),
+            new Obstacle(16, 13, 2.5f, 1.5f, 3, 7),
+            new Obstacle(-20, -7, 1, 2, 2, 6),
+            new Obstacle(17, -5, 1, 2, 3, 6),
+        }, new Point[] { new Point(0, -16), new Point(-3, -8), new Point(1, 0), new Point(1, 9), new Point(0, 17) }, new Point[] { new Point(1, 0), new Point(-12, -6), new Point(12, -8), new Point(-15, 13), new Point(13, 8) }),
     };
     public static readonly string[][] Cards = {
         new[] { "准星过载", "弱点伤害倍率 +0.8", "精准猎手" },

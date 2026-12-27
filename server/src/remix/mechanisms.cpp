@@ -19,8 +19,54 @@ void Run::hold() {
 void Run::mechanisms() {
   switch (map) {
     case 1: carnival(); break;
+    case 2: volcano(); break;
     default: break;
   }
+}
+
+void Run::escort() {
+  bool near = false;
+  contested = false;
+  for (const auto& p : players)
+    if (p.online && p.body.hp > 0 && (p.body.at - objective).len() <= 4.6f) near = true;
+  for (const auto& s : herd)
+    if (s.hp > 0 && (s.at - objective).len() <= 2.15f) contested = true;
+  if (contested && elapsed % kHz == 0) integrity = std::max(0, integrity - 3);
+  if (near && !contested) ++progress;
+  if (!integrity) { finish(Result::Lost); return; }
+  const float phaseT = static_cast<float>(progress) * 4 / static_cast<float>(required);
+  const int i = std::min(3, static_cast<int>(phaseT));
+  const auto& route = layout().route;
+  objective = route[i] + (route[i+1] - route[i]) * (phaseT - static_cast<float>(i));
+  if (progress >= required) complete();
+}
+
+void Run::volcano() {
+  if (cooling > 0) { --cooling; return; }
+  const int cycle = elapsed % 850;
+  // Telegraph for three seconds. Either vent suppresses the active tide.
+  if (cycle < 425) return;
+  for (int i = 0; i < 4; ++i) {
+    auto& p = players[i];
+    if (!p.online || p.body.hp <= 0 || !(p.input.controls.held & Use) || p.revive) continue;
+    for (int index : {1,4}) {
+      const auto vent = layout().nodes[index];
+      if ((vent - p.body.at).len() > 2.75f) continue;
+      cooling = 460;
+      event(Fx::Tool,i,vent,{},1);
+      for (auto& s : herd) if ((s.at - vent).len() < 7) {
+        s.impulse = (s.at - vent).unit() * 21.f;
+        s.slow = 88;
+      }
+      return;
+    }
+  }
+  if (cycle < 575 || elapsed % 35 != 0) return;
+  const auto hot = [](Vec at) { return std::abs(std::abs(at.z) - 8.f) < 1.6f && std::abs(at.x) < 10; };
+  for (int i = 0; i < 4; ++i)
+    if (players[i].present && hot(players[i].body.at)) wound(i,9,players[i].body.at);
+  for (auto& s : herd)
+    if (hot(s.at) && !s.boss() && !s.shielded) { s.hp -= 34; s.burn = 32; }
 }
 
 void Run::carnival() {
