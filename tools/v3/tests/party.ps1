@@ -7,6 +7,8 @@ param(
     [ValidateRange(0,5)][int]$Map = 0,
     [ValidateRange(0,3)][int]$Difficulty = 0,
     [ValidateRange(2,4)][int]$Players = 4,
+    [switch]$MixedRoles,
+    [ValidateRange(1,10)][int]$Waves=1,
     [switch]$HostLeaves,
     [switch]$Circuit,
     [switch]$Online
@@ -31,6 +33,7 @@ $modeId=@{ Endless=6; Tour=1; Ranch=0 }[$Mode]
 $again=if($Mode -eq 'Endless' -or $Circuit){1}else{0}
 $cut=if($Mode -eq 'Tour'){1}else{0}
 $limit=if($Mode -eq 'Endless'){265}elseif($Mode -eq 'Ranch'){485}else{1350}
+if($Mode -eq 'Endless') { $limit+=($Waves-1)*260 }
 if($Circuit){$limit=4*$limit}
 function Wait-RoomFile([string]$Path, [Diagnostics.Process]$Owner) {
     $timeout=[datetime]::UtcNow.AddSeconds(32)
@@ -62,13 +65,14 @@ try {
         $target=(New-Item -ItemType Directory -Path (Join-Path $root "seat-$i")).FullName
         $log=Join-Path $target 'player.log'
         $drop=if($i -eq ($Players-1)){$cut}else{0}
+        $role=if($MixedRoles){$i}else{0}
         $mods=@(61,18,24,4)[$i]
         $tool=@(2,0,1,2)[$i]
         $options=@('-screen-fullscreen','0','-screen-width','1280','-screen-height','720',
             '-force-d3d11','-logFile',('"'+$log+'"'),'-remixProof',('"'+$target+'"'),
             '-proofCircuit',[int]$Circuit.IsPresent,'-proofLeaveHost',[int]$HostLeaves.IsPresent,'-proofParty',$port,'-proofSize',$Players,'-proofOnline',[int]$Online.IsPresent,'-proofRoom',$code,'-proofSeat',$i,'-proofMute','1',
             '-proofMode',$modeId,'-proofMap',$Map,'-proofRoute',$Route,'-proofDifficulty',$Difficulty,
-            '-proofMods',$mods,'-proofTool',$tool,'-proofWaves','1','-proofAgain',$again,'-proofDrop',$drop)
+            '-proofMods',$mods,'-proofTool',$tool,'-proofRole',$role,'-proofWaves',$Waves,'-proofAgain',$again,'-proofDrop',$drop)
         $p=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $options -WindowStyle Hidden -PassThru
         $null=$p.Handle
         $processes+=$p
@@ -120,7 +124,12 @@ try {
                 if(!(Test-Path -LiteralPath "$root/seat-$i/$shot.png")){throw "Seat $i missing $shot"}
             }
         }
-        if($profile.runs -ne $runs -or $profile.wins -ne $runs -or $profile.highScore -ne $score) { throw "Seat $i career mismatch" }
+        $role=if($MixedRoles){$i}else{0}
+        $prior=if($role -eq 3){1}else{0}
+        if($profile.role -ne $role -or !($log -match "loadout=True role=$role ")){throw "Missing hero $role"}
+        if($Mode -eq 'Endless' -and $Waves -ge 5 -and ($profile.defeated[$Map] -lt 1 -or
+            !(Test-Path -LiteralPath "$root/seat-$i/shield-4.png"))){throw "Seat $i missed the boss"}
+        if($profile.runs -ne ($runs+$prior) -or $profile.wins -ne ($runs+$prior) -or $profile.highScore -ne $score) { throw "Seat $i career mismatch" }
         Write-Output $row
     }
     Write-Output "REMIX party PASS $Mode, $Players players, high score $score. Evidence $root"

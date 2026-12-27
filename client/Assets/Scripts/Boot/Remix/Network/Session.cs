@@ -40,6 +40,7 @@ namespace Ac.Remix
         public int Code { get; private set; }
         public uint Frame => input.Frame;
         public bool Pending => input.Pending != 0;
+        public int SelectedGun => input.SelectedGun(Me.Gun,State.Epoch);
         public bool Connected => received;
         public bool Resuming { get; private set; }
         public string Error { get; private set; }
@@ -265,7 +266,7 @@ namespace Ac.Remix
                 for (int i = 0; i < count; i++)
                 {
                     var e = effects[i];
-                    if (e.Id <= lastEffect || e.Slot >= 4 || e.Kind > Fx.Canister) continue;
+                    if (e.Id <= lastEffect || e.Slot >= 4 || e.Kind > Fx.Stagger) continue;
                     lastEffect = e.Id;
                     Effect?.Invoke(e);
                 }

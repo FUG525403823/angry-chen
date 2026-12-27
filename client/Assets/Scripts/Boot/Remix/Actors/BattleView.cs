@@ -77,6 +77,7 @@ namespace Ac.Remix
         void OnState(State s)
         {
             if(s.Phase!=Phase.Fight) return;
+            Progress(s);
             Prepare(s);
             var p=session.Me;
             var latest=XZ(p.At);
@@ -98,7 +99,10 @@ namespace Ac.Remix
         void PredictShot()
         {
             weapon.Fire(); shotTime=Clock;
-            kick=Mathf.Min(2.8f,kick+(session.Me.Gun==2?2.24f:session.Me.Gun==0?.48f:.82f));
+            var p=session.Me;
+            float push=p.Melee?.19f:p.Weapon==7?2.76f:p.Weapon==8?.46f:p.Weapon==3?1.03f-p.Sustained*.045f:
+                p.Gun==2?2.24f:p.Gun==0?.48f:.82f;
+            kick=Mathf.Min(3.05f,kick+push);
         }
         void InputStep()
         {
@@ -116,12 +120,21 @@ namespace Ac.Remix
                 Press(Op.Extract,session.Me.WantsOut?0:1);
             if (HeldKey(Bind.Sprint)>0) pose.Held|=Held.Sprint;
             if (HeldKey(Bind.Use)>0) pose.Held|=Held.Use;
-            if (HeldKey(Bind.Aim)>0) pose.Held|=Held.Aim;
-            float sens=MouseSpeed*.01f*((pose.Held&Held.Aim)!=0?1.24f*AimSpeed*.01f:2.37f);
+            bool sword=session.Me.Weapon==5;
+            if (!session.Me.Melee && HeldKey(Bind.Aim)>0) pose.Held|=Held.Aim;
+            float sens=MouseSpeed*.01f*((pose.Held&Held.Aim)!=0?(session.Me.Weapon==7?.63f:1.24f)*AimSpeed*.01f:2.37f);
             pose.Yaw=Mathf.DeltaAngle(0,pose.Yaw+Input.GetAxisRaw("Mouse X")*sens);
             pose.Pitch=Mathf.Clamp(pose.Pitch+Input.GetAxisRaw("Mouse Y")*sens*(Invert?-1:1),-82,82);
             var p=session.Me;
             if (p.Hp<=0) return;
+            if(p.Stagger>0) {
+                pose.X=pose.Z=0; pose.Held=0; localDash=0;
+                return;
+            }
+            if(p.Parry>0) return;
+            if(sword && Down(Bind.Aim) && !session.State.Carrying && p.ParryLock==0) {
+                Press(Op.Parry);return;
+            }
             if (Down(Bind.Dash) && p.DashLock==0 && localDash<=0)
             {
                 Press(Op.Dash);
@@ -135,7 +148,7 @@ namespace Ac.Remix
             if (Down(Bind.Shoot))
             {
                 Press(Op.Fire);
-                if (p.Ammo[p.Gun]>0 && (p.Reload==0 || p.Gun==2) && p.Cooldown<=1)
+                if ((p.Melee || p.Ammo[p.Gun]>0 && (p.Reload==0 || p.ShellLoad)) && p.Cooldown<=1)
                 { PredictShot(); ++shotsPredicted; }
             }
             if (HeldKey(Bind.Shoot)>0) pose.Held|=Held.Automatic;
@@ -145,7 +158,7 @@ namespace Ac.Remix
             if (Down(Bind.Rage)) Press(Op.Rage);
             if (Down(Bind.Tool)) Press(Op.Tool);
             if (Down(Bind.Next) || Input.mouseScrollDelta.y!=0)
-                Press(Op.Switch,(p.Gun+(Input.mouseScrollDelta.y<0?2:1))%3);
+                Press(Op.Switch,(session.SelectedGun+(Input.mouseScrollDelta.y<0?2:1))%3);
             for(int i=0;i<3;i++) if (Down(Bind.Pistol+i)) Press(Op.Switch,i);
         }
         void Predict(float dt)
@@ -153,7 +166,7 @@ namespace Ac.Remix
             var p=session.Me;
             var map=Data.Maps[session.State.Map];
             V start=feet;
-            if(p.Hp>0 && page==Page.Battle && !session.Resuming)
+            if(p.Hp>0 && p.Stagger==0 && page==Page.Battle && !session.Resuming)
             {
                 float speed=(pose.Held&Held.Aim)!=0?Data.Walk*.68f:(pose.Held&Held.Sprint)!=0?Data.Sprint:Data.Walk;
                 V dir=Quaternion.Euler(0,pose.Yaw,0)*At(pose.X,0,pose.Z).normalized;
@@ -183,6 +196,26 @@ namespace Ac.Remix
                 supplyMessage=SupplyNames[e.Flags];
             }
             if (e.Kind==Fx.Hit && e.Slot==session.Slot) ui.Confirm(e);
+            if(e.Kind==Fx.Swing) {
+                if(e.Slot==session.Slot) weapon.ConfirmSwing(e.Flags);
+                else allies[e.Slot].Fire();
+                var dir=(XZ(e.Dest)-XZ(e.At)).normalized;
+                if(e.Amount==6) {
+                    for(int i=0;i<24;i++) Particle(XZ(e.At,.12f),Radius(15*i,17)+V.up*1.6f,Trail.Spark);
+                } else for(int j=-6;j<=6;j++) {
+                    var from=Quaternion.AngleAxis(j*9,V.up)*dir;
+                    Particle(XZ(e.At,1.19f+.04f*j)+from*1.1f,from*8,Trail.Spark);
+                }
+            }
+            if(e.Kind==Fx.Stagger && e.Slot==session.Slot) { weapon.FailGuard(); localDash=0; }
+            if(e.Kind==Fx.Deflect) {
+                if(e.Slot==session.Slot) kick=Mathf.Max(kick,1.72f);
+                V center=(XZ(e.At)+XZ(e.Dest))*.5f+V.up*1.29f;
+                V side=V.Cross(V.up,XZ(e.Dest)-XZ(e.At)).normalized;
+                Particle(center-side*1.3f-V.up*.42f,side*2.6f+V.up*.84f,Trail.Line);
+                Particle(center-side*.92f+V.up*.79f,side*1.84f-V.up*1.58f,Trail.Line);
+                for(int i=0;i<30;i++) Particle(center,UnityEngine.Random.onUnitSphere*8,Trail.Spark);
+            }
             if(e.Kind==Fx.Shatter || e.Kind==Fx.Canister) {
                 for(int i=0;i<38;i++) Particle(XZ(e.At,e.Kind==Fx.Shatter?2:.4f),
                     UnityEngine.Random.onUnitSphere*9+V.up*2,Trail.Spark);
@@ -298,7 +331,7 @@ namespace Ac.Remix
             view.transform.position=feet+V.up*((p.Hp<=0?.64f:1.55f+p.Height)+Mathf.Sin(swayClock)*(moving?.019f:.005f));
             view.transform.rotation=Quaternion.Euler(-pose.Pitch-kick,pose.Yaw,-pose.X*(p.Dash>0?4:.77f));
             kick=Mathf.MoveTowards(kick,0,dt*8);
-            float fov=(pose.Held&Held.Aim)!=0?Fov*.7324f:p.Dash>0?Fov+15:p.Fury>0?Fov+8:Fov;
+            float fov=(pose.Held&Held.Aim)!=0 && p.Reload==0 && !s.Carrying && p.Hp>0?Fov*(p.Weapon==7?.37f:.7324f):p.Dash>0?Fov+15:p.Fury>0?Fov+8:Fov;
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,dt*17);
             if(page==Page.Battle && !s.Carrying) weapon.Animate(p,pose,dt,Clock);
             else weapon.Stow();

@@ -5,7 +5,7 @@ namespace Ac.Remix
 {
     internal enum Packet : byte { Hello = 1, Welcome, Input, State, Reject, Resume, Herd, Bye, Effects }
     internal enum Op : byte { Fire = 1, Reload, Dash, Rage, Switch, Tool, Ping, Ready, Loaded, Pick,
-                              Vote, Again, Extract, Leave, Loadout, Pause, Configure }
+                              Vote, Again, Extract, Leave, Loadout, Pause, Configure, Parry }
     internal static class RoomSelection
     {
         public static int Pack(Mode mode, int map, int difficulty)
@@ -58,6 +58,14 @@ namespace Ac.Remix
         uint ack, next;
         public uint Frame { get; private set; }
         public int Pending => (int)(next - ack);
+        public int SelectedGun(int current,uint epoch)
+        {
+            for(uint i=next;i>ack;--i) {
+                var e=pending[i%pending.Length];
+                if(e.Sample.Phase==epoch && e.Kind==Op.Switch) return e.Value;
+            }
+            return current;
+        }
         public void Reset(uint frame, uint confirmed) { Frame = frame; next = ack = confirmed; }
         public bool Press(Op kind, Sample sample, int value = 0)
         {

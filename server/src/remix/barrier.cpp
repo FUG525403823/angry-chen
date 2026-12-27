@@ -22,8 +22,8 @@ int Barrier::hit(int slot, int amount, int part) {
 void Barrier::scale(int online, int difficulty) {
   // Preserve progress at a disconnect. A late resume must not undo a break.
   const int team = std::clamp(online, 1, 4);
-  const int factor = (team + 1) * (difficulty + 9);
-  const int next = 66 * factor, part = 21 * factor;
+  const int factor = 2 * team * (difficulty + 9);
+  const int next = 72 * factor, part = 27 * factor;
   if (next == maximum) return;
   hp = maximum ? (hp * next + maximum - 1) / maximum : next;
   if (durability) for (auto& p : parts)
@@ -70,7 +70,7 @@ void Run::guards() {
     auto& guard = herd.back();
     guard.escort = true;
     guard.elite = 0;
-    guard.hp = guard.maxHp = (150 + 55 * people(true)) * (difficulty + 9) / 10;
+    guard.hp = guard.maxHp = 390 * people(true) * (difficulty + 9) / 10;
     ++escorts;
   }
 }
@@ -81,6 +81,13 @@ void Run::regroup() {
   auto& b = boss->barrier;
   if (boss->shielded) {
     b.scale(people(true), difficulty);
+    for (auto& guard : herd) {
+      if (!guard.escort || guard.hp <= 0) continue;
+      const int maxHp = 390 * people(true) * (difficulty + 9) / 10;
+      if (maxHp == guard.maxHp) continue;
+      guard.hp = (guard.hp * maxHp + guard.maxHp-1) / guard.maxHp;
+      guard.maxHp = maxHp;
+    }
     weakParts(*boss);
     escorts = static_cast<int>(std::count_if(herd.begin(), herd.end(), [](const Sheep& s) { return s.escort; }));
     if (b.hp > 0) return;
@@ -174,7 +181,7 @@ void Run::canisters() {
       }
     }
     if (p.body.hp <= 0 || !p.online) { p.carrying = false; continue; }
-    if (can.life || p.carrying || p.revive || !(p.input.controls.held & Use)) continue;
+    if (can.life || p.carrying || p.body.stagger || p.body.parry || p.revive || !(p.input.controls.held & Use)) continue;
     for (int j = 0; j < 2; ++j) {
       const auto pos = layout().nodes[2+j];
       if (canLocks[j] || (pos-p.body.at).len() > 2.5f) continue;

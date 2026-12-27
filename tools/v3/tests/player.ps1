@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory=$true)][string]$Output,
     [ValidateSet('Arsenal','Clip','Showroom','Menus','Display','Pause','Music','Ranch','Tour','Endless','Soak')][string]$Case='Arsenal',
     [ValidateRange(0,5)][int]$Map=0,
+    [ValidateRange(0,3)][int]$Role=0,
     [ValidateRange(0,7)][int]$Route=7,
     [ValidateRange(0,3)][int]$Difficulty=0,
     [ValidateRange(0,63)][int]$Mods=61,
@@ -41,6 +42,9 @@ $expected=@()
 $extra=switch($Case) {
     'Arsenal' {
         $expected=foreach($g in 0..2){foreach($shot in 'hip','aim','fire','case','view','load','out','in'){"$shot-$g"}}
+        if($Role -eq 2){
+            $expected=@('hip-1','guard','stagger','fire-1','view-1','hip-2','fire-2','view-2','hip-0','case-0','in-0')
+        }
         @('-proofMode','2','-proofArsenal','1')
     }
     'Clip' {
@@ -53,6 +57,8 @@ $extra=switch($Case) {
     }
     'Menus' {
         $expected=@('gear-5','book-6','scene-5','config-3','swapped')
+        $expected+=@(0..3 | ForEach-Object {"hero-$_"})
+        $expected+=@(0..5 | ForEach-Object {"boss-guide-$_"})
         @('-proofMenus','1')
     }
     'Display' {
@@ -88,7 +94,7 @@ $width,$height=if($Case -eq 'Clip'){1280,720}elseif($Case -eq 'Display'){800,450
 $options=@('-screen-fullscreen','0','-screen-width',$width,'-screen-height',$height,'-force-d3d11',
     '-logFile',('"'+$log+'"'),'-remixProof',('"'+$target+'"'),'-proofMap',$Map,
     '-proofDifficulty',$Difficulty) + @($extra)
-if(!$Career){$options+=@('-proofTool','2','-proofMods',$Mods)}
+if(!$Career){$options+=@('-proofTool','2','-proofMods',$Mods,'-proofRole',$Role)}
 if($Silent -and $Case -ne 'Clip') {
     if($Case -eq 'Music'){throw 'The scheduled music check needs the 1% test mix'}
     $options+=@('-proofMute','1')
@@ -141,14 +147,18 @@ try {
             throw 'Display recovery or confirmation failed'
         }
     }
-    if($Case -eq 'Showroom' -and @($lines -match 'bench fire, casing, drag, zoom and reset gun=').Count -ne 3) {
+    if($Case -eq 'Showroom' -and @($lines -match 'bench action, drag, zoom and reset gun=').Count -ne 3) {
         throw 'Incomplete weapon controls'
     }
     if($Case -in 'Ranch','Tour','Endless','Pause','Soak' -and !($lines -match 'career readback=True')) {
         throw 'Missing career readback'
     }
     if($Case -eq 'Music' -and @($lines -match 'two stems started').Count -ne 6){throw 'Missing music test'}
-    if($Case -eq 'Arsenal' -and !($lines -match 'arsenal complete shells=3 shots=3')){throw 'Ejection count'}
+    $shells=if($Role -eq 2){1}else{3}
+    if($Case -eq 'Arsenal' -and !($lines -match "arsenal complete shells=$shells shots=3")){throw 'Ejection count'}
+    if($Case -eq 'Menus' -and !($lines -match 'legacy gear, independent roles, unlock and backup verified')) {throw 'Career validation'}
+    if(!$Career -and $Case -in 'Arsenal','Pause','Ranch','Tour','Endless','Soak' -and
+        !($lines -match "loadout=True role=$Role ")){throw 'Role selection'}
     if($Case -eq 'Clip') {
         $captured=@(Get-ChildItem -LiteralPath $target -Filter 'frame-*.jpg')
         if($captured.Count -lt 300 -or !($lines -match '\[remix\] audio gain=0 ') -or

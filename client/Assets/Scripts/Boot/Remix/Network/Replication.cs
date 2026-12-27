@@ -8,7 +8,7 @@ namespace Ac.Remix
     internal enum Goal { Cull, Captain, Hold, Escort, Evac, King }
     internal enum Phase { Lobby, Loading, Fight, Draft, Vote, Result }
     internal enum Outcome { None, Victory, Defeat, Time, Lost, Evacuated }
-    internal enum Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister }
+    internal enum Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister, Swing, Deflect, Stagger }
     internal enum Breed { Wool, Ram, Runner, Tank, Spitter, Boss }
     internal enum Intent { Chase, Windup, Rush, Dizzy, Cast, Leap }
 
@@ -49,6 +49,11 @@ namespace Ac.Remix
         public string Name;
         public Point At;
         public float Yaw, Pitch, Speed, Height;
+        public int Role, Parry, ParryLock, Stagger, Riposte, Combo, Sustained;
+        public int Weapon => Data.Loadouts[Role,Gun];
+        public bool Melee => Role==2 && Gun!=0;
+        public bool Automatic => Weapon==1 || Weapon==3 || Weapon==8;
+        public bool ShellLoad => Data.Weapons[Weapon].Pellets>1;
         public int Hp, MaxHp, Shield, Gun, Rage, Fury, Dash, DashLock, Immune, Reload, Cooldown;
         public int Shots, Hits, Kills, Damage, Rescues, Revive, Target, Tool, ToolLock, LastHit, Choice, Vote;
         public int DashTicks, DashCooldown, Loot, Channel;
@@ -65,6 +70,10 @@ namespace Ac.Remix
             if (!Present) { Name = null; return; }
             Name = r.Text(); At = r.Pos(); Height = r.Fixed(); Yaw = r.Fixed(); Pitch = r.Fixed();
             Hp = r.U16(); MaxHp = r.U16(); Shield = r.U16();
+            Role=r.Byte(); Parry=r.Byte(); ParryLock=r.Byte(); Stagger=r.Byte();
+            Riposte=r.Byte(); Combo=r.Byte(); Sustained=r.Byte();
+            if(Role>=4 || Parry>Data.ParryTicks || ParryLock>Data.ParryCooldown ||
+               Stagger>Data.StaggerTicks || Combo>3 || Sustained>12) throw new InvalidDataException("Invalid hero");
             Gun = r.Byte(); Rage = r.Byte(); Fury = r.U16();
             Dash = r.Byte(); DashLock = r.U16(); Immune = r.U16(); Reload = r.U16(); Cooldown = r.Byte();
             for (int i = 0; i < 3; i++) { Ammo[i] = r.Byte(); Capacity[i] = r.Byte(); Reserve[i] = (short)r.U16(); }

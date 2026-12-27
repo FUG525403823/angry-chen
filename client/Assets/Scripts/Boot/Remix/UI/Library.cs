@@ -60,7 +60,7 @@ namespace Ac.Remix
                     bool got=(flags&(1<<i))!=0;
                     int index=found++;
                     float x=(index%3-1)*486, y=index<3?-141:131;
-                    string[] words=tab<5?Data.Cards[i]:tab==5?Data.Relics[i]:tab==6?Data.Elites[i]:
+                    string[] words=tab<5?AbilityCard(p.role,i):tab==5?Data.Relics[i]:tab==6?Data.Elites[i]:
                         new[]{Data.Maps[i].Boss,Data.Maps[i].Name};
                     var accent=tab<5?GroupColor(i):tab==5?Sun:tab==6?Coral:Aqua;
                     Panel(page,x,y,457,237,C(0x28324c),24);

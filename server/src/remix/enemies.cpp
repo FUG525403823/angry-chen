@@ -75,7 +75,7 @@ void Run::attack(Sheep& s, int slot) {
   if (s.state == Intent::Rush) {
     const Vec delta = s.heading * ((big ? 22.f : 17.f) / kHz);
     if (!arena().free(s.at + delta, s.radius)) {
-      if (big && s.shielded && shieldCrash(s, s.at + delta, slot)) return;
+      if (big && s.shielded && shieldCrash(s, s.at + delta, s.chargeTarget >= 0 ? s.chargeTarget : slot)) return;
       if (big && map == 4 && s.timer > 12 && s.bounce == 0) {
         const auto edge = s.at + delta;
         if (!arena().free({edge.x,s.at.z},s.radius)) s.heading.x *= -1;
@@ -91,15 +91,21 @@ void Run::attack(Sheep& s, int slot) {
       return;
     }
     s.at = s.at + delta;
-    for (int i = 0; i < 4; ++i)
-      if (players[i].present && (players[i].body.at - s.at).len() < contact)
-        wound(i, big ? 24 : 15, s.at, s.heading * 15.f);
+    for (int i = 0; i < 4; ++i) {
+      if (!players[i].online || players[i].body.hp <= 0 || (s.contacts & (1 << i)) ||
+          (players[i].body.at - s.at).len() >= contact) continue;
+      s.contacts |= 1 << i;
+      if (deflect(i, s)) return;
+      wound(i, big ? 24 : 15, s.at, s.heading * 15.f);
+    }
     if (s.timer == 0) s.state = Intent::Chase;
     return;
   }
   const bool clear = arena().trace(s.at, to.unit(), distance, .8f) >= distance - .05f;
   if (s.cooldown == 0 && (big || s.breed == Breed::Ram) && distance < 21 && distance > 2 && clear) {
     s.state = Intent::Windup;
+    s.contacts = 0;
+    s.chargeTarget = slot;
     s.heading = to.unit();
     s.timer = big ? 53 : 36;
     s.cooldown = big ? 204 : 242;

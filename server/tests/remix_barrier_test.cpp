@@ -59,12 +59,12 @@ AC_TEST(remix_rifle_hits_each_visible_horn_star_armor_or_shoulder) {
       f.at=node.at+node.at.unit()*7.f;
       const auto diff=node.at-f.at;
       const float pitch=std::atan2(node.height-1.55f,diff.len())/kRad;
-      for(int j=0;j<14;++j) {
-        f.cooldown=0;
+      for(int j=0;j<18;++j) {
+        f.cooldown=0; f.ammo[1]=30;
         f.press({1,0,r.epoch,Op::Fire,0,diff.yaw(),pitch});
         auto report=f.step(++r.now,{}, {},r.herd);
         AC_CHECK(report && !report->hits.empty() && report->hits.front().critical);
-        AC_CHECK_EQ(node.hp,420-30*(j+1));
+        AC_CHECK_EQ(node.hp,540-30*(j+1));
       }
       AC_CHECK_EQ(node.hp,0);
       AC_CHECK_EQ(b.barrier.hp,b.barrier.maximum*(1-i)/2);
@@ -84,8 +84,8 @@ AC_TEST(remix_guards_collision_and_mixed_shield_damage_credit_contributors) {
     AC_CHECK(b.shielded && b.barrier.hp==b.barrier.maximum/2 && r.escorts==1);
     for(int i=1;i<4;++i) r.players[i].online=false;
     r.regroup();
-    AC_CHECK(b.barrier.maximum==1320 && b.barrier.hp==660);
-    b.barrier.hit(0,660);
+    AC_CHECK(b.barrier.maximum==1440 && b.barrier.hp==720);
+    b.barrier.hit(0,720);
     r.regroup();
     AC_CHECK(!b.shielded && !r.escorts);
     AC_CHECK(r.players[0].breaks && r.players[2].breaks && !r.players[1].breaks);

@@ -32,7 +32,7 @@ AC_TEST(remix_all_24_cards_are_unique_and_restart_resets_the_build) {
   auto r = prepared();
   auto& p = r.players[0];
   auto& f = p.body;
-  static_assert(kCards == 24 && kMods == 9 && kElites == 6 && kRelics == 6);
+  static_assert(kCards == 24 && kMods == 27 && kElites == 6 && kRelics == 6);
   for (int i = 0; i < kCards; ++i) { r.apply(0,i); r.apply(0,i); }
   r.apply(0,-1); r.apply(0,24);
   AC_CHECK_EQ(p.cards,0xffffffu);

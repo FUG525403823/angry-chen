@@ -25,14 +25,23 @@ namespace Ac.Remix
             trim=skin==5?0x1a2946:gun==2?0xffc14b:Ivory;
             stripe=skin==5?0x2b801f:0x2f4b654;
         }
-        public static Transform Mount(Transform parent,int gun,int skin,int mod,Part part,bool held)
+        public static Transform Mount(Transform parent,int gun,int skin,int mod,Part part,bool held,int role=0)
         {
             // Gloves only depend on the coat and grip, not on the attached magazine.
+            int id=Data.Loadouts[role,gun];
+            bool melee=id==5 || id==6;
+            if(melee && (part==Part.Slide || part==Part.Feed)) return Child(parent,part.ToString());
+            int rig=id==8?1:gun;
             int shape=part>=Part.Grip?0:mod;
-            if(part==Part.Slide && gun==2 && mod!=3) shape=0;
-            string name="C"+(gun+1)+"-"+skin+"-"+shape+"-"+part;
+            if(part==Part.Slide && rig==2 && mod!=3) shape=0;
+            string name="C"+role+"-"+(gun+1)+"-"+skin+"-"+shape+"-"+part;
             var mesh=Cached(name,m=>{
                 var draw=new GearMesh(m,gun,skin);
+                if(melee && part==Part.Frame) { draw.Forge(id,mod);return; }
+                if(id>=3 && part==Part.Frame) { draw.SpecialGun(id,mod);return; }
+                if(melee && (part==Part.Grip || part==Part.Support)) {
+                    draw.SwordHand(part==Part.Support);return;
+                }
                 switch(part) {
                     case Part.Frame:
                         if(gun==1) draw.Tempest(mod);
@@ -40,12 +49,12 @@ namespace Ac.Remix
                         else draw.Thunder(mod);
                         draw.Trim(gun,mod);
                         break;
-                    case Part.Slide: draw.Mechanism(gun,mod); break;
-                    case Part.Feed: draw.Feed(gun,mod); break;
-                    case Part.Grip: draw.StrongHand(gun); break;
-                    case Part.Support: draw.SupportArm(gun); break;
-                    case Part.LeftSleeve: draw.Sleeve(true); break;
-                    case Part.RightSleeve: draw.Sleeve(false); break;
+                    case Part.Slide: draw.Mechanism(rig,mod); break;
+                    case Part.Feed: draw.Feed(rig,id==3?3:mod); break;
+                    case Part.Grip: draw.StrongHand(rig); draw.Glove(role,rig,false); break;
+                    case Part.Support: draw.SupportArm(rig); draw.Glove(role,rig,true); break;
+                    case Part.LeftSleeve: draw.Sleeve(true);draw.Cuff(role,true); break;
+                    case Part.RightSleeve: draw.Sleeve(false);draw.Cuff(role,false); break;
                 }
             });
             var item=Put(parent,mesh,default,false);
@@ -58,7 +67,7 @@ namespace Ac.Remix
                 }
                 renderer.SetPropertyBlock(firstPerson);
             }
-            if(part==Part.Frame && gun==1) GlassPane(item,mod,held);
+            if(part==Part.Frame && id==1) GlassPane(item,mod,held);
             return item;
         }
         static V P(float x,float y,float z)=>new V(x,y,z)*.001f;

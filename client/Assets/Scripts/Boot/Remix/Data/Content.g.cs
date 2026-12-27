@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x088d9699u;
+    public const uint Content = 0x87dbb0d9u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -9,12 +9,28 @@ internal static class Data {
     public const int DashMeters = 4;
     public const float Walk = 6.4f;
     public const float Sprint = 9.1f;
+    public const int ParryTicks = 12;
+    public const int ParryCooldown = 45;
+    public const int StaggerTicks = 20;
     public static readonly string[] Difficulties = { "休闲", "普通", "疯狂", "地狱" };
     public static readonly Gun[] Weapons = {
         new Gun("闪电 · 手枪", 12, -1, 9, 46, 20, 1, 0, 54),
         new Gun("风暴 · 步枪", 30, 180, 5, 65, 30, 1, 0.58f, 48),
         new Gun("雷鸣 · 霰弹", 6, 42, 29, 19, 18, 9, 5.7f, 22),
+        new Gun("压阵 · 重机枪", 75, 300, 5, 111, 32, 1, 1.95f, 52),
+        new Gun("掠火 · 短管霰弹枪", 4, 36, 21, 18, 16, 8, 8.4f, 17),
+        new Gun("归刃 · 武士刀", 0, -1, 15, 0, 108, 1, 62, 2.76f),
+        new Gun("破阵 · 重锤", 0, -1, 37, 0, 212, 1, 180, 3.42f),
+        new Gun("长夜 · 狙击枪", 8, 64, 24, 81, 98, 1, 0, 86),
+        new Gun("萤光 · 冲锋枪", 40, 240, 3, 56, 18, 1, 1.3f, 33),
     };
+    public static readonly string[][] Roles = {
+        new[] { "陈sir", "男", "全能突击", "快速切枪", "保留弹药换弹更快，适合切换武器应对突袭。", "初始角色" },
+        new[] { "梨桑", "男", "重装压制", "稳固火线", "生命 135，备弹增加 25%。移动略慢，持续开火逐渐稳定。", "累计击杀 50 只羊" },
+        new[] { "宿三", "男", "近战反击", "冲撞弹反", "三段连斩，重锤震地。近战击杀回复 5 点生命。", "首次参与成功破盾" },
+        new[] { "莉掩邱", "女", "精准狙击", "弱点标记", "生命 80，弱点倍率 2.2。瞄准命中后标记敌人，部位伤害更高。", "首次胜利" },
+    };
+    public static readonly int[,] Loadouts = { {0, 1, 2}, {0, 3, 4}, {0, 5, 6}, {0, 7, 8} };
     public static readonly MapData[] Maps = {
         new MapData("疯狂牧场", "羊春问界", "引诱冲锋撞上草垛或电网，趁眩晕集中火力。", 1, 24, new Obstacle[] {
             new Obstacle(-11, -9, 3, 1.3f, 2.5f, 0),
@@ -124,6 +140,24 @@ internal static class Data {
         new[] { "收束器", "散布降低 40% · 击退减半" },
         new[] { "破门器", "击退翻倍 · 散布增加 20%" },
         new[] { "轻型弹仓", "装填时间 -35% · 容量 -1" },
+        new[] { "速射枪机", "间隔 -20% · 伤害 -12%" },
+        new[] { "支架", "散布降低 75% · 容量 -5" },
+        new[] { "备用弹链", "容量 +20 · 装填时间 +35%" },
+        new[] { "集束短管", "散布降低 40% · 击退减半" },
+        new[] { "破门弹", "击退翻倍 · 散布增加 20%" },
+        new[] { "弹簧装填", "装填时间 -35% · 容量 -1" },
+        new[] { "轻刃", "攻速提升 · 伤害 -10%" },
+        new[] { "长锋", "斩击距离 +0.8 米" },
+        new[] { "汲血", "近战击杀再回复 4 点生命" },
+        new[] { "裂地", "震击范围 +0.9 米" },
+        new[] { "沉锋", "伤害 +35% · 间隔 +20%" },
+        new[] { "回旋", "攻击间隔 -22%" },
+        new[] { "轻栓", "间隔 -20% · 伤害 -12%" },
+        new[] { "穿甲镜", "部位伤害 +40% · 容量 -1" },
+        new[] { "加长匣", "容量 +4 · 装填时间 +35%" },
+        new[] { "补偿器", "散布 -55%" },
+        new[] { "热弹", "伤害 +18% · 散布 +25%" },
+        new[] { "双排匣", "容量 +12 · 装填时间 +15%" },
     };
     public static readonly string[][] Relics = {
         new[] { "金铃", "击杀额外回复 2 点生命" },

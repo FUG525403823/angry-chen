@@ -48,7 +48,7 @@ struct Sheep {
   bool shielded = false, escort = false;
   Barrier barrier{};
   int exposed = 0;
-  int bounce = 0;
+  int bounce = 0, contacts = 0, chargeTarget = -1;
   Intent state = Intent::Chase;
   History history{};
   bool boss() const { return breed == Breed::Boss; }
@@ -83,6 +83,20 @@ struct Fighter {
   int air = 0, owner = -1, refundHits = 0;
   bool aimed = false, switched = false;
   float height = 0;
+  int role = 0, parry = 0, parryLock = 0, stagger = 0, riposte = 0;
+  int combo = 0, comboTime = 0, sustained = 0, streakTime = 0;
+  float bladeReach = 0, hammerReach = 0, partDamage = 1;
+  int meleeHeal = 5;
+  int weaponId(int slot) const { return kLoadouts[role][slot]; }
+  const Weapon& spec(int slot) const { return kWeapons[weaponId(slot)]; }
+  bool melee() const { return role == 2 && gun != 0; }
+  bool shellLoad() const { return spec(gun).pellets > 1; }
+  bool automatic() const { return weaponId(gun) == 1 || weaponId(gun) == 3 || weaponId(gun) == 8; }
+  int baseReserve(int slot) const {
+    const int n = spec(slot).reserve;
+    return n > 0 && role == 1 ? n * 5 / 4 : n;
+  }
+  void choose(int id);
   int gun = 1, reload = 0, cooldown = 0, shots = 0, hits = 0, damage = 0, kills = 0;
   std::array<int, 3> ammo{}, reserve{};
   Tuning tune{};
@@ -97,6 +111,7 @@ struct Fighter {
   void reward();
   void hurt(Sheep& sheep, int amount, bool critical, Shot& report, int part = -1);
  private:
+  Shot swing(Tick now, const Action& action, const Arena& arena, std::span<Sheep> herd);
   Shot shoot(Tick now, const Action& action, const Arena& arena, std::span<Sheep> herd);
 };
 }  // namespace ac::remix

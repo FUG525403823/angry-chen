@@ -57,13 +57,18 @@ internal static class NetworkTrial
         readonly Session game;
         readonly HashSet<uint> attempts = new HashSet<uint>(), delivered = new HashSet<uint>();
         readonly int rtt, loss;
+        readonly bool sword;
+        int failures;
+        bool blocked, guarding, staggered, cooldown, second;
+        uint began;
         int pressed, clips, firstDropped, transmissions, shotEffects;
         double next, settle, start = Now;
         bool ready, loaded, switched, reloading;
         public bool Done { get; private set; }
         public string Row { get; private set; }
-        public Trial(IPEndPoint server, int rtt, int loss)
+        public Trial(IPEndPoint server, int rtt, int loss, bool sword=false)
         {
+            this.sword = sword;
             this.rtt = rtt;
             this.loss = loss;
             this.server = server;
@@ -72,7 +77,12 @@ internal static class NetworkTrial
             down = new Lane(rtt, loss, seed+90001);
             game = new Session((IPEndPoint)relay.Client.LocalEndPoint, "百发", 0, Mode.Ranch, 0, 0, Now);
             client = new IPEndPoint(IPAddress.Loopback, game.LocalPort);
-            game.Effect = fx => { if (fx.Kind == Fx.Shot && fx.Slot == game.Slot) ++shotEffects; };
+            game.Effect = fx => {
+                if(fx.Slot!=game.Slot) return;
+                if(fx.Kind==Fx.Shot) ++shotEffects;
+                if(fx.Kind==Fx.Stagger) ++failures;
+            };
+            if(sword) game.Snapshot=InspectParry;
         }
         void Pump(double now)
         {
@@ -88,7 +98,7 @@ internal static class NetworkTrial
                     if (body[3] != (int)Packet.Input) continue;
                     Require(body.Length == 36 + body[35] * 20, "input size");
                     for (int i=36; i<body.Length; i+=20) {
-                        if (body[i+12] != (int)Op.Fire) continue;
+                        if (body[i+12] != (int)(sword?Op.Parry:Op.Fire)) continue;
                         ++transmissions;
                         uint seq = BitConverter.ToUInt32(body,i);
                         if (attempts.Add(seq) && !sent) ++firstDropped;
@@ -116,6 +126,55 @@ internal static class NetworkTrial
             }
             return sample;
         }
+        void InspectParry(State state)
+        {
+            if(state.Phase!=Phase.Fight) return;
+            var me=game.Me;
+            string key=$"parry RTT={rtt} loss={loss} tick={state.Tick}";
+            Require(me.Role==2 && me.Gun==1 && me.Shots==0 && me.DashLock==0 && me.ToolLock==0 &&
+                me.At.X==0 && me.At.Z==-16, "stagger cancelled "+key);
+            if(me.ParryLock==0) return;
+            int age=Data.ParryCooldown-me.ParryLock;
+            uint activation=state.Tick-(uint)age;
+            if(began!=activation) {
+                Require(began==0 || second && activation>=began+Data.ParryCooldown,"duplicate activation "+key);
+                began=activation;
+            }
+            Require(me.Parry==Math.Max(0,Data.ParryTicks-age) &&
+                me.Stagger==(age<Data.ParryTicks?0:Math.Max(0,Data.ParryTicks+Data.StaggerTicks-age)),
+                "server timer mismatch "+key);
+            guarding|=me.Parry>0;
+            staggered|=me.Stagger>0;
+            cooldown|=age>=Data.ParryTicks+Data.StaggerTicks;
+        }
+        void Parry(double now)
+        {
+            var me=game.Me;
+            if(!switched) {
+                switched=game.Press(Op.Parry,default);
+                // A second edge in the same packet must not start a second window.
+                Require(switched && game.Press(Op.Parry,default),"guard input");
+            }
+            if(!blocked && me.Stagger>0) {
+                // Keep enough time for the round trip even at 200 ms RTT.
+                Require(me.Stagger>=12,"missing early stagger snapshot");
+                foreach(var op in new[]{Op.Switch,Op.Fire,Op.Dash,Op.Tool,Op.Parry})
+                    Require(game.Press(op,default),"blocked edge");
+                blocked=true;
+            }
+            if(me.ParryLock!=0 || !blocked || game.Pending) return;
+            if(!second) {
+                Require(failures==1 && guarding && staggered && cooldown,"first stagger observation");
+                second=game.Press(Op.Parry,default);
+                return;
+            }
+            Require(failures==2 && attempts.Count==4 && delivered.Count==4 && game.Reconnections==0 &&
+                game.PeakPacket<=1200, "parry deduplication");
+            Done=true;
+            Row=string.Join(",",rtt,loss,attempts.Count,failures,transmissions,firstDropped,up.Packets,up.Drops,
+                down.Packets,down.Drops,game.PeakPacket,(now-start).ToString("F3",CultureInfo.InvariantCulture));
+            Console.WriteLine(Row);
+        }
         public void Step()
         {
             if (Done) return;
@@ -125,13 +184,13 @@ internal static class NetworkTrial
             var state = game.State;
             var me = game.Me;
             Require(game.Error == null && now-start < 55 && !game.Resuming && state.Phase != Phase.Result,
-                $"RTT {rtt} loss {loss} {game.Error} phase {state.Phase} hp {me.Hp} pressed {pressed} shots {me.Shots} fx {shotEffects} ammo {me.Ammo[0]}");
+                $"RTT {rtt} loss {loss} {game.Error} phase {state.Phase} resuming {game.Resuming} duration {now-start:F2} tick {state.Tick} hp {me.Hp} pressed {pressed} shots {me.Shots} fx {shotEffects} ammo {me.Ammo[0]}");
             var sample = new Sample();
             if (game.Connected) {
                 switch (state.Phase) {
                 case Phase.Lobby:
                     if (!ready) {
-                        Require(game.Press(Op.Loadout,sample,18), "long magazine");
+                        Require(game.Press(Op.Loadout,sample,sword?98:18), "loadout");
                         ready = game.Press(Op.Ready,sample,1);
                     }
                     break;
@@ -139,6 +198,7 @@ internal static class NetworkTrial
                     if (!loaded) loaded = game.Press(Op.Loaded,sample);
                     break;
                 case Phase.Fight:
+                    if(sword) { Parry(now); break; }
                     Require(me.Capacity[0]==20 && me.Shots<=pressed && shotEffects<=pressed && me.Hp>0,
                         $"duplicate or down RTT={rtt} loss={loss} shot={me.Shots}/{pressed} hp={me.Hp}");
                     if (!switched) switched = game.Press(Op.Switch,sample,0);
@@ -178,17 +238,31 @@ internal static class NetworkTrial
             game.Send(now,sample);
             Pump(Now);
         }
-        public void Dispose() { game.Dispose(); relay.Dispose(); }
+        public void Dispose()
+        {
+            game.Dispose();
+            // The client sends Bye to this relay, not directly to the server.
+            // Drain the teardown packet before retiring the port, otherwise the
+            // previous matrix keeps 20 now-unreachable peers until timeout.
+            try {
+                while(relay.Available>0) {
+                    IPEndPoint src=null;
+                    var bytes=relay.Receive(ref src);
+                    if(src.Equals(client) && bytes.Length>=4 && bytes[3]==(byte)Packet.Bye)
+                        relay.Send(bytes,bytes.Length,server);
+                }
+            } finally { relay.Dispose(); }
+        }
     }
 
-    static void Matrix(IPEndPoint endpoint, string output)
+    static void Matrix(IPEndPoint endpoint, string output, bool sword=false)
     {
         var runs = new List<Trial>();
-        const string header = "rttMs,lossPct,presses,shots,shotFx,fireCopies,firstFireDrops,packetsUp,lostUp,packetsDown,lostDown,bytesUp,bytesDown,maxBytes,seconds";
+        string header = sword?"rttMs,lossPct,parryEdges,staggerFx,parryCopies,firstDrops,packetsUp,lostUp,packetsDown,lostDown,maxBytes,seconds":"rttMs,lossPct,presses,shots,shotFx,fireCopies,firstFireDrops,packetsUp,lostUp,packetsDown,lostDown,bytesUp,bytesDown,maxBytes,seconds";
         Console.WriteLine(header);
         try {
             foreach (int delay in new[]{0,80,100,150,200})
-                foreach (int loss in new[]{0,3,5,10}) runs.Add(new Trial(endpoint,delay,loss));
+                foreach (int loss in new[]{0,3,5,10}) runs.Add(new Trial(endpoint,delay,loss,sword));
             while (runs.Exists(t=>!t.Done)) {
                 foreach (var trial in runs) trial.Step();
                 Thread.Sleep(1);
@@ -197,7 +271,7 @@ internal static class NetworkTrial
                 w.WriteLine(header);
                 foreach (var trial in runs) w.WriteLine(trial.Row);
             }
-            Console.WriteLine("REMIX network PASS 20 links, 2000 short taps");
+            Console.WriteLine(sword?"REMIX parry PASS 20 links, 40 windows, 40 staggers, 20 cancellation attempts":"REMIX network PASS 20 links, 2000 short taps");
         } finally {
             foreach (var trial in runs) trial.Dispose();
         }
@@ -326,6 +400,7 @@ internal static class NetworkTrial
             string[] hello = (server.StandardOutput.ReadLine() ?? "").Split(' ');
             Require(hello.Length==3 && hello[0]=="AC4" && hello[2]==Data.Content.ToString("x8"), "AC4 server mismatch");
             var endpoint = new IPEndPoint(IPAddress.Loopback,int.Parse(hello[1]));
+            Matrix(endpoint,Path.ChangeExtension(args[1],".parry.csv"),true);
             Matrix(endpoint,args[1]);
             Lifecycle(endpoint);
         } catch(Exception e) {

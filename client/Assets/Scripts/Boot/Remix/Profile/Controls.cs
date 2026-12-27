@@ -131,7 +131,7 @@ namespace Ac.Remix
     internal sealed partial class Overlay
     {
         static readonly string[] BindNames={
-            "向前","后退","向左","向右","冲刺","闪避","开火","瞄准","装填","换枪","检视","标记",
+            "向前","后退","向左","向右","冲刺","闪避","攻击","瞄准 / 弹反","装填","换枪","检视","标记",
             "小手枪","主武器","第二武器","狂暴","工具","交互 / 救援","撤离投票"
         };
         static readonly string[] SettingsTabs={"声音","画面","鼠标","按键"};

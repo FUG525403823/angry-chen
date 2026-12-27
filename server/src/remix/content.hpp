@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0x088d9699u;
+inline constexpr std::uint32_t kContent = 0x87dbb0d9u;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -12,6 +12,9 @@ inline constexpr int kDashCooldown = 100;
 inline constexpr int kDashMeters = 4;
 inline constexpr float kWalk = 6.4f;
 inline constexpr float kSprint = 9.1f;
+inline constexpr int kParryTicks = 12;
+inline constexpr int kParryCooldown = 45;
+inline constexpr int kStaggerTicks = 20;
 struct Difficulty { float health, speed, damage; };
 inline constexpr std::array<Difficulty, 4> kDifficulties{{
   {0.74f, 0.81f, 0.6f},
@@ -20,10 +23,22 @@ inline constexpr std::array<Difficulty, 4> kDifficulties{{
   {1.51f, 1.26f, 1.74f},
 }};
 struct Weapon { int clip, reserve, interval, reload, damage, pellets; float spread, range; };
-inline constexpr std::array<Weapon, 3> kWeapons{{
+inline constexpr std::array<Weapon, 9> kWeapons{{
   {12, -1, 9, 46, 20, 1, 0, 54},
   {30, 180, 5, 65, 30, 1, 0.58f, 48},
   {6, 42, 29, 19, 18, 9, 5.7f, 22},
+  {75, 300, 5, 111, 32, 1, 1.95f, 52},
+  {4, 36, 21, 18, 16, 8, 8.4f, 17},
+  {0, -1, 15, 0, 108, 1, 62, 2.76f},
+  {0, -1, 37, 0, 212, 1, 180, 3.42f},
+  {8, 64, 24, 81, 98, 1, 0, 86},
+  {40, 240, 3, 56, 18, 1, 1.3f, 33},
+}};
+inline constexpr std::array<std::array<int,3>,4> kLoadouts{{
+  {0, 1, 2},
+  {0, 3, 4},
+  {0, 5, 6},
+  {0, 7, 8},
 }};
 struct MapInfo { int act; float limit; std::span<const Box> boxes; std::array<Vec,5> route, nodes; std::array<Vec,2> stations; };
 inline constexpr std::array<Box, 10> kBoxes0{{
@@ -106,7 +121,7 @@ inline constexpr std::array<MapInfo, 6> kMaps{{
   {3, 24, kBoxes5, {{{0, -16}, {-3, -8}, {0, 0}, {3, 8}, {0, 17}}}, {{{0, 0}, {-15, -5}, {15, -5}, {-15, 6}, {15, 6}}}, {{{-5, -12}, {5, 12}}}},
 }};
 inline constexpr int kCards = 24;
-inline constexpr int kMods = 9;
+inline constexpr int kMods = 27;
 inline constexpr int kRelics = 6;
 inline constexpr int kContracts = 7;
 inline constexpr int kTools = 3;

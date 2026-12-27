@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 
 const d = JSON.parse(fs.readFileSync('content/remix.json', 'utf8'));
 const revision = createHash('sha256').update(JSON.stringify(d)).digest('hex').slice(0, 8);
-const nums = ['protocol', 'hz', 'dashTicks', 'dashCooldown', 'dashMeters', 'walk', 'sprint'];
+const nums = ['protocol', 'hz', 'dashTicks', 'dashCooldown', 'dashMeters', 'walk', 'sprint', 'parryTicks', 'parryCooldown', 'staggerTicks'];
 assert.equal(d.protocol, 4);
 assert.equal(d.hz, 50);
-assert.equal(d.weapons.length, 3);
+assert.equal(d.weapons.length, 9);
+assert.equal(d.roles.length, 4);
 const fields = ['clip', 'reserve', 'interval', 'reload', 'damage', 'pellets', 'spread', 'range'];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const literal = v => {
@@ -36,16 +37,25 @@ for (const t of d.difficulties) {
   cpp += '  {'+[t.health,t.speed,t.damage].map(literal).join(', ')+'},\n';
 }
 cpp += '}};\n';
-cpp += 'struct Weapon { int clip, reserve, interval, reload, damage, pellets; float spread, range; };\ninline constexpr std::array<Weapon, 3> kWeapons{{\n';
+cpp += 'struct Weapon { int clip, reserve, interval, reload, damage, pellets; float spread, range; };\ninline constexpr std::array<Weapon, 9> kWeapons{{\n';
 cs += '    public static readonly Gun[] Weapons = {\n';
 for (const w of d.weapons) {
-  assert(w.clip > 0 && w.interval > 0 && w.reload > 0 && w.pellets > 0);
+  assert(w.interval > 0 && w.pellets > 0 && (w.clip > 0 ? w.reload > 0 : w.reserve === -1 && w.reload === 0));
   const row = fields.map(k => literal(w[k])).join(', ');
   cpp += '  {'+row+'},\n';
   cs += '        new Gun('+JSON.stringify(w.name)+', '+row+'),\n';
 }
 cpp += '}};\n';
 cs += '    };\n';
+cpp += 'inline constexpr std::array<std::array<int,3>,4> kLoadouts{{\n';
+cs += '    public static readonly string[][] Roles = {\n';
+for (const role of d.roles) {
+  assert(role.length===9 && role[6]===0 && role.slice(6).every(n=>Number.isInteger(n) && d.weapons[n]));
+  cpp += '  {'+role.slice(6).join(', ')+'},\n';
+  cs += '        new[] { '+role.slice(0,6).map(t=>JSON.stringify(t)).join(', ')+' },\n';
+}
+cpp += '}};\n';
+cs += '    };\n    public static readonly int[,] Loadouts = { '+d.roles.map(r=>'{'+r.slice(6).join(', ')+'}').join(', ')+' };\n';
 cpp += '#MAP_HEADER#struct MapInfo { int act; float limit; std::span<const Box> boxes; std::array<Vec,5> route, nodes; std::array<Vec,2> stations; };\n';
 let maps = '';
 cs += '    public static readonly MapData[] Maps = {\n';
@@ -77,7 +87,7 @@ d.maps.forEach((m, i) => {
 cpp = cpp.replace('#MAP_HEADER#','').replace('#include <array>', '#include "remix/geometry.hpp"\n#include <array>');
 cpp += 'inline constexpr std::array<MapInfo, '+d.maps.length+'> kMaps{{\n'+maps+'}};\n';
 cs += '    };\n';
-const sizes = {cards:24, mods:9, relics:6, contracts:7, tools:3, elites:6};
+const sizes = {cards:24, mods:27, relics:6, contracts:7, tools:3, elites:6};
 assert.equal(d.maps.length, 6);
 const themes = new Map();
 for (const c of d.cards) themes.set(c[2], (themes.get(c[2]) || 0) + 1);

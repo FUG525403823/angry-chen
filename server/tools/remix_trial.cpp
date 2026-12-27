@@ -13,7 +13,8 @@ namespace {
 using namespace ac::remix;
 struct Trial {
   Run run;
-  int route = 0, exitAfter = 1;
+  int route = 0, exitAfter = 1, hero = 0, pistolShots = 0, shieldTicks = 0, shieldStarts = 0;
+  bool shielding = false;
   std::size_t peak = 0;
   std::array<Tick,4> seq{};
   std::vector<int> micros;
@@ -53,7 +54,10 @@ struct Trial {
     Controls c{r.now+1,r.now};
     if (r.phase!=Phase::Fight) {
       q.sample(c,r.now);
-      if (r.phase==Phase::Lobby) press(slot,Op::Ready,1);
+      if (r.phase==Phase::Lobby) {
+        press(slot,Op::Loadout,96+hero);
+        press(slot,Op::Ready,1);
+      }
       if (r.phase==Phase::Loading) press(slot,Op::Loaded);
       if (r.phase==Phase::Draft) press(slot,Op::Pick,(r.stage+slot)%3);
       if (r.phase==Phase::Vote) press(slot,Op::Vote,(route>>(r.stage/2))&1);
@@ -72,6 +76,14 @@ struct Trial {
       if(!aim || d>21) walk=(r.paths[0].next(f.at,focus->at)-f.at).unit();
       else walk=off.unit() * (d<4 ? -1.f : d>13 ? .7f : 0.f)
               +off.unit().right()*(((r.elapsed/142+slot)%2==0) ? .84f : -.84f);
+    }
+    if(focus && f.melee()) {
+      const auto delta=focus->at-f.at;
+      const float d=delta.len();
+      const float range=f.spec(f.gun).range+focus->radius;
+      if(!aim || d>range-.55f) walk=(r.paths[0].next(f.at,focus->at)-f.at).unit();
+      else walk={};
+      aim=aim && d<=range;
     }
     if(r.goal==Goal::Hold || r.goal==Goal::Escort || r.goal==Goal::Evac) {
       Vec dest=r.objective;
@@ -95,15 +107,30 @@ struct Trial {
       c.z=axis(walk.unit().dot(forward(c.yaw)));
       c.held|=Sprint;
     }
-    if (aim && f.gun==1) c.held|=Automatic;
+    if (aim && f.automatic()) c.held|=Automatic;
+    if (aim && hero==3) c.held|=Aim;
     q.sample(c,r.now);
     if (p.toolLock==0 && f.hp<=63) press(slot,Op::Tool);
     if (f.rage>=100 && focus) press(slot,Op::Rage);
+    if (f.melee()) {
+      if (focus && f.gun==1 && !f.parryLock && (focus->boss() || focus->breed==Breed::Ram)) {
+        const float gap=(focus->at-f.at).len()-focus->radius-.73f;
+        if ((focus->state==Intent::Windup && focus->timer<=4 && gap<1.9f) ||
+            (focus->state==Intent::Rush && gap<2.55f)) press(slot,Op::Parry);
+      }
+      int nearby=0;
+      for (const auto& enemy:r.herd) if ((enemy.at-f.at).len()<=3.5f) ++nearby;
+      const int weapon=nearby>=3 && !(focus && focus->boss()) ? 2 : 1;
+      if (f.gun!=weapon && !f.cooldown) press(slot,Op::Switch,weapon);
+      else if (aim && !f.cooldown && !f.parry && !f.stagger) press(slot,Op::Fire);
+      if (r.mode==Mode::Endless && r.wave>exitAfter) press(slot,Op::Extract,1);
+      return;
+    }
     if (focus && focus->state==Intent::Windup && focus->timer==8 && f.dashLock==0) press(slot,Op::Dash);
     if (f.ammo[f.gun]==0 && f.reserve[f.gun]==0) press(slot,Op::Switch,0);
     else if (f.gun==0 && f.reserve[1]>20) press(slot,Op::Switch,1);
     else if (!f.reload && !f.ammo[f.gun]) press(slot,Op::Reload);
-    else if (aim && f.gun==0 && !f.cooldown && !f.reload) press(slot,Op::Fire);
+    else if (aim && !f.automatic() && !f.cooldown && !f.reload) press(slot,Op::Fire);
     if(r.mode==Mode::Endless && r.wave>exitAfter) press(slot,Op::Extract,1);
   }
   bool play(Mode mode,int map,int team,int difficulty,int seed) {
@@ -114,6 +141,12 @@ struct Trial {
       for (int i=0;i<team;++i) pilot(i);
       const auto start=std::chrono::steady_clock::now();
       run.step();
+      if (hero==2) for(int i=0;i<team;++i) if(run.players[i].body.gun==0) ++pistolShots;
+      if (const auto* boss=run.leader();boss && boss->shielded) {
+        if (!shielding) ++shieldStarts;
+        shielding=true;
+        ++shieldTicks;
+      } else shielding=false;
       if (std::getenv("AC_TRIAL_TRACE") && run.phase==Phase::Fight && run.now%50==0 && (run.timer<450 || std::getenv("AC_TRIAL_ALL"))) {
         std::printf("frame=%u stage=%d left=%d herd=%zu progress=%d\n",run.now,run.stage,run.timer,run.herd.size(),run.progress);
         for (const auto& s:run.herd) std::printf(" unit=%d at %.2f %.2f target %.2f %.2f hp=%d size=%.2f state=%d\n",s.id,s.at.x,s.at.z,s.target.x,s.target.z,s.hp,s.radius,static_cast<int>(s.state));
@@ -142,11 +175,12 @@ struct Trial {
     std::sort(micros.begin(),micros.end());
     completed=run.phase==Phase::Result && run.result!=Result::None;
     const bool won=run.result==Result::Victory || run.result==Result::Evacuated;
-    std::printf("%s map=%d mode=%d players=%d level=%d seed=%d route=%d stage=%d wave=%d outcome=%d seconds=%.2f progress=%d/%d killed=%d peak=%zu traffic=%llu packets=%u p95us=%d p99us=%d maxus=%d\n",
+    if(hero==2 && pistolShots!=0) return false;
+    std::printf("%s map=%d mode=%d players=%d level=%d seed=%d route=%d stage=%d wave=%d outcome=%d seconds=%.2f progress=%d/%d killed=%d peak=%zu traffic=%llu packets=%u p95us=%d p99us=%d maxus=%d role=%d shields=%d shieldTicks=%d pistolTicks=%d\n",
       won?"PASS":completed?"LOSS":"INVALID",map,static_cast<int>(mode),team,difficulty,seed,route,run.stage,run.wave,
       static_cast<int>(run.result),static_cast<double>(run.played)/kHz,run.progress,run.required,run.slain,
       peak,static_cast<unsigned long long>(bytes),snapshots,micros[micros.size()*95/100],
-      micros[micros.size()*99/100],micros.back());
+      micros[micros.size()*99/100],micros.back(),hero,shieldStarts,shieldTicks,pistolShots);
     std::fflush(stdout);
     return won;
   }
@@ -156,6 +190,16 @@ struct Trial {
 int main(int argc,char** argv) {
   // Coverage separates terminal game losses from timeouts and broken invariants.
   // --routes, --matrix and single-case runs still require a win or evacuation.
+  if (argc==2 && std::string_view(argv[1])=="--roles") {
+    int failed=0;
+    for(int hero=0;hero<4;++hero) for(int map=0;map<6;++map) for(int n:{1,4}) {
+      Trial t; t.hero=hero; t.exitAfter=5;
+      if(!t.play(Mode::Endless,map,n,1,61001+map*20+n) || t.run.defeated[map]!=1 ||
+         (t.shieldStarts<1 || t.shieldStarts>2) || (hero==2 && t.pistolShots)) ++failed;
+    }
+    std::printf("HEROES cases=48 failed=%d\n",failed);
+    return failed==0?0:1;
+  }
   if (argc==2 && std::string_view(argv[1])=="--coverage") {
     int failed=0;
     for (int level=0;level<4;++level) {
@@ -202,14 +246,15 @@ int main(int argc,char** argv) {
     std::printf("ROUTES cases=32 failed=%d\n",failed);
     return failed==0?0:1;
   }
-  if(argc!=8) {
-    std::puts("ac_remix_trial --routes | --matrix | --coverage | mode map team difficulty seed route waves");
+  if(argc!=8 && argc!=9) {
+    std::puts("ac_remix_trial --routes | --matrix | --coverage | --roles | mode map team difficulty seed route waves [hero]");
     return 2;
   }
   const int mode=std::atoi(argv[1]),map=std::atoi(argv[2]),team=std::atoi(argv[3]),level=std::atoi(argv[4]);
   Trial t;
   t.route=std::atoi(argv[6]);t.exitAfter=std::atoi(argv[7]);
-  if(mode<0 || mode>6 || map<0 || map>5 || team<1 || team>4 || level<0 || level>3 ||
+  if(argc==9) t.hero=std::atoi(argv[8]);
+  if(t.hero<0 || t.hero>3 || mode<0 || mode>6 || map<0 || map>5 || team<1 || team>4 || level<0 || level>3 ||
       t.route<0 || t.route>7 || t.exitAfter<1 || t.exitAfter>1000) return 2;
   return t.play(static_cast<Mode>(mode),map,team,level,std::atoi(argv[5]))?0:1;
 }

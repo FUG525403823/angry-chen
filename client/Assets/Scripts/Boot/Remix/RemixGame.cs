@@ -6,7 +6,7 @@ using V = UnityEngine.Vector3;
 
 namespace Ac.Remix
 {
-    internal enum Page { Home, Network, Connect, Lobby, Load, Battle, Cards, Vote, End, Pause, Settings, Library, Select, Gear }
+    internal enum Page { Home, Network, Connect, Lobby, Load, Battle, Cards, Vote, End, Pause, Settings, Library, Select, Gear, Heroes }
     internal sealed partial class RemixGame : MonoBehaviour
     {
         static readonly string[] args=Environment.GetCommandLineArgs();
@@ -162,6 +162,7 @@ namespace Ac.Remix
         }
         void Close()
         {
+            if(session!=null && trackedRun!=0 && recordedRun!=trackedRun) SaveCareer();
             session?.Dispose(); session=null;
             launcher?.Dispose(); launcher=null;
             pose=default;
@@ -215,7 +216,7 @@ namespace Ac.Remix
             {
                 if (page==Page.Pause) Resume();
                 else if (page==Page.Settings) ExitSettings();
-                else if (page==Page.Gear) CloseGear();
+                else if (page==Page.Gear || page==Page.Heroes) CloseGear();
                 else if (page==Page.Library) CloseLibrary();
                 else if (page==Page.Select) CancelSelection();
                 else if (page==Page.Network) Show(Page.Home);
@@ -268,7 +269,7 @@ namespace Ac.Remix
                 case Phase.Lobby:
                     // An edited lobby has a new epoch but the same transport.
                     // Let teammates finish changing their gear before submitting it.
-                    if(page==Page.Gear) break;
+                    if(page==Page.Gear || page==Page.Heroes) break;
                     if(prepared!=0) { ResetView(); prepared=0; pose=default; }
                     SubmitGear();
                     Show(Page.Lobby);
@@ -282,9 +283,9 @@ namespace Ac.Remix
                 case Phase.Fight:
                     if(Testing) {
                         var self=session.Me;
-                        bool same=self.Mods==Record.mods && self.Tool==Record.tool && self.Contract==Record.contract &&
+                        bool same=self.Role==Record.role && self.Mods==Record.mods && self.Tool==Record.tool && self.Contract==Record.contract &&
                             self.Skin==Record.skin && self.Title==Record.title;
-                        Debug.Log("[proof] loadout="+same+" cards="+self.Cards+" relics="+self.Relics+" contract="+self.Contract);
+                        Debug.Log("[proof] loadout="+same+" role="+self.Role+" cards="+self.Cards+" relics="+self.Relics+" contract="+self.Contract);
                         if(!same) { Debug.LogError("[proof] loadout drift"); Application.Quit(4); }
                     }
                     Show(Page.Battle);

@@ -6,7 +6,7 @@ namespace Ac.Remix
 {
     // Compact third-person rig. Upper arms and forearms solve to the same grip
     // points used for weapon inspection. Cosmetic choices never alter hit tests.
-    internal sealed class Squad
+    internal sealed partial class Squad
     {
         public readonly Transform Root;
         readonly Transform chest,head,gun,burst,signal,pack,shadow;
@@ -19,6 +19,7 @@ namespace Ac.Remix
         float cycle,motion,lean,down,reviving,fire,stagger,lastWound,turn,air;
         V last;
         readonly int seat;
+        readonly Mesh defaultHead,defaultPack;
         static readonly int[] TeamColors={0x348efd,0x19bd91,0xff9a18,0xeb4f4f};
         const int Cloth=0x222b40, DarkRubber=0x10192e, Trim=0x607593, Hair=0x3b2130, Skin=0xfbb17c;
         public Squad(Transform parent,int slot)
@@ -66,6 +67,8 @@ namespace Ac.Remix
                 a.Box(At(0,-.252f,0),At(.591f,.079f,.447f),DarkRubber,.021f);
                 a.Box(At(0,-.242f,.215f),At(.157f,.089f,.031f),Gold,.019f);
             }));
+            defaultHead=head.GetComponent<MeshFilter>().sharedMesh;
+            defaultPack=pack.GetComponent<MeshFilter>().sharedMesh;
             gun=Child(chest,"Long gun");
             gun.localScale=V.one*1.47f;
             burst=Put(gun,Cached("Squad flash",a=>{
@@ -111,12 +114,16 @@ namespace Ac.Remix
             }
             Root.gameObject.SetActive(false);
         }
-        void Dress(int skin,int weapon,int mod) {
-            if(marks!=skin) {
-                marks=skin;
+        void Dress(int skin,int weapon,int mod,int role) {
+            int uniform=skin+6*role;
+            if(marks!=uniform) {
+                marks=uniform;
+                head.GetComponent<MeshFilter>().sharedMesh=role==0?defaultHead:Portrait(role);
+                pack.GetComponent<MeshFilter>().sharedMesh=role==0?defaultPack:Kit(role);
                 if(outfit) {outfit.gameObject.SetActive(false);Object.Destroy(outfit.gameObject);}
-                int dye=skin==0?TeamColors[seat]:GearMesh.Paint[skin];
-                outfit=Put(chest,Cached("Jacket "+dye,a=>{
+                int dye=skin==0?(role==0?TeamColors[seat]:role==1?0x995032:role==2?0x8f2540:0x684395):GearMesh.Paint[skin];
+                outfit=Put(chest,Cached("Jacket "+dye+"-"+role,a=>{
+                    if(role>0) { Coat(a,role,dye);return; }
                     a.Box(V.zero,At(.535f,.602f,.408f),dye,.081f);
                     a.Tube(V.up*.214f,V.up*.329f,.29f,.261f,Red,12);
                     a.Box(At(0,.071f,.187f),At(.426f,.334f,.114f),Cloth,.041f);
@@ -134,9 +141,9 @@ namespace Ac.Remix
             lastWeapon=code;
             if(model) {model.gameObject.SetActive(false);Object.Destroy(model.gameObject);}
             model=Child(gun,"Equipment");
-            GearMesh.Mount(model,weapon,skin,mod,Part.Frame,false);
-            mechanism=GearMesh.Mount(model,weapon,skin,mod,Part.Slide,false);
-            magazine=GearMesh.Mount(model,weapon,skin,mod,Part.Feed,false);
+            GearMesh.Mount(model,weapon,skin,mod,Part.Frame,false,role);
+            mechanism=GearMesh.Mount(model,weapon,skin,mod,Part.Slide,false,role);
+            magazine=GearMesh.Mount(model,weapon,skin,mod,Part.Feed,false,role);
             loader=default; pump=0;
         }
         static void Limb(Transform piece,V a,V b)
@@ -153,8 +160,8 @@ namespace Ac.Remix
             Root.gameObject.SetActive(true);
             int g=p.Gun;
             int mod=(p.Mods>>(2*g))&3;
-            Dress(p.Skin,g,mod);
-            burst.localPosition=Armory.Muzzle(g,mod,p.Shots);
+            Dress(p.Skin,g,mod,p.Role);
+            burst.localPosition=Armory.Muzzle(p.Weapon,mod,p.Shots);
             V pos=display?V.zero:XZ(p.At,p.Height);
             float rate=fresh?1:1-Mathf.Exp(-dt*27);
             V from=fresh?pos:Root.localPosition;
@@ -181,19 +188,38 @@ namespace Ac.Remix
             chest.localRotation=Quaternion.Euler(5+lean*18+down*49+reviving*17-stagger*16,
                 2*pace,-pace*3-stagger*7);
             head.localRotation=Quaternion.Euler(-p.Pitch*.65f-5+down*11,display?17:0,-2+stagger*8);
-            loader.Step(g,p.Reload,dt);
+            int rig=p.Weapon==8?1:g;
+            loader.Step(rig,p.Reload,dt);
             float load=loader.Tilt;
-            float stroke=g==2?Mathf.Sin(Mathf.PI*pump)*.078f:g==1?fire*.039f:fire*.046f;
+            float stroke=rig==2?Mathf.Sin(Mathf.PI*pump)*.078f:g==1?fire*.039f:fire*.046f;
             pump=Mathf.MoveTowards(pump,0,dt*2.56f);
             mechanism.localPosition=V.back*stroke;
             V rest=g==0?At(-.037f,-.084f,-.01f):At(-.033f,-.043f,.217f);
-            if(g==2) rest+=mechanism.localPosition;
-            V offHand=loader.MoveFeed(magazine,g,mod,rest,out var rotation);
+            if(rig==2) rest+=mechanism.localPosition;
+            V offHand=loader.MoveFeed(magazine,rig,p.Weapon==3?3:mod,rest,out var rotation);
             gun.localPosition=At(.156f,.142f+fire*.039f+load*.014f,.508f-.073f*fire);
             gun.localRotation=Quaternion.Euler(-p.Pitch*.72f+8-fire*11+load*18+reviving*26-(display?17:0),
                 -7-load*34+(display?-31:0),-6-load*28);
+            if(p.Role==1) {
+                gun.localPosition+=At(.025f,-.055f,-.023f);
+                chest.localRotation*=Quaternion.Euler(-3,7,0);
+            }
+            if(p.Role==3 && p.Aiming) {
+                gun.localPosition+=At(-.07f,.11f,-.05f);
+                head.localRotation*=Quaternion.Euler(6,5,-11);
+            }
+            if(p.Melee) {
+                float guard=p.Parry>0?1:0, miss=p.Stagger>0?1:0;
+                float arc=Mathf.Sin(pump*Mathf.PI);
+                int side=p.Combo==2?-1:1;
+                gun.localPosition=At(.165f-.18f*arc,.047f+guard*.2f-miss*.16f,.38f);
+                gun.localRotation=Quaternion.Euler(-41+guard*35+miss*66+arc*(g==2?83:47)-p.Pitch*.38f,
+                    -16-guard*53+side*arc*69,-22+arc*61);
+                offHand=At(-.026f,-.011f,-.105f);
+                chest.localRotation*=Quaternion.Euler(16*miss+8*arc,-19*side*arc,9*miss);
+            }
             model.gameObject.SetActive(p.Hp>0 && reviving<.83f);
-            burst.gameObject.SetActive(fire>.47f && model.gameObject.activeSelf);
+            burst.gameObject.SetActive(!p.Melee && fire>.47f && model.gameObject.activeSelf);
             fire=Mathf.MoveTowards(fire,0,dt*11);
             for(int i=0;i<2;++i) {
                 int side=2*i-1;
@@ -207,7 +233,7 @@ namespace Ac.Remix
                 boot[i].localPosition=foot;
                 boot[i].localRotation=Quaternion.Euler(walk*16+58*kneel,side*7,0);
                 V shoulder=At(side*.285f,.16f,0);
-                V grip=i==1?At(.018f,-.066f,-.038f):offHand;
+                V grip=i==1?(p.Melee?At(.021f,0,.025f):At(.018f,-.066f,-.038f)):offHand;
                 V wrist=gun.localPosition+gun.localRotation*(grip*1.47f);
                 wrist=V.Lerp(wrist,At(side*.245f,-.327f,.432f),kneel);
                 V elbow=V.Lerp(shoulder,wrist,.49f)+At(side*.122f,-.228f,-.054f);

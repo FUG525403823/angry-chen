@@ -33,6 +33,7 @@ namespace Ac.Remix
             Directory.CreateDirectory(proof);
             proofStart=Clock;
             SetupPartyProof();
+            if(Arg("-proofMenus")=="1") VerifyCareer();
             recordClip=Arg("-proofClip")=="1" && Arg("-proofArsenal")=="1" && !partyProof && Arg("-proofDuration")==null;
             if(int.TryParse(Arg("-proofDuration"),out int seconds) && seconds>=1 && seconds<=7200) {
                 Mode=Mode.Endless; report=new PlaybackReport(proof,seconds);
@@ -129,6 +130,9 @@ namespace Ac.Remix
                         PreviewLocation((Mode)t,0,Difficulty);
                         Show(Page.Select);Capture("action-"+t);return;
                     }
+                    for(int t=0;t<4;t++) if(!captured.Contains("hero-"+t)) {
+                        PreviewRole=t;Show(Page.Heroes);Capture("hero-"+t);return;
+                    }
                     for(int t=0;t<6;t++) if(!captured.Contains("gear-"+t)) {
                         GearTab=t;Show(Page.Gear);Capture("gear-"+t);return;
                     }
@@ -199,6 +203,7 @@ namespace Ac.Remix
                 Debug.Log("[proof] settings return + pause freeze ticks="+(session.State.Tick-pausedAt));
                 Resume(); return;
             }
+            if(page==Page.Heroes) { Show(Page.Home);return; }
             if(page==Page.Gear) {
                 if(Arg("-proofShowroom")=="1" && ReviewBench()) return;
                 CloseGear();return;
@@ -265,6 +270,10 @@ namespace Ac.Remix
                 Debug.Log("[proof] elapsed="+s.Elapsed+" seconds="+s.Played/Data.Hz+" stage="+s.Stage+" wave="+s.Wave+
                     " hp="+session.Me.Hp+" goal="+s.Progress+"/"+s.Required+" remaining="+s.Barrier+" guards="+s.Escorts+
                     " shots="+session.Me.Shots+" kills="+session.Me.Kills+" at="+feet);
+            if(session.Me.Role==2 && session.Me.Gun==0) {
+                Debug.LogError("[proof] unexpected pistol in melee run");Application.Quit(4);return;
+            }
+            if(session.Me.Riposte>0) Capture("deflect");
             if (s.Elapsed>55) Capture("battle-"+s.Stage);
             if (s.Escorts>0) Capture("guards-"+s.Stage);
             if (s.Elapsed>450) Capture("close-"+s.Stage);
@@ -315,7 +324,7 @@ namespace Ac.Remix
                 Application.Quit(4);return true;
             }
             if(!captured.Contains("bench-eject-"+g)) {
-                if(bench.Ejecting) Capture("bench-eject-"+g);
+                if(bench.Ejecting || Record.role==2 && g!=0 && elapsed>.16f) Capture("bench-eject-"+g);
                 return true;
             }
             if(elapsed<.62f) return true;
@@ -359,7 +368,7 @@ namespace Ac.Remix
                 return true;
             }
             if(Mathf.Abs(bench.Zoom-1)>.01f || bench.Framing.sqrMagnitude>.00001f) return true;
-            Debug.Log("[proof] bench fire, casing, drag, zoom and reset gun="+g);
+            Debug.Log("[proof] bench action, drag, zoom and reset gun="+g);
             return false;
         }
         int lastCycle=-1;
@@ -368,11 +377,12 @@ namespace Ac.Remix
             int cycle=s.Elapsed/285;
             if(cycle>=3) {
                 int shells=weapon.ShellCount;
-                bool match=shells==session.Me.Shots && (recordClip?shells>=5:shells==3);
+                bool match=Record.role==2 ? shells==1 && session.Me.Shots==3 :
+                    shells==session.Me.Shots && (recordClip?shells>=5:shells==3);
                 Debug.Log("[proof] arsenal complete shells="+shells+" shots="+session.Me.Shots);
                 Application.Quit(match?0:4);return;
             }
-            int gun=cycle==0?1:cycle==1?0:2;
+            int gun=(cycle+1)%3;
             int t=s.Elapsed%285;
             pose.Pitch=-2;if(s.Elapsed<=104) pose.Yaw=0;
             // Strafe across the open lane while examining the weapons. Aim back
@@ -385,12 +395,22 @@ namespace Ac.Remix
                 pose.Yaw=Mathf.MoveTowardsAngle(pose.Yaw,-feet.x*2.9f,Time.unscaledDeltaTime*97);
             if(lastCycle!=cycle) {lastCycle=cycle;Press(Op.Switch,gun);}
             if(t>=22) Capture("hip-"+gun);
+            if(Record.role==2 && gun!=0) {
+                if(gun==1 && t>=33 && captured.Add("guardInput")) Press(Op.Parry);
+                if(session.Me.Parry>0 && session.Me.Parry<=7) Capture("guard");
+                if(session.Me.Stagger>0 && session.Me.Stagger<=15) Capture("stagger");
+                if(t>=81 && captured.Add("swing"+gun)) Press(Op.Fire);
+                if(t>=85 && session.Me.Shots>cycle) Capture("fire-"+gun);
+                if(t>=210 && captured.Add("inspect"+gun)) weapon.Inspect();
+                if(t>=249) Capture("view-"+gun);
+                return;
+            }
             if(t>=37 && t<71) pose.Held|=Held.Aim;
             if(t>=59) Capture("aim-"+gun);
             if(t>=81 && captured.Add("shoot"+gun)) Press(Op.Fire);
             if(recordClip && gun==1 && t>=81 && t<98) pose.Held|=Held.Automatic;
             if(t>=81 && t<101 && weapon.Firing) Capture("fire-"+gun);
-            if(t>=(gun==2?94:87) && t<110 && weapon.ShellCount>cycle) Capture("case-"+gun);
+            if(t>=(gun==2?94:87) && t<114 && weapon.ShellCount>(Record.role==2?0:cycle)) Capture("case-"+gun);
             if(t>=101 && captured.Add("load"+gun)) Press(Op.Reload);
             if(t>=101 && weapon.LoadFraction>0) {
                 if(weapon.LoadFraction>=.12f) Capture("load-"+gun);
@@ -437,15 +457,35 @@ namespace Ac.Remix
                 pose.Held|=Held.Sprint;
             }
             bool aim=clear && Mathf.Abs(Mathf.DeltaAngle(pose.Yaw,steer))<3;
-            if(p.Gun==1 && aim) pose.Held|=Held.Automatic;
+            if(p.Melee) {
+                float gap=diff.magnitude-victim.Radius;
+                if(clear) {
+                    pose.X=0;pose.Z=gap>1.55f?1:0;
+                    if(gap>3) pose.Held|=Held.Sprint;
+                }
+                if(p.Stagger>0 || p.Parry>0) {pose.Held=0;pose.X=pose.Z=0;return;}
+                if(p.Weapon==5 && p.ParryLock==0 && aim &&
+                    (victim.Breed==Breed.Ram || victim.Breed==Breed.Boss) &&
+                    (victim.Intent==Intent.Rush && gap<3.1f || victim.Intent==Intent.Windup && victim.Timer<4 && gap<1.6f)) {
+                    Press(Op.Parry);return;
+                }
+                if(Clock<nextAction) return;
+                nextAction=Clock+.065f;
+                if(p.Hp<70 && p.ToolLock==0) Press(Op.Tool);
+                if(p.Rage==100) Press(Op.Rage);
+                if(aim && gap<=Data.Weapons[p.Weapon].Range && p.Cooldown<=2) Press(Op.Fire);
+                return;
+            }
+            if(aim && p.Automatic) pose.Held|=Held.Automatic;
+            if(aim && p.Role==3) pose.Held|=Held.Aim;
             if (Clock<nextAction) return;
             nextAction=Clock+.12f;
             if(p.Hp<72 && p.ToolLock==0) Press(Op.Tool);
             if(p.Rage==100) Press(Op.Rage);
             if(p.DashLock==0 && victim.Intent==Intent.Windup && victim.Timer<13) Press(Op.Dash);
-            if(p.Gun==0 && p.Reserve[1]>30) Press(Op.Switch,1);
-            if(p.Gun==1 && p.Reserve[1]==0 && p.Ammo[1]==0) Press(Op.Switch,0);
-            if(p.Gun==0 && aim && p.Cooldown<=4) Press(Op.Fire);
+            int preferred=p.Ammo[1]+p.Reserve[1]>0?1:p.Ammo[2]+p.Reserve[2]>0?2:0;
+            if(p.Gun!=preferred) {Press(Op.Switch,preferred);return;}
+            if(!p.Automatic && aim && p.Cooldown<=4 && p.Ammo[p.Gun]>0) Press(Op.Fire);
             if(p.Ammo[p.Gun]==0 && p.Reload==0) Press(Op.Reload);
         }
     }

@@ -1,0 +1,181 @@
+using UnityEngine;
+using V=UnityEngine.Vector3;
+using static Ac.Remix.Art;
+
+namespace Ac.Remix
+{
+    internal sealed partial class GearMesh
+    {
+        // Distinct silhouettes, sights, feeds and heat shields share the same grip datum.
+        void SpecialGun(int id,int mod)
+        {
+            bool heavy=id==3, shortGun=id==4, longGun=id==7;
+            int paint=coat==0xf0502f || coat==0x1eb59b ?
+                heavy?0xff9436:shortGun?0xc76125:longGun?0x785dbe:0x2dd8db:coat;
+            int metal=heavy?0x248576b:longGun?0x24d3f71:Quiet;
+            Grip(shortGun?2:1);
+            float width=heavy?48:shortGun?41:33;
+            Hull(metal,(-112,width-8,-26,28,8),(-85,width,-43,41,11),
+                (126,width,-43,41,9),(162,width-9,-28,27,8));
+            Hull(paint,(-95,width-3,-9,24,6),(-66,width+2,-24,36,9),
+                (111,width+2,-24,36,9),(148,width-8,-8,27,6));
+            Rib(width+2,6,21,3,30,129,Dark);
+            for(int j=0;j<5;++j) Rib(width+4,8,14+j*13,2,19,6,j==mod?Glass:Steel,18);
+            PinAt(width+4,6,-34,6);
+            Box(0,39,35,60,12,212,Deep,4);
+            Rails(46,-68,19);
+            if(shortGun) {
+                Hull(Rubber,(-184,17,-84,-35,8),(-162,30,-74,2,7),(-83,39,-33,28,9));
+                for(int side=-1;side<=1;side+=2) {
+                    float x=side*26;
+                    Lathe(9,110,344,25,23,metal,x);
+                    Lathe(9,321,359,25,25,paint,x);
+                    Lathe(9,354,364,26,26,Brass,x);
+                    a.Barrel(P(x,9,363),.025f,.017f,.016f,C(Edge),C(Void));
+                }
+                for(int i=0;i<4;i++) {
+                    float z=-48+i*36;
+                    a.Tube(P(-52,-22,z),P(-52,26,z),.012f,.012f,Red,10);
+                    a.Tube(P(-52,18,z),P(-52,32,z),.013f,.013f,Brass,10);
+                }
+                Box(0,40,321,12,16,15,Heat,2);
+                return;
+            }
+            float back=longGun?-291:heavy?-231:-162;
+            for(int side=-1;side<=1;side+=2) {
+                Lathe(-6,back+6,-86,13,13,Steel,side*19);
+                Rib(32,-6,back+15,11,85,19,Dark);
+            }
+            Box(0,-18,back,64,111,31,Rubber,8,-6);
+            Box(0,12,back/2-44,59,32,-back-85,paint,7);
+            if(longGun || heavy) {
+                Hull(metal,(back-6,26,-65,24,7),(back+25,31,-48,24,7),(-92,28,-15,18,4));
+                Box(0,33,back+80,69,20,132,Dark,5);
+            }
+            float end=longGun?718:heavy?601:397;
+            Lathe(7,111,end-14,heavy?26:18,longGun?12:17,Steel);
+            float jacket=longGun?432:heavy?454:305;
+            Box(0,0,(jacket+138)/2,heavy?87:67,73,jacket-138,metal,11);
+            Box(0,22,(jacket+132)/2,heavy?91:72,33,jacket-132,paint,7);
+            for(int i=0;i<(heavy?14:longGun?12:7);i++) {
+                Rib(heavy?45:36,21,169+i*20,4,16,10,Void,24);
+                Box(0,-31,165+i*12,75,30,8,Rubber,3);
+            }
+            for(int i=0;i<5;i++) Lathe(7,jacket+6+i*8,jacket+10+i*8,heavy?29:19,heavy?29:19,Dark);
+            Lathe(7,end-70,end-20,27,27,Dark);
+            for(int i=0;i<3;i++) Rib(26,7,end-55+i*11,5,26,5,Void,6);
+            Lathe(7,end-26,end-16,28,28,mod==1?Heat:paint);
+            a.Barrel(P(0,7,end-16),.026f,.012f,.016f,C(Edge),C(Void));
+            if(heavy) {
+                for(int i=0;i<9;i++) {
+                    var p=P(-50-i*7,2-i*i*1.7f,57);
+                    Tube(p,p+V.forward*.056f,8,8,Brass,10);
+                    Tube(p+V.forward*.056f,p+V.forward*.076f,8,2,Heat,10);
+                    Link(p+V.forward*.012f,p+V.forward*.022f,18,19,Deep,2);
+                }
+                Box(0,65,85,24,38,24,Dark,4);
+                Visor(104,-28,false);
+                for(int side=-1;side<=1;side+=2)
+                    Link(P(side*26,-19,411),P(side*48,-92,291),14,19,Steel,3);
+            } else if(longGun) {
+                for(int i=0;i<2;i++) Box(0,74,-22+112*i,55,51,28,Deep,6);
+                Lathe(106,-113,201,28,28,Dark);
+                Lathe(106,-121,-65,41,37,metal);
+                Lathe(106,145,199,28,49,metal);
+                Lathe(106,199,223,49,49,paint);
+                Lathe(106,222,225,42,42,Glass);
+                a.Barrel(P(0,106,-121),.041f,.034f,.016f,C(Edge),C(Void));
+                for(int i=0;i<8;i++) Lathe(106,5+i*5,7+i*5,33,33,i==mod?paint:Steel);
+                Tube(P(0,121,61),P(0,156,61),20,21,Deep);
+                Tube(P(0,151,61),P(0,157,61),22,22,paint);
+                for(int side=-1;side<=1;side+=2)
+                    Link(P(side*19,-15,384),P(side*51,-72,505),12,14,Steel,3);
+            } else {
+                Visor(91,15,false);
+                Box(0,53,284,19,24,14,Glass,3);
+                Box(0,-76,205,39,83,47,Dark,7,16);
+                for(int i=0;i<4;i++) Rib(20,-58-i*11,191+i*3,6,4,46,Steel,17);
+            }
+        }
+
+        void Forge(int id,int mod)
+        {
+            bool blade=id==5;
+            int enamel=coat==0xf0502f || coat==0x1eb59b?0xe93a44:coat;
+            Lathe(0,-178,blade?122:636,20,22,Dark);
+            Lathe(0,-181,-157,26,26,Brass);
+            for(int i=0;i<14;i++) {
+                int z=-154+i*19;
+                Lathe(0,z,z+12,23,23,i%3==0?enamel:Steel);
+                for(int j=-1;j<=1;j+=2) Box(j*19,0,z,7,35,9,Rubber,3,38);
+            }
+            if(blade) {
+                Lathe(0,116,129,84,84,Brass,0,8);
+                Lathe(0,129,137,70,70,Ink,0,8);
+                Lathe(0,137,189,32,23,enamel);
+                float len=mod==2?911:757;
+                V Spine(float t)=>P(0,72*t*t,164+len*t);
+                for(int i=0;i<20;i++) {
+                    V lo=Spine(i/20f),hi=Spine((i+1)/20f);
+                    Link(lo,hi,12,49,Steel,3);
+                    Link(lo+V.up*.018f,hi+V.up*.018f,13,9,Quiet,2);
+                    Link(lo-V.up*.013f,hi-V.up*.013f,13,17,0x2c8edff,4);
+                    Link(lo-V.up*.024f,hi-V.up*.024f,7,7,Lit(Cream),2);
+                    if(i<3) Link(lo,hi,13,5,mod==3?Heat:Glass,1);
+                }
+                a.Tube(Spine(1),Spine(1)+At(0,.028f,.092f),.024f,.0001f,0x2edfaff,4);
+                for(int j=-1;j<=1;j+=2)
+                    Link(P(0,0,-173),P(j*48,-60,-255-j*15),19,9,mod==3?Glass:enamel,3);
+            } else {
+                for(int i=0;i<7;i++) Lathe(0,147+i*60,180+i*60,28,28,i%2==0?Steel:Rubber);
+                Lathe(0,529,733,46,46,Brass,0,8);
+                Box(0,0,650,351,164,167,Deep,26);
+                Box(0,0,650,151,181,183,enamel,19);
+                for(int side=-1;side<=1;side+=2) {
+                    Box(side*167,0,650,80,212,213,Steel,18);
+                    Box(side*185,0,650,28,219,219,mod==2?Heat:Brass,12);
+                    Box(side*210,0,650,37,190,186,Rubber,13);
+                    for(int j=0;j<4;j++) Box(side*231,-68+j*45,650,13,17,142,Edge,4);
+                }
+                Lathe(0,565,583,56,56,Dark,0,8);
+                Lathe(0,559,568,39,39,Glass,0,8);
+            }
+            for(int j=0;j<mod;j++) Lathe(0,82+j*10,87+j*10,26,26,Glass);
+        }
+        void SwordHand(bool left) {
+            int side=left?-1:1, at=left?-109:32;
+            a.Ball(P(29*side,-8,at),P(39,47,54),Rubber,12,8);
+            for(int i=0;i<4;i++) {
+                int z=at-34+i*21;
+                Link(P(26*side,20,z),P(-23*side,26,z),21,19,Quiet,5);
+                Link(P(-23*side,26,z),P(-28*side,-13,z),19,18,0x3b3448,5);
+            }
+            Link(P(43*side,-13,at+8),P(-8*side,-28,at+38),26,23,0x3a2738,5);
+            Box(57*side,0,at,16,46,68,coat,6);
+        }
+        void Cuff(int role,bool left) {
+            int color=role==1?0xe6a033:role==2?0xc52b46:0x9d79f2;
+            if(role==0) return;
+            if(role==1) {
+                Lathe(0,88,223,66,85,Steel,0,10);
+                for(int j=0;j<5;j++) Lathe(0,102+j*26,116+j*26,72+j*4,72+j*4,j==1?color:Deep,0,10);
+            } else if(role==2) {
+                for(int i=0;i<11;i++)
+                    Lathe(0,20+i*16,33+i*16,53+i*2,54+i*2,i%2==0?0x602339:color,0,9);
+                Lathe(0,91,103,68,68,Brass,0,8);
+            } else {
+                Lathe(0,100,249,63,74,0x3c3756);
+                for(int i=0;i<5;i++) Lathe(0,124+i*21,130+i*21,72,73,i==1?Glass:color);
+                if(left) Box(-53,21,131,29,38,97,color,8);
+            }
+        }
+        void Glove(int role,int gun,bool left) {
+            if(role==0) return;
+            int color=role==1?0xd8851b:role==2?0xbf3040:0x9571de;
+            V w=Wrist(gun,left);
+            var v=left?V.left:V.right;
+            for(int j=0;j<3;j++)
+                a.Box(w+v*.027f+At(0,.026f,.02f+.016f*j),At(.021f,.037f,.011f),j==0?color:Steel,.004f);
+        }
+    }
+}

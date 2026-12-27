@@ -10,22 +10,35 @@ int scaled(int base, float scale) {
 void reduce(int& ticks) { if (ticks > 0) --ticks; }
 }  // namespace
 
-Fighter::Fighter() {
-  for (std::size_t i = 0; i < kWeapons.size(); ++i) {
-    ammo[i] = tune.capacity[i] = kWeapons[i].clip;
-    reserve[i] = kWeapons[i].reserve;
+Fighter::Fighter() { choose(0); }
+
+void Fighter::choose(int id) {
+  role = std::clamp(id, 0, 3);
+  if (role == 1) { maxHp = hp = 135; tune.speed *= .9f; }
+  if (role == 3) { maxHp = hp = 80; tune.critical = 2.2f; partDamage = 1.25f; }
+  for (int i = 0; i < 3; ++i) {
+    ammo[i] = tune.capacity[i] = spec(i).clip;
+    reserve[i] = baseReserve(i);
   }
 }
 
 bool Fighter::startReload() {
-  if (reload > 0 || ammo[gun] >= tune.capacity[gun] || reserve[gun] == 0) return false;
-  reload = scaled(kWeapons[gun].reload, tune.reload * tune.reloadTime[gun]);
+  if (stagger || parry || melee() || reload > 0 || ammo[gun] >= tune.capacity[gun] || reserve[gun] == 0) return false;
+  const float tactical = role == 0 && ammo[gun] > 0 ? .76f : 1.f;
+  reload = scaled(spec(gun).reload, tune.reload * tune.reloadTime[gun] * tactical);
   return true;
 }
 
 bool Fighter::press(const Action& a) {
-  if (hp <= 0) return false;
+  if (hp <= 0 || stagger || parry) return false;
   switch (a.op) {
+    case Op::Parry:
+      if (role != 2 || gun != 1 || parryLock || dash || reload) return false;
+      clicks.clear();
+      parry = kParryTicks;
+      parryLock = kParryCooldown;
+      riposte = 0;
+      return true;
     case Op::Fire:
       if (clicks.size() >= 3) return false;
       clicks.push_back(a);
@@ -36,7 +49,9 @@ bool Fighter::press(const Action& a) {
       reload = 0;
       clicks.clear();
       switched = true;
-      cooldown = gun == 0 && tune.quickDraw ? 0 : std::max(5, cooldown);
+      combo = comboTime = sustained = streakTime = riposte = 0;
+      cooldown = gun == 0 && tune.quickDraw ? 0 :
+                 role == 0 ? std::clamp(cooldown, 3, 6) : std::max(6, cooldown);
       return true;
     case Op::Reload: return startReload();
     case Op::Dash:
@@ -59,12 +74,13 @@ bool Fighter::press(const Action& a) {
 }
 
 void Fighter::walk(const Controls& c, const Arena& arena, float speedScale) {
-  aimed = (c.held & Aim) != 0;
+  aimed = !stagger && (c.held & Aim) != 0;
   yaw = c.yaw;
   pitch = c.pitch;
   const float speed = (c.held & Aim) ? kWalk * .68f : (c.held & Sprint) ? kSprint : kWalk;
   Vec delta = c.direction() * (speed * tune.speed * speedScale / kHz);
-  if (dash > 0) delta = dashDir * (static_cast<float>(kDashMeters) / kDashTicks);
+  if (stagger) delta = {};
+  else if (dash > 0) delta = dashDir * (static_cast<float>(kDashMeters) / kDashTicks);
   at = arena.move(at, delta + force * (1.f / kHz), .38f);
   force = force * (air > 0 ? .95f : .84f);
   reduce(air);
@@ -81,33 +97,38 @@ std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& 
   history.record(now, at, height);
   reduce(cooldown);
   reduce(fury);
+  if (comboTime && --comboTime == 0) combo = 0;
+  if (streakTime && --streakTime == 0) sustained = 0;
+  if (stagger || parry) { clicks.clear(); return {}; }
   if (reload > 0 && --reload == 0) {
-    int count = gun == 2 ? 1 : tune.capacity[gun] - ammo[gun];
+    int count = shellLoad() ? 1 : tune.capacity[gun] - ammo[gun];
     if (reserve[gun] >= 0) {
       count = std::min(count, reserve[gun]);
       reserve[gun] -= count;
     }
     ammo[gun] += count;
-    if (gun == 2) startReload();
+    if (shellLoad()) startReload();
   }
   if (cooldown > 0) return {};
-  const bool autoFire = gun == 1 && (input.held & Automatic) != 0;
+  const bool autoFire = automatic() && (input.held & Automatic) != 0;
   if (clicks.empty() && !autoFire) return {};
-  if (ammo[gun] == 0) {
+  if (!melee() && ammo[gun] == 0) {
     startReload();
     clicks.clear();
     return {};
   }
-  if (reload > 0 && gun != 2) { clicks.clear(); return {}; }
+  if (reload > 0 && !shellLoad()) { clicks.clear(); return {}; }
   reload = 0;
   Action a{0, input.seen, 0, Op::Fire, 0, input.yaw, input.pitch};
   if (!clicks.empty()) {
     a = clicks.front();
     clicks.pop_front();
   }
-  --ammo[gun];
   ++shots;
-  cooldown = scaled(kWeapons[gun].interval, tune.rate * tune.interval[gun] * (fury > 0 ? .69f : 1.f));
+  cooldown = scaled(spec(gun).interval, tune.rate * tune.interval[gun] * (fury > 0 ? .69f : 1.f));
+  if (melee()) return swing(now, a, arena, herd);
+  --ammo[gun];
+  if (role == 1) { sustained = std::min(12, sustained+1); streakTime = 15; }
   return shoot(now, a, arena, herd);
 }
 
@@ -153,7 +174,7 @@ void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report, int part) 
 }
 
 Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<Sheep> herd) {
-  const auto& weapon = kWeapons[gun];
+  const auto& weapon = spec(gun);
   const auto pose = history.past(now, a.seen, at, height);
   const float eye = 1.55f + pose.height;
   const Vec origin = pose.at;
@@ -162,11 +183,13 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
   if (tune.opening && ammo[gun] + 1 == tune.capacity[gun]) power *= 1.8f;
   if (tune.switchPower && switched) power *= 1.65f;
   switched = false;
-  Shot report{gun, origin, origin + forward(a.yaw) * weapon.range, {}};
+  Shot report{weaponId(gun), origin, origin + forward(a.yaw) * weapon.range, {}};
   for (int i = 0; i < weapon.pellets; ++i) {
     // One pellet through the reticle, eight around it. Repeatable for replays.
     const float arc = static_cast<float>(i) * .78539816f + static_cast<float>(shots % 7) * .16f;
-    const float spread = weapon.spread * tune.spread * tune.dispersion[gun] * (focus ? .5f : 1.f) * (i == 0 ? (gun == 1 ? .43f : 0.f) : 1.f);
+    const float stability = 1.f - .0625f * static_cast<float>(sustained);
+    const float spread = weapon.spread * stability * tune.spread * tune.dispersion[gun] *
+                         (focus ? .5f : 1.f) * (i == 0 ? (automatic() ? .43f : 0.f) : 1.f);
     const Vec dir = forward(a.yaw + std::sin(arc) * spread);
     const float slope = std::tan(std::clamp(a.pitch + std::cos(arc) * spread, -85.f, 85.f) * kRad);
     float stop = arena.trace(origin, dir, weapon.range, eye, slope);
@@ -207,11 +230,13 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
       }
       if (!victim) break;
       after = nearest;
-      const float falloff = gun == 2 && nearest > 10 ? .68f : 1.f;
+      const float falloff = shellLoad() && nearest > 10 ? .68f : 1.f;
       const float mult = (crit ? tune.critical : 1.f) * (fury > 0 ? 1.55f : 1.f) * falloff;
       if (victim->shielded) {
-        const float bonus = part >= 0 ? tune.critical / 1.6f : 1.f;
-        hurt(*victim, scaled(weapon.damage, power * bonus * falloff * (fury ? 1.55f : 1.f)), false, report, part);
+        const float bonus = part >= 0 ? partDamage * tune.critical / 1.6f : 1.f;
+        // Fury already accelerates attacks. Armor absorbs its raw damage bonus,
+        // never reducing a bullet below its non-fury shield damage.
+        hurt(*victim, scaled(weapon.damage, power * bonus * falloff * (role == 3 && aimed && part < 0 ? 1.48f : 1.f)), false, report, part);
         break;
       }
       const bool exposed = tune.exploit && (victim->burn || victim->slow || victim->freeze);
@@ -224,10 +249,11 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         }
       }
       if (tune.mark && shots % 4 == 0) victim->mark = 100;
+      if (role == 3 && aimed) victim->mark = 125;
       if (tune.burn) victim->burnOwner = owner;
       victim->slow = std::max(victim->slow, tune.slow);
       victim->burn = std::max(victim->burn, tune.burn);
-      if (gun == 2 && !victim->boss())
+      if (shellLoad() && !victim->boss())
         victim->impulse = victim->impulse + dir * (2.f * tune.knockback);
       if (i == 0) {
         int hops = tune.chain + (fury > 0 ? 2 : 0);

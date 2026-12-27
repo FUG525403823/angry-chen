@@ -12,7 +12,7 @@ enum class Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless };
 enum class Goal { Cull, Captain, Hold, Escort, Evac, King };
 enum class Phase { Lobby, Loading, Fight, Draft, Vote, Result };
 enum class Result { None, Victory, Defeat, Time, Lost, Evacuated };
-enum class Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister };
+enum class Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister, Swing, Deflect, Stagger };
 struct Event {
   Tick id = 0, tick = 0;
   Fx kind{};
@@ -32,8 +32,8 @@ struct Member {
   int tool = 0, toolLock = 0, pingLock = 0, lastHit = 0;
   std::uint32_t cards = 0;
   int contract = 0, mods = 0, relics = 0, lastRelic = -1, bonus = 0;
-  int skin = 0, title = 0, weakKills = 0, breaks = 0;
-  bool carrying = false;
+  int role = 0, skin = 0, title = 0, weakKills = 0, breaks = 0;
+  bool carrying = false, justFailed = false;
   std::array<int,2> stationLock{};
   bool endured = false;
   int mod(int gun) const { return (mods >> (gun * 2)) & 3; }
@@ -133,6 +133,9 @@ struct Run {
   void rewardStage();
   void useTool(int slot);
   void ram(int slot);
+  bool deflect(int slot, Sheep& s);
+  void failParry(int slot);
+  void parryStep();
   void eliteStep(Sheep& s, int target);
   void impact(int slot, Sheep& s, int damage);
   void wound(int slot, int damage, Vec source, Vec impulse = {});

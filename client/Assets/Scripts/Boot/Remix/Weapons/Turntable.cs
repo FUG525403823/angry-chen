@@ -15,7 +15,8 @@ namespace Ac.Remix
         float yaw=72, pitch, released, zoom=1, zoomGoal=1, shotAt=-5, baseSize;
         Transform mechanism, flash, shell;
         V extents;
-        int kind, variant, rounds;
+        int kind, variant, rounds, id;
+        bool melee;
         bool manual;
         float idleOrbit;
         public Action PreviewSound;
@@ -29,9 +30,10 @@ namespace Ac.Remix
         public bool Ejecting => shell && shell.gameObject.activeSelf;
         Squad actor;
         Player dressed;
-        public void Display(int gun,int skin,int mod,bool outfit,Turntable previous)
+        public void Display(int gun,int skin,int mod,bool outfit,Turntable previous,int role)
         {
-            kind=gun; variant=mod;
+            id=Data.Loadouts[role,gun]; kind=id==8?1:gun; variant=mod;
+            melee=role==2 && gun!=0;
             var root=Child(transform,"Studio");
             root.localScale=V.one;
             root.position=At(0,-700,0);
@@ -43,11 +45,11 @@ namespace Ac.Remix
                 yaw=154;
                 weapon.localPosition=V.down*.99f;
                 actor=new Squad(weapon,0);
-                dressed=new Player {Hp=100,Skin=skin,Gun=gun,Mods=mod<<(gun*2)};
+                dressed=new Player {Hp=100,Skin=skin,Role=role,Gun=gun,Mods=mod<<(gun*2)};
                 actor.Pose(dressed,0,0,true);
             } else for(int i=0;i<3;++i) {
-                if(gun==2 && i==2) continue;
-                var piece=GearMesh.Mount(weapon,gun,skin,mod,(Part)i,false);
+                if(kind==2 && i==2 || melee && i!=0) continue;
+                var piece=GearMesh.Mount(weapon,gun,skin,mod,(Part)i,false,role);
                 if(i==1) mechanism=piece;
                 var local=piece.GetComponent<MeshFilter>().sharedMesh.bounds;
                 if(i==0) bounds=local; else bounds.Encapsulate(local);
@@ -55,9 +57,11 @@ namespace Ac.Remix
             if(!outfit) {
                 extents=bounds.extents;
                 weapon.localPosition=-bounds.center;
-                flash=Put(weapon,Armory.FlashMesh(),default,false);
-                shell=Put(weapon,Brass.Model(gun),default,false);
-                shell.GetComponent<MeshRenderer>().sharedMaterial=Resources.Load<Material>("RemixGear");
+                if(!melee) {
+                    flash=Put(weapon,Armory.FlashMesh(),default,false);
+                    shell=Put(weapon,Brass.Model(kind),default,false);
+                    shell.GetComponent<MeshRenderer>().sharedMaterial=Resources.Load<Material>("RemixGear");
+                }
             }
             else Put(weapon,Cached("Fitting dais",a=>{
                 a.Tube(V.down*.13f,V.up*.012f,.91f,.88f,0x26354d,22);
@@ -65,7 +69,7 @@ namespace Ac.Remix
                 a.Ring(V.up*.017f,.69f,.014f,0x6687aa);
             }),default,false);
             // Detach the model from canvas scaling in both the game and the capture camera.
-            if(previous && previous.kind==kind && (previous.actor!=null)==outfit) {
+            if(previous && previous.id==id && (previous.actor!=null)==outfit) {
                 // Preserve a chosen angle when comparing two parts on the same weapon.
                 manual=previous.manual; framing=previous.framing;
                 yaw=previous.yaw; pitch=previous.pitch;
@@ -79,7 +83,7 @@ namespace Ac.Remix
             station=lens.transform.localPosition;
             lens.enabled=false;
             lens.orthographic=true;
-            baseSize=outfit?1.12f:Mathf.Max(.146f,bounds.size.z*.27f);
+            baseSize=outfit?1.22f:Mathf.Max(.146f,bounds.size.z*.27f);
             lens.orthographicSize=baseSize;
             lens.nearClipPlane=.1f;lens.farClipPlane=4;
             lens.clearFlags=CameraClearFlags.SolidColor;
@@ -131,11 +135,12 @@ namespace Ac.Remix
             Draw();
         }
         void PreviewMotion(float age) {
+            if(melee) return;
             float kick=Mathf.Clamp01(1-age*7);
             float arc=kind==2?Mathf.Sin(Mathf.PI*Mathf.Clamp01(age*2.6f)):kick;
             mechanism.localPosition=V.back*(arc*(kind==2?.078f:kind==1?.039f:.046f));
             flash.gameObject.SetActive(age<.094f);
-            flash.localPosition=Armory.Muzzle(kind,variant,rounds);
+            flash.localPosition=Armory.Muzzle(id,variant,rounds);
             flash.localRotation=Quaternion.Euler(0,0,age*1240);
             flash.localScale=V.one*((kind==0?.35f:.56f)*kick);
             float flight=age-(kind==2?.14f:.024f);
@@ -159,6 +164,10 @@ namespace Ac.Remix
             float age=t-shotAt;
             float kick=Mathf.Clamp01(1-age*5);
             holder.localRotation=Quaternion.Euler(pitch+(actor==null?6:0)-kick*kick*10,yaw+idleOrbit,actor==null?-4:0);
+            if(melee && actor==null && age<.48f) {
+                float swing=Mathf.Sin(Mathf.PI*age/.48f);
+                holder.localRotation*=Quaternion.Euler(44*swing,-27*swing,18*swing);
+            }
             float fit=baseSize;
             if(actor==null) {
                 holder.localPosition=holder.forward*(-.019f*kick);

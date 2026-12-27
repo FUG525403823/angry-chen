@@ -9,7 +9,36 @@ namespace Ac.Remix
     {
         public int format=1, runs, wins, tours, shots, hits, kills, rescues, bestWave, highScore, maps;
         public int mods, contract, tool, skin, title;
+        public int role, breaks;
+        public int[] outfits = new int[4];
+        public bool CanPlay(int id) => id==0 || id==1 && kills>=50 || id==2 && breaks>0 || id==3 && wins>0;
+        public int Heroes => 1|(CanPlay(1)?2:0)|(CanPlay(2)?4:0)|(CanPlay(3)?8:0);
+        public string Progress(int id) => id==1 ? "累计击杀  "+Math.Min(kills,50)+" / 50" : Data.Roles[id][5];
+        public int PreviewSkin(int id) => id==role?skin:(outfits[id]>>11)&7;
+        public int PreviewMod(int id) => id==role?Mod(1):(outfits[id]>>2)&3;
+        void StoreOutfit() {
+            outfits[role]=mods|(tool<<6)|(contract<<8)|(skin<<11)|(title<<14);
+        }
+        void ValidateOutfit() {
+            mods&=63;
+            tool=Mathf.Clamp(tool,0,Data.Tools.Length-1);
+            contract=Mathf.Clamp(contract,0,Data.Contracts.Length-1);
+            if(!Unlocked(title)) title=0;
+            if(!Unlocked(skin)) skin=0;
+        }
+        public bool Select(int id) {
+            if(id<0 || id>=4 || !CanPlay(id)) return false;
+            StoreOutfit();
+            role=id;
+            int packed=outfits[id];
+            mods=packed&63; tool=(packed>>6)&3; contract=(packed>>8)&7;
+            skin=(packed>>11)&7; title=(packed>>14)&7;
+            ValidateOutfit();
+            return true;
+        }
         [NonSerialized] bool recovered;
+        [NonSerialized] string loaded;
+        public bool Changed => loaded!=JsonUtility.ToJson(this);
         public int cards, relics, foes, bosses;
         public int[] defeated=new int[6];
         public static readonly string[] Coats={"原色","薄荷","日出","星云","绯樱","极昼"};
@@ -44,7 +73,7 @@ namespace Ac.Remix
         }
         public void Result(State s,Player p,int mapsSeen,int elitesSeen,int bossSeen)
         {
-            ++runs; shots+=p.Shots;hits+=p.Hits;kills+=p.Kills;rescues+=p.Rescues;
+            ++runs; shots+=p.Shots;hits+=p.Hits;rescues+=p.Rescues;
             maps|=mapsSeen;cards|=(int)p.Cards;relics|=p.Relics;foes|=elitesSeen;bosses|=bossSeen;
             if(s.Result==Outcome.Victory || (s.Result==Outcome.Evacuated && s.Wave>1)) {
                 ++wins;
@@ -63,12 +92,29 @@ namespace Ac.Remix
                     if(data==null || data.format!=1 || data.runs<0 || data.wins<0 || data.wins>data.runs) continue;
                     if(data.defeated==null || data.defeated.Length!=6) data.defeated=new int[6];
                     data.maps&=63;data.cards&=0xffffff;data.mods&=63;data.relics&=63;data.bosses&=63;data.foes&=63;
-                    data.tool=Mathf.Clamp(data.tool,0,Data.Tools.Length-1);
-                    data.contract=Mathf.Clamp(data.contract,0,Data.Contracts.Length-1);
-                    if(!data.Unlocked(data.title)) data.title=0;
-                    if(!data.Unlocked(data.skin)) data.skin=0;
+                    if(data.outfits==null || data.outfits.Length!=4) data.outfits=new int[4];
+                    data.breaks=Math.Max(0,data.breaks);
+                    if(!data.CanPlay(data.role)) data.role=0;
+                    data.ValidateOutfit();
+                    // 3.0 archives only have the top-level equipment. Keep it on Chen.
+                    data.StoreOutfit();
+                    for(int i=0;i<4;++i) {
+                        if(!data.Unlocked(data.PreviewSkin(i))) data.outfits[i]&=~(7<<11);
+                    }
+                    for(int i=0;i<6;i++) data.defeated[i]=Math.Max(0,data.defeated[i]);
                     data.recovered=path!=file;
-                    if(data.recovered) Debug.Log("[profile] recovered backup");
+                    data.loaded=JsonUtility.ToJson(data);
+                    if(data.recovered) {
+                        // Restore the exact original bytes, including 3.0.x fields, before any edits.
+                        string temp=file+".recover";
+                        try {
+                            File.Copy(path,temp,true);
+                            if(File.Exists(file)) File.Replace(temp,file,null);
+                            else File.Move(temp,file);
+                            data.recovered=false;
+                        } catch(Exception e) { Debug.LogWarning("[profile] "+e.Message); }
+                        Debug.Log("[profile] recovered backup");
+                    }
                     return data;
                 }
                 catch(Exception e) {Debug.LogWarning("[profile] "+e.Message);}
@@ -77,6 +123,7 @@ namespace Ac.Remix
         }
         public bool Save(string file)
         {
+            StoreOutfit();
             string temp=file+".tmp";
             try {
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
@@ -85,6 +132,7 @@ namespace Ac.Remix
                 if(File.Exists(file)) File.Replace(temp,file,recovered?null:file+".bak");
                 else File.Move(temp,file);
                 recovered=false;
+                loaded=JsonUtility.ToJson(this);
                 return true;
             }
             catch(Exception e) { Debug.LogWarning("[profile] "+e.Message);return false; }
@@ -94,7 +142,11 @@ namespace Ac.Remix
     internal sealed partial class RemixGame
     {
         string careerFile;
-        int runMaps,runFoes,runBosses;
+        int runMaps,runFoes,runBosses, creditedKills, creditedBreaks, previousCoats,previousHeroes;
+        float heroToastUntil;
+        string heroMessage="";
+        public string HeroToast => Clock<heroToastUntil?heroMessage:"";
+        public string HeroRewards {get;private set;}="";
         uint trackedRun,recordedRun;
         readonly int[] trackedBossWins=new int[6];
         public int NewUnlocks {get;private set;}
@@ -106,6 +158,13 @@ namespace Ac.Remix
                 Application.persistentDataPath,"career-v1.json");
             Record=Career.Open(careerFile);
             if(Testing) {
+                if(int.TryParse(Arg("-proofRole"),out int role) && role>=0 && role<4) {
+                    // Only the isolated proof profile receives the requested unlock prerequisites.
+                    if(role==1) Record.kills=Math.Max(50,Record.kills);
+                    if(role==2) Record.breaks=Math.Max(1,Record.breaks);
+                    if(role==3) { Record.wins=Math.Max(1,Record.wins); Record.runs=Math.Max(1,Record.runs); }
+                    Record.Select(role);
+                }
                 if(int.TryParse(Arg("-proofTool"),out int tool)) Record.tool=Mathf.Clamp(tool,0,2);
                 if(int.TryParse(Arg("-proofContract"),out int risk)) Record.contract=Mathf.Clamp(risk,0,6);
                 if(int.TryParse(Arg("-proofMods"),out int mods)) Record.mods=mods&63;
@@ -118,19 +177,43 @@ namespace Ac.Remix
         {
             gearDirty=session.Resuming || session.Pending;
             if(gearDirty) return;
+            Press(Op.Loadout,96+Record.role);
             Press(Op.Loadout,Record.tool);
             Press(Op.Loadout,8+Record.contract);
             Press(Op.Loadout,16+Record.mods);
             Press(Op.Loadout,80+Record.skin);
             Press(Op.Loadout,88+Record.title);
         }
+        static string NamesOf(int mask)
+        {
+            string names="";
+            for(int i=1;i<4;++i) if((mask&(1<<i))!=0) names+=(names.Length>0?"、":"")+Data.Roles[i][0];
+            return names;
+        }
+        void Progress(State s)
+        {
+            if(s.Run!=trackedRun || s.Run==0 || s.Phase==Phase.Lobby) return;
+            int heroes=Record.Heroes;
+            int kills=session.Me.Kills;
+            if(kills>creditedKills) { Record.kills+=kills-creditedKills; creditedKills=kills; }
+            if(s.Breaks>creditedBreaks) { Record.breaks+=s.Breaks-creditedBreaks; creditedBreaks=s.Breaks; }
+            if(Record.Heroes==heroes) return;
+            heroMessage="已解锁  "+NamesOf(Record.Heroes & ~heroes)+"   ·   下一局可用";
+            heroToastUntil=Clock+4.5f;
+            SaveCareer();
+            if(Testing) Debug.Log("[proof] "+heroMessage);
+        }
         void Track(State s)
         {
             if(s.Run==0) return;
             if(trackedRun!=s.Run) {
+                creditedKills=creditedBreaks=0;
+                previousCoats=Record.Owned; previousHeroes=Record.Heroes;
+                HeroRewards=heroMessage=""; heroToastUntil=0;
                 Array.Clear(trackedBossWins,0,6);
                 trackedRun=s.Run; runMaps=runFoes=runBosses=NewUnlocks=0;
             }
+            Progress(s);
             if(s.Phase==Phase.Fight) {
                 runMaps|=1<<s.Map;
                 if(s.Goal==Goal.King || s.Goal==Goal.Captain) runBosses|=1<<s.Map;
@@ -145,9 +228,9 @@ namespace Ac.Remix
             }
             if(s.Phase!=Phase.Result || recordedRun==s.Run) return;
             recordedRun=s.Run;
-            int before=Record.Owned;
             Record.Result(s,session.Me,runMaps,runFoes,runBosses);
-            NewUnlocks=Record.Owned & ~before;
+            NewUnlocks=Record.Owned & ~previousCoats;
+            HeroRewards=NamesOf(Record.Heroes & ~previousHeroes);
             SaveCareer();
             if(Testing) {
                 var disk=Career.Open(careerFile);

@@ -9,7 +9,7 @@ namespace Ac.Remix
     {
         RectTransform page;
         Text room, readyText, countdown, network;
-        readonly Text[] seats = new Text[4], ranks = new Text[4];
+        readonly Text[] seats = new Text[4], ranks = new Text[4], gearLines = new Text[4];
         readonly Emblem[] leaders = new Emblem[4], checks = new Emblem[4];
         Button lobbyGear,readyButton,chooseRoom,backButton;
         Text lobbyHint,choiceHint,backText,resultHint;
@@ -35,6 +35,7 @@ namespace Ac.Remix
             {
                 case Page.Home: Home(game); break;
                 case Page.Gear: Gear(game); break;
+                case Page.Heroes: Heroes(game); break;
                 case Page.Library: Library(game); break;
                 case Page.Select: SelectMode(game); break;
                 case Page.Network: Join(game); break;
@@ -90,7 +91,8 @@ namespace Ac.Remix
             Panel(brand,115,159,63,6,Coral,24);
             PictButton(page,Icon.Play,"单人开战",-484,44,430,78,Sun,()=>game.Show(Page.Select),true,33);
             PictButton(page,Icon.Team,"联机组队",-502,142,430,74,C(0x31476d),()=>game.Show(Page.Network),false,29);
-            PictButton(page,Icon.Rifle,"整备",-520,234,430,64,Slate,()=>game.Show(Page.Gear),false,25);
+            PictButton(page,Icon.Team,"角色",-632,234,205,64,Slate,game.OpenHeroes,false,25);
+            PictButton(page,Icon.Rifle,"整备",-408,234,205,64,Slate,()=>game.Show(Page.Gear),false,25);
             PictButton(page,Icon.Book,"档案",-662,324,167,55,Slate,()=>game.Show(Page.Library));
             PictButton(page,Icon.Gear,"设置",-472,324,167,55,Slate,game.Settings);
             var exit=ActionButton(page,"",-342,324,59,55,Slate,()=>Application.Quit());
@@ -162,14 +164,15 @@ namespace Ac.Remix
             {
                 var row=Panel(page,-444,-139+i*73,505,59,i==game.Link.Slot?C(0x215369):Slate,13).transform;
                 leaders[i]=Mark(row,Icon.Team,-207,0,32,Sun);
-                seats[i]=Nameplate(row,-57,0,226,23);
-                ranks[i]=Label(row,"",113,0,18,Sub,132);
+                seats[i]=Nameplate(row,-62,-11,225,20);
+                ranks[i]=Label(row,"",116,-11,16,Sub,154);
+                gearLines[i]=Nameplate(row,8,14,367,15);
                 checks[i]=Mark(row,Icon.Clock,209,0,30,Sub);
             }
             readyButton=ActionButton(page,"准备",-452,206,434,75,Aqua,()=>game.Press(Op.Ready,game.Link.Me.Ready ? 0:1),true);
             readyText=readyButton.GetComponentInChildren<Text>();
             lobbyHint=Label(page,"全员准备后自动出发",-458,276,21,Sub);
-            lobbyGear=ActionButton(page,"整备",-581,363,203,56,Slate,()=>{if(!game.Link.Me.Ready)game.Show(Page.Gear);},false,22);
+            lobbyGear=ActionButton(page,"角色与整备",-581,363,203,56,Slate,()=>{if(!game.Link.Me.Ready)game.Show(Page.Gear);},false,22);
             ActionButton(page,"离开房间",-354,363,203,56,Slate,()=>game.Leave(),false,22);
         }
         void Draft(RemixGame game)
@@ -181,7 +184,7 @@ namespace Ac.Remix
             {
                 int pick=i;
                 int id=game.Link.Me.Offer[i];
-                var data=Data.Cards[id];
+                var data=AbilityCard(game.Link.Me.Role,id);
                 Color accent=GroupColor(id);
                 var card=Rect(page,"Card "+i,(i-1)*477,19,434,470);
                 var face=ActionButton(card,"",0,0,434,467,C(0x293653),()=>game.Press(Op.Pick,pick));
@@ -279,6 +282,8 @@ namespace Ac.Remix
                 for(int j=1;j<6;j++) if((game.NewUnlocks&(1<<j))!=0) names+="   "+Career.Coats[j];
                 Label(page,"解锁涂装"+names,-397,329,21,Aqua,616,TextAnchor.MiddleLeft);
             }
+            if(game.HeroRewards.Length>0)
+                Label(page,"已解锁  "+game.HeroRewards+"   ·   下一局可用",-415,281,22,Sun,616,TextAnchor.MiddleLeft);
             if(game.SaveWarning) reward="档案保存失败";
             Label(page,reward,-395,game.NewUnlocks!=0?366:349,22,game.SaveWarning?Coral:Sun,620,TextAnchor.MiddleLeft);
             returning=false;
@@ -320,6 +325,10 @@ namespace Ac.Remix
                     seats[i].text=p.Present?p.Name:"等待加入";
                     seats[i].color=p.Online?Paper:Sub;
                     ranks[i].text=!p.Present?"":p.Online?Career.Titles[p.Title]:"重连中";
+                    var role=Data.Roles[p.Role];
+                    gearLines[i].text=!p.Present?"":role[0]+"  ·  "+Data.Weapons[Data.Loadouts[p.Role,1]].Name+
+                        "  /  "+Data.Weapons[Data.Loadouts[p.Role,2]].Name+"  /  "+Data.Tools[p.Tool][0];
+                    gearLines[i].color=p.Online?Aqua:Sub;
                     checks[i].gameObject.SetActive(p.Present);
                     checks[i].Shape=p.Online && p.Ready?Icon.Tick:Icon.Clock;
                     checks[i].color=p.Online && p.Ready?Aqua:Sub;

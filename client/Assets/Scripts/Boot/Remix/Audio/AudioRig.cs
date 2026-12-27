@@ -11,7 +11,7 @@ namespace Ac.Remix
     {
         const int Rate=24000;
         readonly AudioSource[] voices=new AudioSource[28];
-        readonly AudioClip[] clips=new AudioClip[15];
+        readonly AudioClip[] clips=new AudioClip[23];
         readonly System.Random noise=new System.Random(47421);
         int voice;
         readonly float[] levels=new float[28];
@@ -64,6 +64,17 @@ namespace Ac.Remix
                     case 9: v=(low*1.63+Wave(79*t))*Math.Exp(-8*t); break;
                     case 10: v=(hiss+Wave(1970*t))*.54*Math.Exp(-52*t); break;
                     case 11: v=(Wave(1030*t-800*t*t)+.36*Wave(611*t))*Math.Exp(-9*t); break;
+                    case 15: // machine gun: heavy bolt and a fast pressure transient
+                        v=(Wave(51*t+1.4*(1-Math.Exp(-t*90)))+low*2.1)*Math.Exp(-t*18);
+                        if(t>.038) v+=hiss*.61*Math.Exp(-(t-.038)*65);
+                        break;
+                    case 16: v=(hiss*.86+low*1.8+Wave(67*t))*Math.Exp(-t*17); break;
+                    case 17: v=low*3*Math.Sin(Math.PI*Math.Min(1,t*4.6))+.28*Wave(870*t-1120*t*t)*Math.Exp(-11*t);break;
+                    case 18: v=(low*2.1+Wave(96*t-99*t*t))*Math.Exp(-t*9)+hiss*.33*Math.Exp(-t*33);break;
+                    case 19: v=(hiss*.8+Wave(68*t+1.83*(1-Math.Exp(-t*113))))*Math.Exp(-t*13)+low*2.4*Math.Exp(-t*6);break;
+                    case 20: v=(hiss+.72*Wave(t*118))*Math.Exp(-t*34)+low*1.1*Math.Exp(-t*19);break;
+                    case 21: v=(.85*Wave(1321*t)+.42*Wave(2047*t)+.35*Wave(3401*t))*Math.Exp(-9*t)+hiss*Math.Exp(-46*t);break;
+                    case 22: v=(.45*Wave((390-371*q)*t)+low*1.51)*Math.Exp(-5*t);break;
                     case 13: case 14:
                         double contact=id==13?.089:.048;
                         double tail=Math.Max(0,t-contact);
@@ -88,13 +99,17 @@ namespace Ac.Remix
             levels[i]=volume; source.clip=clips[id]; source.volume=volume*effects;
             source.Play();
         }
+        public static int WeaponSound(int id) => id>=3 && id<=8?id+12:Mathf.Clamp(id,0,2);
         public void Emit(Effect e,int slot)
         {
             bool own=e.Slot==slot;
             V at=XZ(e.At,1);
             switch(e.Kind)
             {
-                case Fx.Shot: Play(Mathf.Clamp(e.Amount,0,2),at,own,own?.76f:.47f); break;
+                case Fx.Deflect: Play(21,at,own,.8f); break;
+                case Fx.Stagger: if(own) Play(22,at,true,.77f); break;
+                case Fx.Swing:
+                case Fx.Shot: Play(WeaponSound(e.Amount),at,own,own?.76f:.47f); break;
                 case Fx.Hit: if(own) Play((e.Flags&2)!=0?11:4,at,true,.32f); break;
                 case Fx.Damage: if(own) Play(3,at,true,.9f); break;
                 case Fx.Dodge: Play(5,at,own,.58f); break;

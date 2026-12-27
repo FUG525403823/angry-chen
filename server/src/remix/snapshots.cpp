@@ -19,6 +19,8 @@ void member(Writer& w, const Member& p) {
   w.str(p.name);
   w.pos(f.at); w.fixed(f.height); w.fixed(f.yaw); w.fixed(f.pitch);
   w.u16(f.hp); w.u16(f.maxHp); w.u16(f.shield);
+  w.u8(p.role); w.u8(f.parry); w.u8(f.parryLock); w.u8(f.stagger);
+  w.u8(f.riposte); w.u8(f.combo); w.u8(f.sustained);
   w.u8(f.gun); w.u8(f.rage); w.u16(f.fury);
   w.u8(f.dash); w.u16(f.dashLock); w.u16(f.immune);
   w.u16(f.reload); w.u8(f.cooldown);

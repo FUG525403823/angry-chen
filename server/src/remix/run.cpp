@@ -160,18 +160,21 @@ void Run::load() {
     p.wantsOut = p.endured = f.switched = false;
     p.lastHit = 0;
     p.stationLock = {};
-    p.carrying = false;
+    p.carrying = p.justFailed = false;
     f.history = History{};
     f.yaw = f.pitch = 0;
     f.hp = std::min(f.maxHp, std::max(35, f.hp + (stage > 0 ? 30 : 0)));
+    f.gun = 1;
+    f.parry = f.parryLock = f.stagger = f.riposte = 0;
+    f.combo = f.comboTime = f.streakTime = f.sustained = 0;
     f.cooldown = f.dash = f.dashLock = f.reload = f.fury = 0;
     f.force = {};
     f.air = 0; f.height = 0;
     f.immune = 2 * kHz;
     for (int g = 0; g < 3; ++g) {
       f.ammo[g] = f.tune.capacity[g];
-      f.reserve[g] = kWeapons[g].reserve;
-      if (p.contract == 2 && g != 0) f.reserve[g] /= 2;
+      f.reserve[g] = f.baseReserve(g);
+      if (p.contract == 2 && f.reserve[g] > 0) f.reserve[g] /= 2;
     }
   }
 }
@@ -257,6 +260,7 @@ void Run::apply(int slot, int card) {
     case 3: t.heal += 3; f.maxHp += 20; f.hp += 20; break;
     case 4:
       t.reload *= .65f;
+      if (f.role == 2) { t.interval[1] *= .83f; t.interval[2] *= .83f; }
       for (int& n : t.capacity) n += n / 2;
       break;
     case 5: t.rageGain += .7f; t.rageTicks += 150; break;
@@ -299,7 +303,8 @@ void Run::action(int slot, const Action& a) {
   }
   if (local && a.op == Op::Pause) paused = a.value != 0;
   auto& f = p.body;
-  if (paused || f.hp <= 0) return;
+  if (paused || f.hp <= 0 || f.stagger || f.parry) return;
+  if (a.op == Op::Parry && p.carrying) return;
   if (a.op == Op::Fire && p.carrying) { throwCan(slot, a); return; }
   if (a.op == Op::Ping && !p.pingLock) {
     const Vec dir = forward(a.yaw);
@@ -339,7 +344,7 @@ void Run::wound(int slot, int damage, Vec source, Vec impulse) {
 void Run::rescue(int slot) {
   auto& p = players[slot];
   int target = -1;
-  if (p.input.controls.held & Use) {
+  if (!p.body.stagger && (p.input.controls.held & Use)) {
     for (int j = 0; j < 4; ++j) {
       const auto& o = players[j];
       if (!o.online || o.body.hp > 0) continue;
@@ -368,7 +373,7 @@ void Run::playerStep(int slot) {
   if (p.pingLock) --p.pingLock;
   if (p.lastHit) --p.lastHit;
   auto& f = p.body;
-  if (frozen(f.at)) {
+  if (!f.stagger && frozen(f.at)) {
     f.force = f.force * .98f + p.input.controls.direction() * .62f;
   }
   const bool dashing = f.dash > 0 && f.hp > 0;
@@ -381,9 +386,10 @@ void Run::playerStep(int slot) {
   // sample, so a later view change cannot drag the tracer across the sky.
   const int height = shot->endHeight < 0.f ? 0 :
       1 + std::clamp(static_cast<int>(shot->endHeight * 32.f + .5f), 0, 254);
-  event(Fx::Shot, slot, shot->start, shot->end, shot->weapon, height);
+  if (f.melee()) event(Fx::Swing, slot, shot->start, shot->end, shot->weapon, f.combo);
+  else event(Fx::Shot, slot, shot->start, shot->end, shot->weapon, height);
   for (const auto& h : shot->hits) {
-    if (h.weakKill && ++p.weakKills % 3 == 0) {
+    if (h.weakKill && f.role != 2 && ++p.weakKills % 3 == 0) {
       p.stock(15, 0);
       event(Fx::Pickup, slot, f.at, {}, 0, 4);
     }
@@ -438,6 +444,7 @@ void Run::step() {
       if (mode == Mode::Endless) endless();
       mechanisms();
       hazardsStep();
+      parryStep();
       bool alive = false;
       for (auto& p : players)
         if (p.online && (p.body.hp > 0 || (team == 1 && p.selfSave))) alive = true;

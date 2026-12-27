@@ -7,7 +7,7 @@ namespace Ac.Remix
     {
         Heart, Shield, Med, Dash, Rage, Snow, Crate, Pistol, Rifle, Scatter, Crosshair, Star,
         Sheep, Crown, Truck, Exit, Down, Space, Clock, Gear, Play, Team, Map, Book, Bolt,
-        ShieldBreak, Stack, Spark, Warning, Horns, Tick, Skull, Target, Reload, Speaker, Flag, Wave
+        ShieldBreak, Stack, Spark, Warning, Horns, Tick, Skull, Target, Reload, Speaker, Flag, Wave, Blade, Hammer, Scope
     }
 
     // Single-draw vector pictograms. Coordinates are in a 100-unit square, Y down.
@@ -71,6 +71,27 @@ namespace Ac.Remix
             var ink=(Color32)Overlay.Dark;
             switch(icon)
             {
+                case Icon.Scope:
+                    // A clear lens. The mask and scale are a single UI mesh behind all alerts.
+                    O(50,50,290,250,128);
+                    fill=new Color32(9,14,31,245);
+                    O(50,50,41.6f,1.6f,128);
+                    O(50,50,39.4f,.25f,128);
+                    for(int side=-1;side<=1;side+=2) {
+                        L(50+3*side,50,50+40*side,50,.23f);
+                        L(50,50+3*side,50,50+40*side,.23f);
+                        L(50+29*side,50,50+40*side,50,.87f);
+                        L(50,50+29*side,50,50+40*side,.87f);
+                        for(int i=1;i<7;++i) {
+                            float tick=50+4*side*i, size=i%3==0?1.5f:.7f;
+                            L(tick,50-size,tick,50+size,.21f);
+                            L(50-size,tick,50+size,tick,.21f);
+                        }
+                    }
+                    fill=new Color32(83,240,239,245);
+                    O(50,50,40.7f,.31f,128);
+                    O(50,50,2.2f,.3f,24);
+                    break;
                 case Icon.Heart:
                     O(31,35,22); O(69,35,22); T(13,47,87,47,50,89); B(31,33,38,19); break;
                 case Icon.Med:
@@ -105,6 +126,12 @@ namespace Ac.Remix
                 case Icon.Crate:
                     B(5,20,90,19); B(10,44,80,41);
                     fill=ink; B(40,37,20,20); B(24,55,6,19); B(70,55,6,19); break;
+                case Icon.Blade:
+                    L(15,86,36,65,12); L(21,54,47,80,7);
+                    Q(P(31,62),P(72,17),P(93,7),P(42,72)); break;
+                case Icon.Hammer:
+                    L(16,85,62,39,12); L(40,15,85,60,30);
+                    L(29,5,48,24,39); L(76,51,95,70,39); break;
                 case Icon.Pistol:
                     B(6,19,78,26,5); B(11,40,52,10); B(3,48,24,35,9);
                     B(38,50,23,10); B(55,42,7,15); B(17,14,13,8); B(81,22,14,15);

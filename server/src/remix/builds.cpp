@@ -12,6 +12,7 @@ void Member::configure(int option) {
   if (16 <= option && option < 80) mods = option - 16;
   if (80 <= option && option < 86) skin = option - 80;
   if (88 <= option && option < 94) title = option - 88;
+  if (96 <= option && option < 100) role = option - 96;
 }
 
 void Member::equip(int slot) {
@@ -23,21 +24,46 @@ void Member::equip(int slot) {
   carrying = false;
   stationLock = {};
   body.owner = slot;
+  body.choose(role);
   auto& t = body.tune;
   switch (mod(0)) {
     case 1: t.gunDamage[0] = 1.35f; t.interval[0] = 1.33f; break;
     case 2: t.capacity[0] += 8; t.reloadTime[0] = 1.2f; break;
     case 3: t.quickDraw = true; t.capacity[0] -= 2; break;
   }
-  switch (mod(1)) {
-    case 1: t.interval[1] = .8f; t.gunDamage[1] = .88f; break;
-    case 2: t.dispersion[1] = .25f; t.capacity[1] -= 5; break;
-    case 3: t.capacity[1] += 20; t.reloadTime[1] = 1.35f; break;
-  }
-  switch (mod(2)) {
-    case 1: t.dispersion[2] = .6f; t.knockback = .5f; break;
-    case 2: t.dispersion[2] = 1.2f; t.knockback = 2; break;
-    case 3: t.reloadTime[2] = .65f; --t.capacity[2]; break;
+  if (role == 2) {
+    switch (mod(1)) {
+      case 1: t.interval[1] = .8f; t.gunDamage[1] = .9f; break;
+      case 2: body.bladeReach = .8f; break;
+      case 3: body.meleeHeal += 4; break;
+    }
+    switch (mod(2)) {
+      case 1: body.hammerReach = .9f; break;
+      case 2: t.gunDamage[2] = 1.35f; t.interval[2] = 1.2f; break;
+      case 3: t.interval[2] = .78f; break;
+    }
+  } else if (role == 3) {
+    switch (mod(1)) {
+      case 1: t.interval[1] = .8f; t.gunDamage[1] = .88f; break;
+      case 2: body.partDamage *= 1.4f; --t.capacity[1]; break;
+      case 3: t.capacity[1] += 4; t.reloadTime[1] = 1.35f; break;
+    }
+    switch (mod(2)) {
+      case 1: t.dispersion[2] = .45f; break;
+      case 2: t.gunDamage[2] = 1.18f; t.dispersion[2] = 1.25f; break;
+      case 3: t.capacity[2] += 12; t.reloadTime[2] = 1.15f; break;
+    }
+  } else {
+    switch (mod(1)) {
+      case 1: t.interval[1] = .8f; t.gunDamage[1] = .88f; break;
+      case 2: t.dispersion[1] = .25f; t.capacity[1] -= 5; break;
+      case 3: t.capacity[1] += 20; t.reloadTime[1] = 1.35f; break;
+    }
+    switch (mod(2)) {
+      case 1: t.dispersion[2] = .6f; t.knockback = .5f; break;
+      case 2: t.dispersion[2] = 1.2f; t.knockback = 2; break;
+      case 3: t.reloadTime[2] = .65f; --t.capacity[2]; break;
+    }
   }
   switch (contract) {
     case 1: body.maxHp = body.hp = 70; t.damage = 1.2f; break;
@@ -54,7 +80,7 @@ void Member::stock(int rifle, int shell) {
     if (base <= 0 || body.reserve[i] < 0) continue;
     const int clip = kWeapons[i].clip;
     const int amount = (base * body.tune.capacity[i] + clip - 1) / clip;
-    body.reserve[i] = std::min(kWeapons[i].reserve * 4, body.reserve[i] + amount);
+    body.reserve[i] = std::min(body.baseReserve(i) * 4, body.reserve[i] + amount);
   }
 }
 void Member::discover(int id) {

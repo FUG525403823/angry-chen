@@ -11,10 +11,10 @@ namespace Ac.Remix
         Text health, reserve, ammo, target, clock, tip, damage, boss, score, exitVotes, shields, combo;
         static readonly string[] News={"","流星雨","羊群突袭","狂欢补给"};
         Meter hpBar, clipBar, progressBar, barrierBar;
-        Text barrierHelp;
+        Text barrierHelp, heroNotice, heroWeapon;
         Ability rage, dash, tool;
         PanelInk flash;
-        GameObject shieldRoot;
+        GameObject shieldRoot, scope;
         Emblem weapon, targetIcon, reloadIcon;
         readonly Text[] tags=new Text[4];
         readonly Transform[] tagRoots=new Transform[4];
@@ -36,6 +36,8 @@ namespace Ac.Remix
             shadow.rectTransform.localRotation=Quaternion.Euler(0,0,90);
             var top=Panel(page,0,-458,294,4200,Alpha(Dark,.75f),0,0);
             top.rectTransform.localRotation=Quaternion.Euler(0,0,-90);
+            scope=Mark(page,Icon.Scope,0,0,807,Alpha(C(0x0a1229),.86f)).gameObject;
+            scope.SetActive(false);
             flash=Panel(page,0,0,4000,2100,Color.clear);
             tipLava=Label(page,"",0,-226,21,Sun,640,TextAnchor.MiddleCenter,false,2);
             beacon=Label(page,"",0,0,23,Aqua,240,TextAnchor.MiddleCenter,false,2);
@@ -85,6 +87,8 @@ namespace Ac.Remix
             centerDot=Panel(page,0,0,7,7,Dark).gameObject;
             Panel(centerDot.transform,0,0,4,4,Paper);
             damage=Digits(page,"",68,-47,30,Sun,340,TextAnchor.MiddleCenter,3);
+            heroNotice=Label(page,"",0,155,26,Sun,940,TextAnchor.MiddleCenter,false,3);
+            heroWeapon=Label(page,"",611,290,19,Aqua,362,TextAnchor.MiddleCenter,false,2);
             tip=Label(page,"",0,202,23,Paper,820,TextAnchor.MiddleCenter,false,2);
 
             // Health reads from the outside in. No panel covers the weapon.
@@ -159,7 +163,7 @@ namespace Ac.Remix
             float maxTool=Data.Hz*(p.Contract==5?27:18)*((p.Relics&32)!=0?.75f:1f);
             tool.Set(1-p.ToolLock/maxTool,p.ToolLock);
             int loaded=p.Ammo[p.Gun], max=p.Capacity[p.Gun];
-            weapon.Shape=p.Gun==0?Icon.Pistol:p.Gun==1?Icon.Rifle:Icon.Scatter;
+            weapon.Shape=WeaponMark(p.Weapon);
             weapon.gameObject.SetActive(p.Reload==0);
             reloadIcon.gameObject.SetActive(p.Reload>0);
             if(p.Reload>0) {
@@ -172,17 +176,26 @@ namespace Ac.Remix
             clipBar.color=p.Reload>0?Aqua:loaded*5<=max?Coral:Sun;
             if(p.Reload>0) clipBar.Set(1-p.Reload/(float)reloadTotal);
             else clipBar.Set(loaded/(float)Math.Max(1,max),Mathf.Max(max<=32?max:10,1));
+            if(p.Melee) {
+                float remaining=p.Gun==1?p.ParryLock:p.Cooldown;
+                ammo.text=remaining>0?(remaining/Data.Hz).ToString("0.0"):"✓";
+                ammo.color=p.Stagger>0?Coral:p.Parry>0?Sun:Aqua;
+                reserve.text=p.Gun==1?game.Key(Bind.Aim):game.Key(Bind.Shoot);
+                clipBar.color=ammo.color;
+                clipBar.Set(1-remaining/(p.Gun==1?Data.ParryCooldown:Data.Weapons[p.Weapon].Interval));
+            }
             score.text=s.Score.ToString();
             combo.text=s.Combo>1?"×"+s.Combo:"";
             string hint="";
             GoalHint(game,view,ref hint);
-            if (p.Ammo[p.Gun]==0 && p.Reload==0) hint=p.Reserve[p.Gun]==0?game.Key(Bind.Pistol)+"   切换手枪":game.Key(Bind.Reload)+"   装填";
+            if (!p.Melee && p.Ammo[p.Gun]==0 && p.Reload==0) hint=p.Reserve[p.Gun]==0?game.Key(Bind.Pistol)+"   切换手枪":game.Key(Bind.Reload)+"   装填";
             string ammoHint=game.SupplyHint();
             if(ammoHint.Length!=0) hint=ammoHint;
             ShieldHint(game,view,ref hint);
             if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 "+game.Key(Bind.Use)+" 自救":"等待救援";
             flash.color=Alpha(Coral,Mathf.Clamp01(p.LastHit/18f)*.22f);
             bool sight=p.Hp>0 && !game.Inspecting;
+            scope.SetActive(sight && p.Weapon==7 && (game.Pose.Held&Held.Aim)!=0 && p.Reload==0 && !s.Carrying);
             centerDot.SetActive(sight);
             for(int i=0;i<4;++i)
             {
@@ -194,7 +207,7 @@ namespace Ac.Remix
                         tags[i].text=ally.Name;
                         tags[i].color=ally.Online?Paper:Sub;
                         tagIcons[i].Shape=!ally.Online?Icon.Clock:ally.Hp<=0?Icon.Med:
-                            ally.Gun==0?Icon.Pistol:ally.Gun==1?Icon.Rifle:Icon.Scatter;
+                            WeaponMark(ally.Weapon);
                         tagIcons[i].color=tagBars[i].color=accent;
                         tagBars[i].Set(ally.Hp/(float)ally.MaxHp,5);
                         if(ally.Online && ally.Hp==0 && V.Distance(XZ(ally.At),game.Feet)<3 && p.Hp>0)
@@ -204,7 +217,7 @@ namespace Ac.Remix
                 marker[i].gameObject.SetActive(since<.14f);
                 bool aiming=(game.Pose.Held&Held.Aim)!=0 && p.Reload==0;
                 reticle[i].gameObject.SetActive(!aiming && sight);
-                reticle[i].anchoredPosition=new Vector2(0,(p.Gun==2?24:16)+game.AimSpread);
+                reticle[i].anchoredPosition=new Vector2(0,(p.ShellLoad?24:p.Weapon==3?26-p.Sustained:16)+game.AimSpread);
             }
             if(p.Revive>0) hint="救援   "+(p.Revive*100/p.RescueTicks)+"%";
             if(s.Mode==Mode.Endless) {
@@ -214,6 +227,16 @@ namespace Ac.Remix
                 exitVotes.color=p.WantsOut?Aqua:Paper;
                 if(s.Incident>0 && s.Incident<News.Length && s.Elapsed<190) tipLava.text=News[s.Incident];
             }
+            heroNotice.text=game.HeroToast;
+            heroWeapon.text=game.Key(Bind.Pistol+p.Gun)+"   "+Data.Weapons[p.Weapon].Name;
+            tip.color=Paper;
+            if(p.Stagger>0) {
+                hint="弹反失败   ·   僵直  "+(p.Stagger/(float)Data.Hz).ToString("0.00")+" 秒"; tip.color=Coral;
+                flash.color=Alpha(Coral,.235f);
+            } else if(p.Parry>0) { hint="架刀迎击";tip.color=Sun; }
+            else if(p.Riposte>0 && p.Weapon==5) { hint="弹反成功   ·   "+game.Key(Bind.Shoot)+" 反击";tip.color=Aqua; }
+            else if(p.Weapon==5 && hint.Length==0 && p.Hp>0 && !s.Carrying)
+                hint=p.Combo>0?"连斩   "+p.Combo+" / 3":game.Key(Bind.Shoot)+"  连斩     "+game.Key(Bind.Aim)+"  弹反";
             tip.text=hint;
             damage.gameObject.SetActive(since<.38f);
             damage.rectTransform.anchoredPosition=new Vector2(72,37+Mathf.Min(.4f,since)*127);
@@ -227,7 +250,7 @@ namespace Ac.Remix
                 bool charging=row.Intent==Intent.Windup && (row.Flags&64)==0;
                 if (projected.z>0 && projected.x>.03f && projected.x<.97f && projected.y>.08f && projected.y<.94f)
                 {
-                    if(!charging && row.Intent!=Intent.Dizzy && !guard && row.Elite==0) continue;
+                    if(!charging && row.Intent!=Intent.Dizzy && !guard && row.Elite==0 && (row.Flags&8)==0) continue;
                     var label=threats[n];var glyph=arrows[n++];
                     label.rectTransform.anchoredPosition=new Vector2((projected.x-.5f)*Screen.width/Root.lossyScale.x,
                         (projected.y-.5f)*Screen.height/Root.lossyScale.y);
@@ -236,8 +259,8 @@ namespace Ac.Remix
                     glyph.rectTransform.anchoredPosition=label.rectTransform.anchoredPosition;
                     glyph.rectTransform.localRotation=Quaternion.identity;
                     glyph.gameObject.SetActive(label.text.Length==0);
-                    glyph.Shape=charging?Icon.Warning:guard?Icon.ShieldBreak:Icon.Star;
-                    label.color=glyph.color=charging?Coral:Sun;
+                    glyph.Shape=charging?Icon.Warning:guard?Icon.ShieldBreak:(row.Flags&8)!=0?Icon.Target:Icon.Star;
+                    label.color=glyph.color=charging?Coral:(row.Flags&8)!=0?Aqua:Sun;
                 } else {
                     V diff=point-game.Feet;
                     if(!guard && diff.sqrMagnitude>155 && link.Herd.Count>3 && row.Breed!=Breed.Boss) continue;

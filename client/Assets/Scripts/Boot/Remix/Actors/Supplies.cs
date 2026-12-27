@@ -49,6 +49,7 @@ namespace Ac.Remix
                 }
                 locker.position=XZ(Data.Maps[s.Map].Stations[i]);
             }
+            if(session.Me.Role==2) { HideAll(drops);return; }
             for(int i=0;i<drops.Length;++i) {
                 if(i>=s.PackCount) { if(drops[i]) drops[i].gameObject.SetActive(false); continue; }
                 if(!drops[i]) drops[i]=Put(arenaRoot,AmmoCase(false,true));
@@ -62,6 +63,7 @@ namespace Ac.Remix
         }
         public string SupplyHint()
         {
+            if(session.Me.Role==2) return "";
             if(Clock<supplyUntil) return supplyMessage;
             var state=session.State;
             for(int i=0;i<2;i++) {
