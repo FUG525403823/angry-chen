@@ -20,6 +20,7 @@ void Run::mechanisms() {
   switch (map) {
     case 1: carnival(); break;
     case 2: volcano(); break;
+    case 3: market(); break;
     default: break;
   }
 }
@@ -106,6 +107,29 @@ void Run::volcano() {
     if (players[i].present && hot(players[i].body.at)) wound(i,9,players[i].body.at);
   for (auto& s : herd)
     if (hot(s.at) && !s.boss() && !s.shielded) { s.hp -= 34; s.burn = 32; }
+}
+
+void Run::market() {
+  for (int lane : {-1, 1}) {
+    const int time = (elapsed + (lane > 0 ? 245 : 0)) % 455;
+    const Vec cart{static_cast<float>(lane) * 5, static_cast<float>(lane) * (static_cast<float>(time) * .223f - 29)};
+    const Vec kick{0,static_cast<float>(lane) * 16};
+    for (int i=0;i<4;++i) {
+      auto& p = players[i];
+      if (!p.present || p.body.hp<=0) continue;
+      const auto d = p.body.at - cart;
+      if (std::abs(d.x)<1.22f && std::abs(d.z)<1.58f) wound(i,10,cart,kick);
+    }
+    for (auto& s : herd) {
+      const auto d = s.at - cart;
+      if (std::abs(d.x) > s.radius+.78f || std::abs(d.z)>s.radius+1.1f || s.flashes>0 || s.shielded) continue;
+      s.impulse = kick;
+      s.hp -= 54;
+      s.flashes = 9;
+      event(Fx::Hazard,0,s.at,{},54);
+    }
+  }
+  for (auto& s : herd) if (frozen(s.at)) s.slow = 18;
 }
 
 void Run::carnival() {

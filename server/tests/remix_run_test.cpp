@@ -309,3 +309,22 @@ AC_TEST(remix_tour_six_objectives_five_personal_upgrades_and_only_one_final_resu
     }
   }
 }
+
+AC_TEST(remix_market_opposite_carts_and_frozen_tiles) {
+  auto r = team(1); r.map=3;
+  auto& p = r.players[0].body;
+  p.immune = 0; p.at = {-5,0}; r.elapsed = 130;
+  r.market();
+  AC_CHECK(p.hp==90 && p.force.z<0);
+  p.immune = 0; p.at = {5,0}; r.elapsed = 340;
+  r.market();
+  AC_CHECK(p.hp==80 && p.force.z>=0);
+  p.at = {-11,-10}; p.force = {};
+  r.players[0].input.controls.z = 1;
+  r.playerStep(0);
+  AC_CHECK(p.force.z>0 && r.frozen(p.at));
+  AC_CHECK(!r.frozen({0,0}));
+  r.spawn(Breed::Wool, {14,10});
+  r.market();
+  AC_CHECK(r.herd[0].slow>0);
+}

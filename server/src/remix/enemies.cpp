@@ -85,6 +85,12 @@ void Run::attack(Sheep& s, int slot) {
       for (int i = 0; i < 5; ++i)
         hazards.push_back({1, f.at + forward(static_cast<float>(i * 72)) * 3.4f, {}, 2.1f, 14, 65 + i * 6, 13});
     }
+    if (big && map == 3) {
+      for (int i = -1; i <= 1; ++i) {
+        const auto start = s.at + s.heading.right() * (static_cast<float>(i) * 3.6f);
+        hazards.push_back({3, start, s.heading * 12.f, 1.18f, 143, 35, 16});
+      }
+    }
     if (big && map == 2) {
       for (int i = 0; i < 6; ++i) {
         const auto dir = forward(static_cast<float>(i * 60) + s.heading.yaw());

@@ -255,7 +255,10 @@ void Run::playerStep(int slot) {
   if (p.pingLock) --p.pingLock;
   if (p.lastHit) --p.lastHit;
   auto& f = p.body;
-  auto shot = f.step(now, p.input.controls, arena(), herd);
+  if (frozen(f.at)) {
+    f.force = f.force * .98f + p.input.controls.direction() * .62f;
+  }
+  auto shot = f.step(now, p.input.controls, arena(), herd, frozen(f.at) ? .46f : 1.f);
   if (!shot) return;
   event(Fx::Shot, slot, shot->start, shot->end, shot->weapon);
   for (const auto& h : shot->hits) {

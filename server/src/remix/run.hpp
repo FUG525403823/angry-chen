@@ -89,6 +89,10 @@ struct Run {
   void escort();
   void evacuate();
   void volcano();
+  void market();
+  bool frozen(Vec at) const {
+    return map == 3 && std::abs(std::abs(at.x)-13) < 5 && std::abs(std::abs(at.z)-10) < 3;
+  }
   int lastStage() const;
   void objectiveStep();
   bool bossRound() const { return goal == Goal::Captain || goal == Goal::King; }

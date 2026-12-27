@@ -118,6 +118,17 @@ namespace Ac.Remix
                 for(int j=-1;j<=1;j+=2) a.Round(At(.32f*j,.39f,.02f),.143f,0x87249b);
             if (kind==Breed.Boss)
             {
+                if (map==3)
+                {
+                    a.Box(At(0,.562f,.012f),At(.76f,.327f,.64f),0xff315a,.054f,0,-12,6);
+                    a.Box(At(0,.42f,.29f),At(.87f,.081f,.46f),Gold,.03f);
+                    a.Star(At(0,.59f,.397f),.143f,Lit(Cream));
+                    for(int j=-1;j<=1;j+=2) {
+                        a.Tube(At(j*.15f,.62f,0),At(j*.26f,1.08f,.22f),.093f,.055f,0xf39c33);
+                        a.Round(At(j*.26f,1.08f,.22f),.078f,Lit(Mint));
+                    }
+                    return;
+                }
                 if (map==2)
                 {
                     for(int i=-2;i<=2;++i) {

@@ -41,7 +41,7 @@ namespace Ac.Remix
                 for(int i=0;i<Data.Maps.Length;++i)
                 {
                     int map=i; bool on=g.Map==i;
-                    ActionButton(page,Data.Maps[i].Name,(i-(Data.Maps.Length-1)*.5f)*322,-32,294,65,on?Aqua:C(0x303858),
+                    ActionButton(page,Data.Maps[i].Name,(i-(Data.Maps.Length-1)*.5f)*Mathf.Min(310,1392f/Data.Maps.Length),-32,Mathf.Min(286,1320f/Data.Maps.Length),65,on?Aqua:C(0x303858),
                         ()=>{g.Map=map;g.Show(Page.Select);},on,24);
                 }
                 Label(page,Data.Maps[g.Map].Tip,0,75,21,Sub);
@@ -53,7 +53,9 @@ namespace Ac.Remix
         void GoalHint(RemixGame game, Camera camera,ref string hint)
         {
             var s=game.Link.State;
-            if (s.Map==2 && s.Elapsed%850>=425 && s.Cooling==0)
+            if (s.Map==3 && Mathf.Abs(Mathf.Abs(game.Feet.x)-13)<5 && Mathf.Abs(Mathf.Abs(game.Feet.z)-10)<3)
+                tipLava.text="冷冻区   /   小心打滑";
+            else if (s.Map==2 && s.Elapsed%850>=425 && s.Cooling==0)
             {
                 var nodes=Data.Maps[s.Map].Nodes;
                 bool near=Vector3.Distance(XZ(nodes[1]),game.Feet)<2.75f || Vector3.Distance(XZ(nodes[4]),game.Feet)<2.75f;
