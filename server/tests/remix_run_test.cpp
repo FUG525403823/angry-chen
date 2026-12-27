@@ -542,3 +542,68 @@ AC_TEST(remix_infinite_waves_keep_quick_boss_break_without_relays) {
   r.regroup();
   AC_CHECK(!r.herd.front().shielded && !r.escorts);
 }
+
+AC_TEST(remix_loading_skips_offline_seats_without_granting_a_stale_vote) {
+  auto r = team(3);
+  r.load();
+  const auto loading = r.epoch;
+  for (int i = 0; i < 2; ++i) r.action(i,{1,0,loading,Op::Loaded});
+  auto& gone = r.players[2];
+  gone.revive = gone.channel = 17;
+  gone.target = gone.loot = 1;
+  r.now = gone.heard + 2*kHz - 2;
+  r.players[0].heard = r.players[1].heard = r.now;
+  r.step();
+  AC_CHECK(r.phase==Phase::Loading);
+  r.step();
+  AC_CHECK(r.phase==Phase::Fight && !gone.online && gone.present);
+  AC_CHECK(gone.target==-1 && gone.loot==-1 && !gone.revive && !gone.channel);
+  gone.online = true;
+  gone.heard = r.now;
+  r.action(2,{2,0,loading,Op::Fire});
+  r.step();
+  AC_CHECK(gone.body.shots==0 && gone.body.clicks.empty());
+}
+
+AC_TEST(remix_absent_players_cannot_extend_defeat_or_take_hazard_damage) {
+  auto r = team(2);
+  auto& absent = r.players[1];
+  absent.online = false;
+  absent.body.immune = 0;
+  const int hp = absent.body.hp;
+  r.wound(1,25,{});
+  AC_CHECK_EQ(absent.body.hp,hp);
+  r.players[0].body.hp = 0;
+  r.step();
+  AC_CHECK(r.result==Result::Defeat && absent.present);
+}
+
+AC_TEST(remix_offline_quorum_is_recalculated_without_a_new_vote) {
+  auto r = team(4);
+  r.mode = Mode::Endless;
+  r.action(0,{1,0,r.epoch,Op::Extract,1});
+  r.action(1,{1,0,r.epoch,Op::Extract,1});
+  AC_CHECK(r.phase==Phase::Fight);
+  r.now = r.players[3].heard + 2*kHz - 1;
+  for (int i=0;i<3;++i) r.players[i].heard = r.now;
+  r.step();
+  AC_CHECK(r.result==Result::Evacuated && r.people(true)==3 && r.people()==4);
+}
+
+AC_TEST(remix_rejoining_keeps_position_but_clears_held_actions_and_vote) {
+  auto r = team(3);
+  auto& absent = r.players[2];
+  absent.wantsOut = true;
+  absent.body.at = {7,-5};
+  absent.body.clicks.push_back({1,r.now,r.epoch,Op::Fire});
+  absent.input.controls.held=Use;
+  r.now = absent.heard + 2*kHz - 1;
+  r.players[0].heard = r.players[1].heard = r.now;
+  r.step();
+  AC_CHECK(!absent.online && !absent.wantsOut && absent.input.controls.held==0);
+  AC_CHECK(absent.body.clicks.empty() && absent.present);
+  absent.online = true; absent.heard = r.now;
+  r.step();
+  AC_CHECK_EQ(absent.body.shots,0);
+  AC_CHECK((absent.body.at-Vec{7,-5}).len()<.01f);
+}

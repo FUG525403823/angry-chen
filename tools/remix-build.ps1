@@ -1,45 +1,91 @@
 [CmdletBinding()]
 param(
     [string]$Editor = $env:AC_UNITY,
-    [string]$Configuration = 'Release',
+    [ValidateSet('Release','RelWithDebInfo','Debug')][string]$Configuration = 'Release',
     [string]$Run = (Get-Date -Format 'yyyyMMdd-HHmmss'),
-    [switch]$Development
+    [switch]$Development,
+    [switch]$WorkingTree
 )
 $ErrorActionPreference = 'Stop'
 if ($Run -notmatch '^[A-Za-z0-9_-]+$') { throw 'Run must be a simple identifier' }
-$root = Split-Path -Parent $PSScriptRoot
-Push-Location $root
+$repo=Split-Path -Parent $PSScriptRoot
+$oldTemp=$env:TEMP
+$oldTmp=$env:TMP
+$oldPath=$env:Path
+$oldEditor=$env:AC_UNITY
+Push-Location $repo
 try {
-    if ($Editor) { $env:AC_UNITY = $Editor }
-    $folder = Join-Path $root "build/v3/packages/$Run"
+    if(!$Editor){$Editor=Join-Path $env:ProgramFiles 'Tuanjie/Hub/Editor/2022.3.62t16/Editor/Tuanjie.exe'}
+    if(!(Test-Path -LiteralPath $Editor -PathType Leaf)) { throw 'Set AC_UNITY to the Tuanjie executable' }
+    $env:AC_UNITY=(Resolve-Path -LiteralPath $Editor).Path
+    $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+    if(!(Test-Path -LiteralPath $vswhere)) { throw 'Visual Studio 2022 and MSBuild are required' }
+    $vs=& $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.Component.MSBuild -property installationPath
+    if(!$vs) { throw 'Install Visual Studio 2022, MSBuild and the x64 C++ tools' }
+    $roslyn=Join-Path $vs 'MSBuild/Current/Bin/Roslyn'
+    if(!(Test-Path -LiteralPath "$roslyn/csc.exe")) { throw 'Roslyn csc.exe not found' }
+    $cmake=Join-Path $vs 'Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin'
+    if(!(Get-Command cmake.exe -ErrorAction SilentlyContinue)) { $env:Path="$cmake;"+$env:Path }
+    foreach($tool in @('git.exe','cmake.exe','ctest.exe','node.exe')) {
+        if(!(Get-Command $tool -ErrorAction SilentlyContinue)){throw "Missing $tool"}
+    }
+    $head=git rev-parse --verify HEAD
+    if($LASTEXITCODE -or $head -notmatch '^[0-9a-f]{40}$'){throw 'No Git revision'}
+    $folder = Join-Path $repo "build/v3/packages/$Run"
     if (Test-Path -LiteralPath $folder) { throw "Output already exists $folder" }
-    $project = Join-Path $folder 'source/client'
-    $player = Join-Path $folder 'player'
-    $native = Join-Path $root 'build/v3/server'
+    $project = Join-Path $folder 'src/client'
+    $stage = Join-Path $folder 'stage'
+    $native = Join-Path $folder 'native'
     $env:TEMP = (New-Item -ItemType Directory -Force -Path "$folder/temp").FullName
     $env:TMP = $env:TEMP
+    $source=$repo
+    if($WorkingTree) {
+        $head+='-local'
+    } else {
+        # The editor and compiler see one snapshot. Developer preferences,
+        # ignored caches and generated scripts cannot drift into its archive.
+        $source=Join-Path $folder 'snapshot'
+        & git archive --format=zip "--output=$folder/source.zip" $head
+        if($LASTEXITCODE){throw 'Unable to snapshot HEAD'}
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory("$folder/source.zip",$source)
+    }
+    Write-Host "Building $head in $folder"
+    Set-Location -LiteralPath $source
     node tools/remix-content.mjs --check
     if ($LASTEXITCODE) { throw 'Regenerate content before building' }
-    cmake -S server -B $native -DAC_WERROR=ON
+    cmake -G 'Visual Studio 17 2022' -A x64 -S server -B $native -DAC_WERROR=ON '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>'
     if ($LASTEXITCODE) { throw 'Configure failed' }
-    cmake --build $native --config $Configuration --parallel 8
+    cmake --build $native --config $Configuration --parallel 8 --target ac_server ac_tests ac_remix_trial ac_test_harness
     if ($LASTEXITCODE) { throw 'Native build failed' }
     ctest --test-dir $native -C $Configuration --output-on-failure
     if ($LASTEXITCODE) { throw 'Native tests failed' }
-    $server = Join-Path $native "$Configuration/ac_server.exe"
-    if (!(Test-Path -LiteralPath $server)) { $server = Join-Path $native 'ac_server.exe' }
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/remix-smoke.ps1 -Server $server
+    $server=Join-Path $native "$Configuration/ac_server.exe"
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/remix-smoke.ps1 -Server $server -RoslynDirectory $roslyn
     if ($LASTEXITCODE) { throw 'UDP smoke failed' }
     node tools/p0-project.mjs "out=$project"
     if ($LASTEXITCODE) { throw 'Projection failed' }
+    $buildTime=[DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $stamp='namespace Ac.Core { internal static class BuildInfo { internal const string Commit="'+$head.Substring(0,8)+'"; internal const string BuildTimeUtc="'+$buildTime+'"; } }'
+    [IO.File]::WriteAllText("$project/Assets/Scripts/Core/BuildInfo.g.cs",$stamp)
     $options = @('-Project',$project,'-Method','Ac.Editor.BuildEntry.BuildWindows64',
-                 '-Log',"$folder/build.log",'-Output',$player)
+                 '-Log',"$folder/build.log",'-Output',$stage)
     if ($Development) { $options += '-Development' }
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/p0-engine-local.ps1 @options
     if ($LASTEXITCODE) { throw "Player failed. See $folder/build.log" }
-    Copy-Item -LiteralPath $server -Destination "$player/ac_server.exe"
-    Copy-Item -LiteralPath client/server.txt.example -Destination $player
-    Write-Output "Player $player/angry-chen.exe"
+    & ./tools/remix-package.ps1 -Folder $folder -Server $server -Commit $head -BuildTime $buildTime -Development:$Development
+    $admission=Get-Content -LiteralPath "$repo/tools/codely-admission.json" -Raw -Encoding utf8|ConvertFrom-Json
+    $absent=@($admission.packages | Where-Object {!(Test-Path -LiteralPath (Join-Path $repo $_.path))})
+    if($absent.Count -eq 0) {
+        node tools/codely-dependencies.mjs audit-release $repo "$folder/player"
+        if($LASTEXITCODE){throw 'Development package audit failed'}
+    } else {
+        Write-Warning 'Local preview only. Optional editor package sources unavailable for the separate release audit.'
+    }
 } finally {
     Pop-Location
+    $env:TEMP=$oldTemp
+    $env:TMP=$oldTmp
+    $env:Path=$oldPath
+    $env:AC_UNITY=$oldEditor
 }

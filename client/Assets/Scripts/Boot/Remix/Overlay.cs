@@ -9,7 +9,18 @@ namespace Ac.Remix
     {
         RectTransform page;
         Text room, readyText, countdown, network;
-        readonly Text[] seats = new Text[4];
+        readonly Text[] seats = new Text[4], ranks = new Text[4];
+        readonly Emblem[] leaders = new Emblem[4], checks = new Emblem[4];
+        Button lobbyGear;
+        static Text Nameplate(Transform parent,float x,float y,float width,int size) {
+            var line=Label(parent,"",x,y,size,Paper,width,TextAnchor.MiddleLeft);
+            line.horizontalOverflow=HorizontalWrapMode.Wrap;
+            line.verticalOverflow=VerticalWrapMode.Truncate;
+            line.resizeTextForBestFit=true;
+            line.resizeTextMinSize=12;
+            line.resizeTextMaxSize=size;
+            return line;
+        }
         readonly PanelInk[] chosen=new PanelInk[3];
         public void Show(RemixGame game, Page kind)
         {
@@ -101,7 +112,7 @@ namespace Ac.Remix
                 int n=0;
                 if (!create && (code.text.Length!=4 || !int.TryParse(code.text,out n) || n<1000))
                 { error.text="请输入四位房码"; error.color=Sun; return; }
-                game.Nick=nick.text; game.Address=server.text;
+                game.Nick=Session.DisplayName(nick.text); game.Address=server.text.Trim();
                 game.Enter(false,n);
             }
             ActionButton(page,"创建房间",-180,180,315,75,Sun,()=>Start(true),true);
@@ -111,17 +122,23 @@ namespace Ac.Remix
         void Lobby(RemixGame game)
         {
             Panel(page,-503,0,827,2000,Alpha(Dark,.94f),180);
-            Label(page,ModeNames[(int)game.Link.State.Mode],-440,-332,39,Paper);
-            room=Label(page,"房码    "+game.Link.Code,-440,-254,45,Sun,800,TextAnchor.MiddleCenter,false,2,true);
+            var state=game.Link.State;
+            Label(page,ModeNames[(int)state.Mode],-440,-358,39,Paper);
+            string place=state.Mode==Mode.Tour?"路线投票":Data.Maps[state.Map].Name;
+            Label(page,place+"    /    "+Difficulties[state.Difficulty],-440,-307,21,Sub);
+            room=Label(page,"房码    "+game.Link.Code,-440,-240,45,Sun,710,TextAnchor.MiddleCenter,false,2,true);
             for (int i=0;i<4;i++)
             {
-                Panel(page,-444,-139+i*73,505,59,C(0x303555),13);
-                seats[i]=Label(page,"",-444,-139+i*73,22,Paper);
+                var row=Panel(page,-444,-139+i*73,505,59,i==game.Link.Slot?C(0x215369):Slate,13).transform;
+                leaders[i]=Mark(row,Icon.Team,-207,0,32,Sun);
+                seats[i]=Nameplate(row,-57,0,226,23);
+                ranks[i]=Label(row,"",113,0,18,Sub,132);
+                checks[i]=Mark(row,Icon.Clock,209,0,30,Sub);
             }
             var button=ActionButton(page,"准备",-452,206,434,75,Aqua,()=>game.Press(Op.Ready,game.Link.Me.Ready ? 0:1),true);
             readyText=button.GetComponentInChildren<Text>();
             Label(page,"全员准备后自动出发",-458,276,21,Sub);
-            ActionButton(page,"整备",-581,363,203,56,Slate,()=>{if(!game.Link.Me.Ready)game.Show(Page.Gear);},false,22);
+            lobbyGear=ActionButton(page,"整备",-581,363,203,56,Slate,()=>{if(!game.Link.Me.Ready)game.Show(Page.Gear);},false,22);
             ActionButton(page,"离开房间",-354,363,203,56,Slate,()=>game.Leave(),false,22);
         }
         void Draft(RemixGame game)
@@ -253,10 +270,16 @@ namespace Ac.Remix
                 for(int i=0;i<4;++i)
                 {
                     var p=s.Players[i];
-                    seats[i].text=!p.Present?"等待加入":(s.Host==i?"房主   ":"")+Career.Titles[p.Title]+"  "+p.Name+"     "+
-                        (!p.Online?"掉线":p.Ready?"已准备":"未准备");
-                    seats[i].color=p.Present?(p.Ready?Aqua:Paper):Sub;
+                    leaders[i].Shape=s.Host==i?Icon.Crown:Icon.Team;
+                    leaders[i].color=s.Host==i?Sun:p.Online?Aqua:Sub;
+                    seats[i].text=p.Present?p.Name:"等待加入";
+                    seats[i].color=p.Online?Paper:Sub;
+                    ranks[i].text=!p.Present?"":p.Online?Career.Titles[p.Title]:"重连中";
+                    checks[i].gameObject.SetActive(p.Present);
+                    checks[i].Shape=p.Online && p.Ready?Icon.Tick:Icon.Clock;
+                    checks[i].color=p.Online && p.Ready?Aqua:Sub;
                 }
+                lobbyGear.interactable=!link.Me.Ready;
                 readyText.text=link.Me.Ready?"取消准备":"准备出发";
             }
             if (type==Page.Vote) ShowVotes(game);

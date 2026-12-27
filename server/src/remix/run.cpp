@@ -55,7 +55,7 @@ void Run::change(Phase next, int ticks) {
     p.choice = p.vote = -1;
     p.ready = p.loaded = false;
     p.revive = p.channel = 0;
-    p.loot = -1;
+    p.loot = p.target = -1;
   }
 }
 void Run::begin() {
@@ -69,7 +69,7 @@ void Run::begin() {
     p.equip(i);
     p.selfSave = true;
     p.wantsOut = false;
-    p.rescues = p.toolLock = p.pingLock = 0;
+    p.rescues = p.toolLock = p.pingLock = p.lastHit = 0;
   }
   advance();
 }
@@ -107,6 +107,7 @@ void Run::load() {
     auto& f = p.body;
     f.at = {team == 1 ? 0.f : static_cast<float>(i * 2 - 3), -16};
     p.wantsOut = p.endured = f.switched = false;
+    p.lastHit = 0;
     f.history = History{};
     f.yaw = f.pitch = 0;
     f.hp = std::min(f.maxHp, std::max(35, f.hp + (stage > 0 ? 30 : 0)));
@@ -263,7 +264,7 @@ void Run::action(int slot, const Action& a) {
 void Run::wound(int slot, int damage, Vec source, Vec impulse) {
   auto& p = players[slot];
   auto& f = p.body;
-  if (f.hp <= 0 || f.immune > 0) return;
+  if (!p.online || f.hp <= 0 || f.immune > 0) return;
   constexpr float harm[] = {.60f, 1.f, 1.35f, 1.74f};
   damage = static_cast<int>(std::lround(static_cast<float>(damage) * harm[difficulty]));
   if (p.card(23)) damage = (damage * 4 + 2) / 5;
@@ -282,7 +283,7 @@ void Run::rescue(int slot) {
   if (p.input.controls.held & Use) {
     for (int j = 0; j < 4; ++j) {
       const auto& o = players[j];
-      if (!o.present || o.body.hp > 0) continue;
+      if (!o.online || o.body.hp > 0) continue;
       if (slot == j && team == 1 && p.selfSave) target = j;
       if (p.body.hp > 0 && (p.body.at - o.body.at).len() < 3.f) target = j;
     }
@@ -331,7 +332,13 @@ void Run::step() {
     auto& p = players[i];
     if (!p.present) continue;
     if (!local && now - p.heard >= 30 * kHz) { remove(i); continue; }
-    if (!local && now - p.heard >= 2 * kHz) p.online = false;
+    if (!local && p.online && now - p.heard >= 2 * kHz) {
+      p.online = false;
+      p.target = p.loot = -1;
+      p.revive = p.channel = 0;
+      p.wantsOut = false;
+      p.body.clicks.clear();
+    }
     p.input.idle(now);
     while (auto next = p.input.pop()) action(i, *next);
   }
@@ -342,13 +349,15 @@ void Run::step() {
     case Phase::Lobby: if (allReady()) begin(); break;
     case Phase::Loading:
       for (const auto& p : players) {
-        if (!p.present || p.loaded) continue;
+        if (!p.present || !p.online || p.loaded) continue;
         if (!timer) finish(Result::Lost);
         return;
       }
       fight();
       break;
     case Phase::Fight: {
+      // The online electorate can change even without another input.
+      if (mode == Mode::Endless && evacuating()) { finish(Result::Evacuated); break; }
       ++played;
       if (pingTime) --pingTime;
       for (int i = 0; i < 4; ++i) playerStep(i);
@@ -358,7 +367,7 @@ void Run::step() {
       hazardsStep();
       bool alive = false;
       for (auto& p : players)
-        if (p.present && (p.body.hp > 0 || (team == 1 && p.selfSave))) alive = true;
+        if (p.online && (p.body.hp > 0 || (team == 1 && p.selfSave))) alive = true;
       if (!alive) { finish(Result::Defeat); break; }
       objectiveStep();
       if (phase == Phase::Fight && !timer) finish(Result::Time);

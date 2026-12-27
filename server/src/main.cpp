@@ -22,7 +22,8 @@
 namespace {
 
 void printUsage(const char* argv0) {
-  std::printf("  --v3 [--udp-port=8788|--solo]  Protocol 4 co-op or loopback with dynamic port\n");
+  std::printf("  --v3 [--udp-port=8788] [--loopback]  Protocol 4 co-op, optional loopback-only binding\n");
+  std::printf("  --v3 --solo                           Local single-player, dynamic loopback port\n");
   std::printf("usage: %s [--version|--help|--selftest-log|--selftest-metrics|--selftest-store]\n", argv0);
   std::printf("  --version         打印版本行后退出\n");
   std::printf("  --help            打印本帮助后退出\n");

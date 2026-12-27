@@ -18,16 +18,8 @@ namespace Ac.Remix
                 Box(0,60,9,29,5,195,Steel,2);
                 Box(0,64,32,26,4,72,Deep,1);
                 Box(0,67,35,17,3,43,Brass,1);
-                Box(0,31,-99,32,33,6,Dark,3);
-                Box(0,31,-102,21,14,2,Deep);
-                Box(0,32,-104,15,3,2,Glass);
                 Box(0,65,-65,53,11,32,Dark,3);
-                for(int side=-1;side<=1;side+=2) {
-                    Box(20*side,78,-68,15,21,26,Quiet,3);
-                    Lathe(81,-83,-80,4,4,Glass,20*side);
-                }
-                Box(0,73,137,14,21,24,Quiet,3); Box(0,83,137,9,7,12,Heat,2);
-                if(mod==3) Rib(29,51,-74,14,22,43,Brass);
+                SlideBack(mod);
             } else if(gun==1) {
                 Box(0,35,-81,73,13,18,Steel,3);
                 Rib(38,32,-80,22,26,21,Dark);
@@ -48,14 +40,7 @@ namespace Ac.Remix
         void Feed(int gun,int mod) {
             if(gun==1) {
                 if(mod==3) {
-                    Box(0,-91,104,52,80,69,Quiet,6);
-                    Tube(P(-73,-128,106),P(73,-128,106),65,65,Dark,28);
-                    for(int k=-1;k<=1;k+=2) {
-                        Tube(P(65*k,-128,106),P(74*k,-128,106),64,64,coat,28);
-                        Tube(P(74*k,-128,106),P(79*k,-128,106),48,48,Quiet,28);
-                        Tube(P(79*k,-128,106),P(81*k,-128,106),22,22,Brass,16);
-                        Tube(P(81*k,-128,106),P(83*k,-128,106),11,11,Deep,12);
-                    }
+                    Drum();
                 } else {
                     Box(0,-115,116,51,133,65,Dark,6,-13);
                     Rib(25,-119,117,4,96,45,Steel,-13);

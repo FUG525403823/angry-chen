@@ -29,7 +29,9 @@ internal static class RoomTest
     }
     static void Main(string[] args)
     {
-        var start = new ProcessStartInfo(args[0], "--v3 --udp-port=0")
+        if (Session.DisplayName("<> \n")!="陈sir" || Session.DisplayName("陈陈陈陈陈陈陈陈🐏")!="陈陈陈陈陈陈陈陈" ||
+            Session.DisplayName("陈陈陈陈陈陈🐏A羊")!="陈陈陈陈陈陈🐏A") throw new Exception("name boundary");
+        var start = new ProcessStartInfo(args[0], "--v3 --loopback --udp-port=0")
             { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true };
         using (var server = Process.Start(start))
         try
@@ -74,10 +76,12 @@ internal static class RoomTest
             Until(() => hits > 0 && shots == 4 && Array.TrueForAll(team, p => p.Me.Shots == 1 && p.Me.DashLock > 0));
             double resumeAt = Now + 2.3;
             var fourth = team[3]; team[3] = null;
+            int originalPort=fourth.LocalPort;
             Until(() => Now > resumeAt && !team[0].State.Players[3].Online);
             team[3] = fourth;
             fourth.Poll(Now);
             Until(() => !fourth.Resuming && team[0].State.Players[3].Online);
+            if(fourth.LocalPort==originalPort || fourth.Reconnections!=1) throw new Exception("stale endpoint");
             if (fourth.Me.Shots != 1 || fourth.Slot != 3) throw new Exception("resume identity");
             team[0].Dispose(); team[0] = null;
             Until(() => team[1].State.Host == 1);

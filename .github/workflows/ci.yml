@@ -96,6 +96,10 @@ jobs:
       - name: Exercise protocol 4 with four production C# sessions over UDP
         shell: powershell
         run: ./tools/remix-smoke.ps1 -Server build/server-windows/Release/ac_server.exe
+      - name: Check short taps under latency and loss, reconnect and replay
+        shell: powershell
+        timeout-minutes: 4
+        run: ./tools/remix-smoke.ps1 -Server build/server-windows/Release/ac_server.exe -NetworkReport build/network.csv
 
   # S14 §4-7：同 job 依次跑 gate-4p2min、反向自检（必须红）、soak-4p5min；任一阈值 fail → 作业红。
   server-perf:

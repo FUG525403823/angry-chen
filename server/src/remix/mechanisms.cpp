@@ -138,7 +138,7 @@ void Run::volcano() {
   if (cycle < 575 || elapsed % 35 != 0) return;
   const auto hot = [](Vec at) { return std::abs(std::abs(at.z) - 8.f) < 1.6f && std::abs(at.x) < 10; };
   for (int i = 0; i < 4; ++i)
-    if (players[i].present && hot(players[i].body.at)) wound(i,9,players[i].body.at);
+    if (players[i].online && hot(players[i].body.at)) wound(i,9,players[i].body.at);
   for (auto& s : herd)
     if (hot(s.at) && !s.boss() && !s.shielded) { s.hp -= 34; s.burn = 32; }
 }
@@ -156,7 +156,7 @@ void Run::station() {
   };
   for(int i=0;i<4;++i) {
     auto& p=players[i];
-    if(!p.present || p.body.hp<=0) continue;
+    if(!p.online || p.body.hp<=0) continue;
     auto& f=p.body;
     f.force=f.force+pull(f.at);
     if((f.at-hatch).len()<2.1f) {
@@ -224,7 +224,7 @@ void Run::market() {
     const Vec kick{0,static_cast<float>(lane) * 16};
     for (int i=0;i<4;++i) {
       auto& p = players[i];
-      if (!p.present || p.body.hp<=0) continue;
+      if (!p.online || p.body.hp<=0) continue;
       const auto d = p.body.at - cart;
       if (std::abs(d.x)<1.22f && std::abs(d.z)<1.58f) wound(i,10,cart,kick);
     }
@@ -257,7 +257,7 @@ void Run::carnival() {
   };
   for (int i=0; i<4; ++i) {
     const auto& p = players[i];
-    if (!p.present) continue;
+    if (!p.online) continue;
     const auto kick = strike(p.body.at,.38f);
     if (kick.len() > 0) wound(i,8,p.body.at - kick,kick);
   }

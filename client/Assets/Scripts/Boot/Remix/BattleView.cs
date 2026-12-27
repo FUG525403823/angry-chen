@@ -19,6 +19,7 @@ namespace Ac.Remix
         V feet, dashDir, correction;
         float kick, swayClock, localDash, shotTime;
         uint resetOn;
+        int poolMap=-1;
         readonly V[] frameDelta = new V[128];
         readonly uint[] frameId = new uint[128];
         V delta;
@@ -35,7 +36,6 @@ namespace Ac.Remix
         void SetupView()
         {
             arenaRoot=Child(transform,"Field");
-            actors=Child(arenaRoot,"Flock");
             for(int i=0;i<6;i++) pool[i]=new Stack<Flock>();
             for(int i=0;i<4;i++) allies[i]=new Squad(arenaRoot,i);
             weapon=new Armory(view.transform,arenaRoot,audioRig);
@@ -50,11 +50,19 @@ namespace Ac.Remix
         {
             weapon.Reset();
             arenaRoot.gameObject.SetActive(false);
-            foreach(var m in sheep.Values) m.Root.gameObject.SetActive(false);
+            // Pool between waves as well as between spawns. Only the boss
+            // wears a map-specific outfit. A changed map needs a fresh one.
+            foreach(var m in sheep.Values) {
+                m.Root.gameObject.SetActive(false);
+                pool[(int)m.Kind].Push(m);
+            }
             sheep.Clear();
-            foreach(var q in pool) q.Clear();
-            if (actors) Destroy(actors.gameObject);
-            actors=Child(arenaRoot,"Flock");
+            if(session==null || poolMap!=session.State.Map) {
+                foreach(var q in pool) q.Clear();
+                if (actors) Destroy(actors.gameObject);
+                actors=Child(arenaRoot,"Flock");
+                poolMap=session==null?-1:session.State.Map;
+            }
             foreach (var t in allies) t.Hide();
             foreach (var p in pops) if(p.Mesh) p.Mesh.gameObject.SetActive(false);
             foreach (var t in danger) if (t) t.gameObject.SetActive(false);
@@ -67,6 +75,7 @@ namespace Ac.Remix
         void OnState(State s)
         {
             if(s.Phase!=Phase.Fight) return;
+            Prepare(s);
             var p=session.Me;
             var latest=XZ(p.At);
             if (resetOn!=s.Instance)
@@ -284,7 +293,7 @@ namespace Ac.Remix
             for(int i=0;i<4;++i)
             {
                 var other=s.Players[i]; var buddy=allies[i];
-                if(!other.Present || session.Slot==i) {buddy.Hide();continue;}
+                if(!other.Online || session.Slot==i) {buddy.Hide();continue;}
                 buddy.Pose(other,dt,Clock);
             }
             for (int i=0;i<danger.Length;++i)

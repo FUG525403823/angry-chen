@@ -92,9 +92,8 @@ void Service::receive(net::Endpoint from, std::span<const std::uint8_t> bytes) {
       if (!p.present || peer.token != key) continue;
       if (type == Packet::Resume) {
         const auto nonce = r.token();
-        if (!nonce || !r.done()) return;
+        if (!nonce || nonce != peer.nonce || !r.done()) return;
         peer.address = from;
-        peer.nonce = nonce;
         p.heard = room.run.now;
         p.online = true;
         return welcome(code, i);
@@ -149,9 +148,11 @@ int serve(int argc, char** argv) {
   using namespace std::chrono;
   Service service;
   int port = 8788;
+  bool loopback = false;
   for (int i = 1; i < argc; ++i) {
     const std::string_view arg(argv[i]);
     if (arg == "--v3" || arg == "--serve") continue;
+    if (arg == "--loopback") { loopback = true; continue; }
     if (arg == "--solo") { service.solo = true; continue; }
     if (!arg.starts_with("--udp-port=")) return 2;
     const auto value = arg.substr(std::string_view("--udp-port=").size());
@@ -159,7 +160,7 @@ int serve(int argc, char** argv) {
     if (result.ec != std::errc{} || result.ptr != value.data() + value.size() || port < 0 || port > 65535)
       return 2;
   }
-  if (!service.socket.bind(service.solo ? 0 : static_cast<std::uint16_t>(port), service.solo)) {
+  if (!service.socket.bind(service.solo ? 0 : static_cast<std::uint16_t>(port), service.solo || loopback)) {
     std::fprintf(stderr, "Cannot bind remix UDP port\n");
     return 1;
   }

@@ -16,6 +16,9 @@ namespace Ac.Remix
         GameObject shieldRoot;
         Emblem weapon, targetIcon, reloadIcon;
         readonly Text[] tags=new Text[4];
+        readonly Transform[] tagRoots=new Transform[4];
+        readonly Meter[] tagBars=new Meter[4];
+        readonly Emblem[] tagIcons=new Emblem[4];
         readonly RectTransform[] reticle=new RectTransform[4];
         readonly RectTransform[] marker=new RectTransform[4];
         readonly Text[] threats=new Text[8];
@@ -56,7 +59,13 @@ namespace Ac.Remix
             combo=Digits(page,"",544,-389,26,Sun);
             for(int i=0;i<4;++i)
             {
-                tags[i]=Label(page,"",-593,-289+i*41,19,Paper,308,TextAnchor.MiddleLeft,false,2);
+                if(s.Team>1 && link.Slot!=i) {
+                    int line=i<link.Slot?i:i-1;
+                    var card=tagRoots[i]=Panel(page,-636,-309+line*55,226,45,Alpha(Dark,.77f),9).transform;
+                    tagIcons[i]=Mark(card,Icon.Team,-87,-2,27,Aqua);
+                    tags[i]=Nameplate(card,22,-7,165,18);
+                    tagBars[i]=Rail(card,22,10,160,5,Aqua);
+                } else tagRoots[i]=null;
                 var pivot=Rect(page,"Aim",0,0,1,1);
                 pivot.localRotation=Quaternion.Euler(0,0,90*i);
                 reticle[i]=Panel(pivot,0,-17,5,15,Dark).rectTransform;
@@ -164,10 +173,20 @@ namespace Ac.Remix
             for(int i=0;i<4;++i)
             {
                 var ally=s.Players[i];
-                bool show=ally.Present && i!=link.Slot;
-                tags[i].text=show?ally.Name+"    "+(!ally.Online?"重连中":ally.Hp==0?"倒下":ally.Hp.ToString()):"";
-                tags[i].color=ally.Hp>0?Paper:Coral;
-                if(show && ally.Hp==0 && V.Distance(XZ(ally.At),game.Feet)<3 && p.Hp>0) hint="长按 "+game.Key(Bind.Use)+" 救援";
+                if(tagRoots[i]) {
+                    tagRoots[i].gameObject.SetActive(ally.Present);
+                    if(ally.Present) {
+                        Color accent=!ally.Online?Sub:ally.Hp*3<=ally.MaxHp?Coral:Aqua;
+                        tags[i].text=ally.Name;
+                        tags[i].color=ally.Online?Paper:Sub;
+                        tagIcons[i].Shape=!ally.Online?Icon.Clock:ally.Hp<=0?Icon.Med:
+                            ally.Gun==0?Icon.Pistol:ally.Gun==1?Icon.Rifle:Icon.Scatter;
+                        tagIcons[i].color=tagBars[i].color=accent;
+                        tagBars[i].Set(ally.Hp/(float)ally.MaxHp,5);
+                        if(ally.Online && ally.Hp==0 && V.Distance(XZ(ally.At),game.Feet)<3 && p.Hp>0)
+                            hint="长按 "+game.Key(Bind.Use)+" 救援";
+                    }
+                }
                 marker[i].gameObject.SetActive(since<.14f);
                 bool aiming=(game.Pose.Held&Held.Aim)!=0 && p.Reload==0;
                 reticle[i].gameObject.SetActive(!aiming && p.Hp>0);

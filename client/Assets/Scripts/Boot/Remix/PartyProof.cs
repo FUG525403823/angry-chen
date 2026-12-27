@@ -1,0 +1,98 @@
+using System.IO;
+using UnityEngine;
+
+namespace Ac.Remix
+{
+    // Separate Windows processes join a local server using the same room flow
+    // as the menu. The proof driver cannot select a non-local host.
+    internal sealed partial class RemixGame
+    {
+        bool partyProof, dropPlanned, dropStarted, dropVerified;
+        int partyRoom, repeats;
+        float wakeAt;
+        uint beforeDrop, readyEpoch;
+        int oldPort, heldSeat, heldCode;
+        void SetupPartyProof()
+        {
+            if(!int.TryParse(Arg("-proofParty"),out int port) || port<=0 || port>65535) return;
+            partyProof=true;
+            Address="127.0.0.1:"+port;
+            int.TryParse(Arg("-proofRoom"),out partyRoom);
+            int.TryParse(Arg("-proofAgain"),out repeats);
+            repeats=Mathf.Clamp(repeats,0,3);
+            int.TryParse(Arg("-proofSeat"),out int seat);
+            Nick=new[]{"陈sir","雪团","棉花糖","月背牧场巡逻队员"}[Mathf.Clamp(seat,0,3)];
+            dropPlanned=Mode==Mode.Tour && Arg("-proofDrop")=="1";
+            FrameLimit=60;
+            ApplyVideo();
+        }
+        bool SimulateOutage()
+        {
+            if(!partyProof || !dropPlanned || session==null || !session.Connected) return false;
+            var s=session.State;
+            if(!dropStarted && s.Phase==Phase.Vote && s.Stage==2) {
+                // Do not poll or send until the other three have changed maps.
+                dropStarted=true;
+                beforeDrop=s.Instance;
+                heldSeat=session.Slot; heldCode=session.Code; oldPort=session.LocalPort;
+                wakeAt=Clock+4.25f;
+                Debug.Log("[proof] offline on vote instance="+beforeDrop+" slot="+heldSeat);
+            }
+            return dropStarted && Clock<wakeAt;
+        }
+        bool DriveParty()
+        {
+            if(page==Page.Home) {Enter(false,partyRoom);return true;}
+            if(session==null || !session.Connected || session.Resuming) return true;
+            var s=session.State;
+            if(page==Page.Lobby) {
+                if(captured.Add("room-code")) {
+                    File.WriteAllText(Path.Combine(proof,"room.txt"),session.Code.ToString());
+                    Debug.Log("[proof] joined slot="+session.Slot+" room="+session.Code);
+                }
+                if(Clock-proofStart>55) { Debug.LogError("[proof] lobby timeout");Application.Quit(4);return true; }
+                foreach(var mate in s.Players) if(!mate.Present || !mate.Online) return true;
+                if(captured.Add("complete-lobby")) { resumeAt=Clock+.65f; Capture("lobby"); }
+                if(Clock>=resumeAt && readyEpoch!=s.Epoch) {
+                    Press(Op.Ready,1); readyEpoch=s.Epoch;
+                }
+                return true;
+            }
+            if(dropStarted && !dropVerified) {
+                if(Clock<wakeAt || s.Phase!=Phase.Fight) return true;
+                if(session.Slot!=heldSeat || session.Code!=heldCode || session.LocalPort==oldPort ||
+                    s.Instance!=beforeDrop+1 || s.Map!=scenery.Map || prepared!=s.Instance ||
+                    resetOn!=s.Instance || session.Reconnections!=1) {
+                    Debug.LogError("[proof] did not rejoin new scene"); Application.Quit(4);return true;
+                }
+                dropVerified=true;
+                Debug.Log("[proof] caught up instance="+s.Instance+" map="+s.Map+" slot="+session.Slot);
+                Capture("returned");
+            }
+            if(page==Page.Battle && s.Stage==0 && s.Wave==1 && s.Run==1 && s.Elapsed<60) {
+                // Pan towards the adjacent spawn before the first engagement.
+                pose.Yaw=session.Slot>=2?-80:80;
+                pose.Pitch=-11;
+                if(s.Elapsed>=32) Capture("squad");
+                return true;
+            }
+            if(page==Page.End && s.Run<=repeats && (s.Result==Outcome.Victory || s.Result==Outcome.Evacuated)) {
+                Capture(s.Run==1?"result":"result-"+s.Run);
+                if(s.Elapsed>85 && readyEpoch!=s.Epoch) {
+                    Debug.Log("[proof] unanimous replay requested run="+s.Run);
+                    Press(Op.Again,1); readyEpoch=s.Epoch;
+                }
+                return true;
+            }
+            return false;
+        }
+        bool PartyResult(State s)
+        {
+            bool ok=(!dropPlanned || dropVerified) && s.Team==4 && s.Run==repeats+1;
+            Debug.Log("[proof] party="+ok+" slot="+session.Slot+" team="+s.Team+" run="+s.Run+
+                " joins="+session.Reconnections+" played="+s.Played+" peakBytes="+session.PeakPacket+
+                " bytesIn="+session.BytesIn+" bytesOut="+session.BytesOut);
+            return ok;
+        }
+    }
+}

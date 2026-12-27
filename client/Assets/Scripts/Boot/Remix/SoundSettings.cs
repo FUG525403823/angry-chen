@@ -21,7 +21,7 @@ namespace Ac.Remix
             Master=Testing?1:Mathf.Clamp(PlayerPrefs.GetInt("ac4.master",1),0,100);
             Effects=Mathf.Clamp(PlayerPrefs.GetInt("ac4.effects",72),0,100);
             Music=Mathf.Clamp(PlayerPrefs.GetInt("ac4.music",42),0,100);
-            Muted=PlayerPrefs.GetInt("ac4.mute",0)!=0;
+            Muted=PlayerPrefs.GetInt("ac4.mute",0)!=0 || (Testing && Arg("-proofMute")=="1");
             Mix(false);
         }
         public void Mix(bool save=true)
@@ -29,7 +29,7 @@ namespace Ac.Remix
             Master=Mathf.Clamp(Master,0,Testing?1:100);
             Effects=Mathf.Clamp(Effects,0,100);
             Music=Mathf.Clamp(Music,0,100);
-            AudioListener.volume=Muted?0:Master*.01f;
+            AudioListener.volume=Muted || (Testing && Arg("-proofMute")=="1") ? 0 : Master*.01f;
             if(audioRig!=null) {
                 audioRig.SetEffects(Effects*.01f);
                 audioRig.SetMusic(Music*.01f);

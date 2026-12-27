@@ -51,7 +51,7 @@ namespace Ac.Remix
         Launcher launcher;
         Session session;
         int request;
-        uint shownEpoch;
+        uint shownEpoch, prepared;
         string error;
         Page page;
         public string Address, Nick;
@@ -72,8 +72,7 @@ namespace Ac.Remix
             view=GetComponentInChildren<Camera>();
             Debug.Log("[remix] rig="+gameObject.name+" scene="+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
             Nick=PlayerPrefs.GetString("ac4.nick","陈sir");
-            if (string.IsNullOrEmpty(Address)) Address="127.0.0.1:8788";
-            if (Address=="127.0.0.1:8788") Address=PlayerPrefs.GetString("ac4.addr",Address);
+            if (string.IsNullOrEmpty(Address)) Address=PlayerPrefs.GetString("ac4.addr","127.0.0.1:8788");
             audioRig=new AudioRig(transform);
             Mix(false);
             Debug.Log("[remix] audio gain="+AudioListener.volume+" effects="+Effects+"% proof="+Testing);
@@ -104,7 +103,7 @@ namespace Ac.Remix
         public void Enter(bool local,int code=0)
         {
             error=null;
-            if (!local) {
+            if (!local && !Testing) {
                 PlayerPrefs.SetString("ac4.addr",Address); PlayerPrefs.SetString("ac4.nick",Nick);
                 PlayerPrefs.Save();
             }
@@ -121,7 +120,7 @@ namespace Ac.Remix
         {
             session?.Dispose(); session=null;
             launcher?.Dispose(); launcher=null;
-            shownEpoch=trackedRun=recordedRun=0;
+            prepared=shownEpoch=trackedRun=recordedRun=0;
         }
         public void Leave(string reason=null)
         {
@@ -148,7 +147,8 @@ namespace Ac.Remix
                 }
                 catch(Exception ex) { Leave(ex.Message); }
             }
-            session?.Poll(now);
+            bool offline=Testing && SimulateOutage();
+            if(!offline) session?.Poll(now);
             if(session!=null && session.Error!=null) { Leave(session.Error); return; }
             if (session!=null && session.Connected && session.State.Epoch!=shownEpoch)
                 Transition(session.State);
@@ -170,7 +170,7 @@ namespace Ac.Remix
                 else if (page==Page.Connect || page==Page.Lobby || page==Page.End) Leave();
             }
             DriveCapture();
-            session?.Send(now,pose);
+            if(!offline) session?.Send(now,pose);
             if (session!=null && session.Connected && session.State.Phase==Phase.Fight)
                 Draw(Time.unscaledDeltaTime);
             float activity=page==Page.Battle?
@@ -178,6 +178,17 @@ namespace Ac.Remix
                 page==Page.Pause || page==Page.Settings ? 0:.16f;
             audioRig.UpdateMusic(scenery.Map,activity,Mathf.Min(Time.unscaledDeltaTime,.08f));
             ui.Refresh(this,page,view);
+        }
+        // A reconnect can jump from a vote to the next fight. Always assemble
+        // that map even if the loading snapshot belonged to the missing interval.
+        void Prepare(State s)
+        {
+            if(prepared==s.Instance) return;
+            prepared=s.Instance;
+            ResetView();
+            if(scenery.Map!=s.Map) { scenery.Dispose(); scenery=new Scenery(transform,s.Map); }
+            pose=new Sample();
+            weapon.Ready(session.Me);
         }
         void Transition(State s)
         {
@@ -192,11 +203,8 @@ namespace Ac.Remix
                     if(Solo) Press(Op.Ready,1);
                     break;
                 case Phase.Loading:
-                    ResetView();
-                    if (scenery.Map!=s.Map) { scenery.Dispose(); scenery=new Scenery(transform,s.Map); }
-                    pose=new Sample();
+                    Prepare(s);
                     Show(Page.Load);
-                    weapon.Ready(session.Me);
                     Press(Op.Loaded);
                     break;
                 case Phase.Fight:

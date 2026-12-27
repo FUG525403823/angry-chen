@@ -9,8 +9,8 @@ using UnityEngine;
 
 namespace Ac.Boot
 {
-    // 运行期根：仓库里 0 个 .unity 场景、0 个 MonoBehaviour（审计 H6），所以这里必须自举——
-    // 不依赖任何场景内容，BeforeSceneLoad 时把帧回路挂上，任何人按 Play 或出包都能跑起来。
+    // Resolve the shared address before loading the scene. Remix activates the
+    // scene's player rig after load. Classic and offline checks still bootstrap here.
     public static class GameBootstrap
     {
         public const string RootName = "Ac.Boot";
@@ -83,7 +83,7 @@ namespace Ac.Boot
         public static void Start()
         {
             ResolveServer();
-            if (Ac.Remix.RemixGame.Install(ServerHost == null ? null : ServerHost + ":" + ServerPort)) return;
+            if (Ac.Remix.RemixGame.Install(ServerHost == null || ServerSource == "default" ? null : ServerHost + ":" + ServerPort)) return;
             // 日志落盘（C15 §5）：放在最前面 —— 后面每一步的失败都要留下结构化证据。
             ClientLog.Attach(Application.persistentDataPath);
             InstallTrigTable();

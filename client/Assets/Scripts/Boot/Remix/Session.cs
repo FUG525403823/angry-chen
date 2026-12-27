@@ -8,7 +8,15 @@ namespace Ac.Remix
 {
     internal sealed class Session : IDisposable
     {
-        readonly Socket socket;
+        Socket socket;
+        readonly IPEndPoint endpoint;
+        public int LocalPort => ((IPEndPoint)socket.LocalEndPoint).Port;
+        public long BytesIn {get;private set;}
+        public long BytesOut {get;private set;}
+        public long Received {get;private set;}
+        public long Sent {get;private set;}
+        public int PeakPacket {get;private set;}
+        public int Reconnections {get;private set;}
         readonly Output output = new Output();
         readonly Reader reader = new Reader();
         readonly Effect[] effects = new Effect[46];
@@ -19,7 +27,7 @@ namespace Ac.Remix
         readonly InputStream input = new InputStream();
         ulong token;
         double nextHello, nextSend, started, lastState;
-        bool attached, received, disposed;
+        bool attached, received, disposed, needsSocket;
         uint lastEffect;
         State pending = new State();
         Herd otherHerd = new Herd();
@@ -39,14 +47,55 @@ namespace Ac.Remix
         public Session(IPEndPoint target, string nickname, int code, Mode mode, int map, int difficulty, double now)
         {
             this.mode = mode; this.map = map; this.difficulty = difficulty; request = code;
-            name = nickname.Trim().Replace("<", "").Replace(">", "");
-            if (string.IsNullOrEmpty(name)) name = "陈sir";
-            while (Encoding.UTF8.GetByteCount(name) > 24) name = name.Substring(0, name.Length - 1);
+            name = DisplayName(nickname);
             nonce = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0) | 1;
-            socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-            try { socket.Connect(target); socket.Blocking = false; }
-            catch { socket.Dispose(); throw; }
+            endpoint=target;
+            socket=Open();
             started = lastState = now;
+        }
+        internal static string DisplayName(string value)
+        {
+            var clean=new StringBuilder(24);
+            int bytes=0;
+            string source=(value??"").Trim();
+            for(int i=0;i<source.Length;i++) {
+                char ch=source[i];
+                if(ch=='<' || ch=='>' || char.IsControl(ch) || ch=='\u2028' || ch=='\u2029') continue;
+                bool pair=char.IsSurrogatePair(source,i);
+                if(!pair && char.IsSurrogate(ch)) continue;
+                int size=pair?4:ch<128?1:ch<2048?2:3;
+                if(bytes+size>24) break;
+                clean.Append(ch); bytes+=size;
+                if(pair) clean.Append(source[++i]);
+            }
+            string result=clean.ToString().Trim();
+            return result.Length==0?"陈sir":result;
+        }
+        Socket Open()
+        {
+            var udp=new Socket(AddressFamily.InterNetwork,SocketType.Dgram,ProtocolType.Udp);
+            try {udp.Connect(endpoint);udp.Blocking=false;return udp;}
+            catch {udp.Dispose();throw;}
+        }
+        // Bind the replacement before closing the old endpoint. A backlog of old
+        // state packets can no longer masquerade as a successful reconnect.
+        void ResumeConnection(double now)
+        {
+            if(!Resuming) {
+                Resuming=needsSocket=true;
+                nextHello=0;
+                ++Reconnections;
+            }
+            if(!needsSocket || now<nextHello) return;
+            try {
+                var fresh=Open();
+                socket.Dispose();
+                socket=fresh;
+                needsSocket=false;
+            } catch(SocketException) {
+                // The adapter may still be offline. Do not poll the stale socket.
+                nextHello=now+.4;
+            }
         }
         public bool Press(Op kind, Sample pose, int value = 0)
         {
@@ -59,7 +108,7 @@ namespace Ac.Remix
         public uint Seen => Herd.Tick != 0 && State.Phase == Phase.Fight ? Herd.Tick : State.Tick;
         public void Send(double now, Sample pose)
         {
-            if (disposed || Error != null) return;
+            if (disposed || needsSocket || Error != null) return;
             if (!attached || Resuming)
             {
                 if (now < nextHello) return;
@@ -85,26 +134,31 @@ namespace Ac.Remix
         }
         void Flush()
         {
-            try { socket.Send(output.Bytes, output.Length, SocketFlags.None); }
+            try {
+                BytesOut+=socket.Send(output.Bytes,output.Length,SocketFlags.None);
+                Sent++;PeakPacket=Math.Max(PeakPacket,output.Length);
+            }
             catch (SocketException) { /* UDP connection reset and would-block are retried by Poll. */ }
         }
         public void Poll(double now)
         {
             if (disposed || Error != null) return;
+            if(attached && now-lastState>30) {Error="已超过 30 秒重连保留时间";return;}
+            if(attached && now-lastState>1.25) ResumeConnection(now);
+            if(needsSocket) return;
             for (int i = 0; i < 128; ++i)
             {
                 try
                 {
                     if (!socket.Poll(0, SelectMode.SelectRead)) break;
                     int n = socket.Receive(reader.Bytes);
+                    Received++;BytesIn+=n;PeakPacket=Math.Max(PeakPacket,n);
                     Consume(reader, n, now);
                 }
                 catch (SocketException) { break; }
                 catch (InvalidDataException) { /* Discard the entire datagram, retain the previous full state. */ }
             }
-            if (attached && now - lastState > 1.25) Resuming = true;
             if (!attached && now - started > 9) Error = "连接超时，请检查服务器地址和 UDP 端口";
-            if (attached && now - lastState > 30) Error = "已超过 30 秒重连保留时间";
         }
         void Consume(Reader r, int n, double now)
         {
@@ -114,6 +168,7 @@ namespace Ac.Remix
             if (kind == Packet.Reject && key == nonce && (!attached || Resuming))
             {
                 int code = r.Byte();
+                if(!r.Done) return;
                 string[] reasons = { "无法连接", "版本不同，请更新客户端和随包服务端", "昵称或配置无效",
                     "房间不存在，请检查房码与地址", "这桌已经开战", "房间已满", "重连保留时间已过", "服务器房间已满" };
                 Error = reasons[code < reasons.Length ? code : 0];
@@ -125,6 +180,8 @@ namespace Ac.Remix
                 int code = r.U16(), slot = r.Byte();
                 uint ack = r.U32(), frame = r.U32();
                 if (!r.Done || slot > 3 || next == 0 || code < 1000 || code > 9999 || (attached && next != token)) return;
+                if(attached && (slot!=Slot || code!=Code) || request!=0 && code!=request) return;
+                if(!attached) lastState=now;
                 token = next; Slot = slot; Code = code;
                 if (!attached) input.Reset(frame, ack);
                 else input.Acknowledge(ack);

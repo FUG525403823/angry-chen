@@ -12,6 +12,7 @@ namespace Ac.Remix
         // A release-player probe only uses player inputs and replicated state. It
         // cannot modify the server, freeze enemies or substitute a render scene.
         string proof;
+        PlaybackReport report;
         readonly HashSet<string> captured=new HashSet<string>();
         float proofStart, nextAction;
         uint pausedAt;
@@ -26,13 +27,17 @@ namespace Ac.Remix
             if (int.TryParse(Arg("-proofMap"),out int map) && map>=0 && map<Data.Maps.Length) Map=map;
             Directory.CreateDirectory(proof);
             proofStart=Clock;
+            SetupPartyProof();
+            if(int.TryParse(Arg("-proofDuration"),out int seconds) && seconds>=1 && seconds<=7200) {
+                Mode=Mode.Endless; report=new PlaybackReport(proof,seconds);
+            }
             if(AudioListener.volume>.010001f) { Debug.LogError("[proof] volume cap"); Application.Quit(2); return; }
             Debug.Log("[proof] started "+proof);
         }
         void Capture(string name)
         {
             if(captureName!=null || !captured.Add(name)) return;
-            captureName=name;
+            if(report==null) captureName=name;
         }
         string captureName;
         void LateUpdate()
@@ -70,8 +75,11 @@ namespace Ac.Remix
         void DriveCapture()
         {
             if(proof==null) return;
+            report?.Frame(session);
             float elapsed=Clock-proofStart;
+            if(AudioListener.volume>.010001f) {Debug.LogError("[proof] gain exceeded");Application.Quit(3);return;}
             if(elapsed>(Mode==Mode.Endless?7600:1300) || !string.IsNullOrEmpty(error)) { Debug.LogError("[proof] failed "+error); Application.Quit(2); return; }
+            if(partyProof && DriveParty()) return;
             if(Arg("-proofMusic")=="1") {
                 if(elapsed>52) { Debug.LogError("[proof] score timeout");Application.Quit(4);return; }
                 if(elapsed<.25f) { Music=41;Muted=false;Master=1;Mix();return; }
@@ -90,6 +98,7 @@ namespace Ac.Remix
             }
             if (page==Page.Home)
             {
+                if(report!=null) { Enter(true); return; }
                 if(!captured.Contains("home")) { Capture("home"); return; }
                 if(Arg("-proofMenus")=="1") {
                     for(int t=0;t<6;t++) if(!captured.Contains("scene-"+t)) {
@@ -107,6 +116,17 @@ namespace Ac.Remix
                         LibraryTab=t;Show(Page.Library);Capture("book-"+t);return;
                     }
                     GearTab=1;LibraryTab=0;
+                }
+                if(Arg("-proofShowroom")=="1") {
+                    for(int g=0;g<3;g++) for(int m=0;m<4;m++) {
+                        string name="mod-"+g+"-"+m;
+                        if(captured.Contains(name)) continue;
+                        GearTab=g;
+                        Record.SetMod(g,m);
+                        Show(Page.Gear); Capture(name); return;
+                    }
+                    Debug.Log("[proof] showroom complete");
+                    Application.Quit(); return;
                 }
                 if(!captured.Contains("gear")) { Show(Page.Gear);Capture("gear");return; }
                 if(!captured.Contains("library")) { Show(Page.Library);Capture("library");return; }
@@ -172,22 +192,25 @@ namespace Ac.Remix
             {
                 Capture("vote-"+s.Stage/2);
                 int.TryParse(Arg("-proofRoute"),out int mask);
-                if(s.Elapsed>60) Press(Op.Vote,(mask>>(s.Stage/2))&1);
+                if(s.Elapsed>60 && session.Me.Vote<0) Press(Op.Vote,(mask>>(s.Stage/2))&1);
                 return;
             }
             if (page==Page.Cards)
             {
                 Capture("draft-"+s.Stage);
-                if(s.Elapsed>82) Press(Op.Pick,0);
+                if(s.Elapsed>82 && session.Me.Choice<0) Press(Op.Pick,0);
                 return;
             }
             if (page==Page.End)
             {
-                Capture("result");
+                Capture(s.Run==1?"result":"result-"+s.Run);
                 if (s.Elapsed>85)
                 {
                     Debug.Log("[proof] "+s.Result+" shots="+session.Me.Shots+" hits="+session.Me.Hits+" kills="+session.Me.Kills);
-                    Application.Quit(s.Result==Outcome.Victory || s.Result==Outcome.Evacuated?0:3);
+                    bool success=s.Result==Outcome.Victory || s.Result==Outcome.Evacuated;
+                    if(report!=null) success=success && s.Played>=Data.Hz*report.Seconds;
+                    if(success && partyProof) success=PartyResult(s);
+                    Application.Quit(success?0:3);
                 }
                 return;
             }
@@ -200,7 +223,7 @@ namespace Ac.Remix
             if(s.Mode==Mode.Endless)
             {
                 if(!int.TryParse(Arg("-proofWaves"),out int limit)) limit=3;
-                if(s.Wave>limit) Press(Op.Extract,1);
+                if(!session.Me.WantsOut && (report!=null ? s.Played>=Data.Hz*report.Seconds : s.Wave>limit)) Press(Op.Extract,1);
                 if(s.Elapsed>180 && (s.Wave==3 || s.Wave==5 || s.Wave%10==0)) Capture("wave-"+s.Wave);
             }
             if(s.Elapsed>0 && s.Elapsed%1000<5 && captured.Add("at-"+s.Wave+"-"+s.Stage+"-"+s.Elapsed/1000))
@@ -246,13 +269,13 @@ namespace Ac.Remix
         int lastCycle=-1;
         void ReviewGear(State s)
         {
-            int cycle=s.Elapsed/240;
+            int cycle=s.Elapsed/285;
             if(cycle>=3) {
                 Debug.Log("[proof] arsenal complete shells="+weapon.ShellCount);
                 Application.Quit(weapon.ShellCount==3?0:4);return;
             }
             int gun=cycle==0?1:cycle==1?0:2;
-            int t=s.Elapsed%240;
+            int t=s.Elapsed%285;
             pose.Seen=session.Seen;
             pose.Pitch=-2;pose.Yaw=0;
             pose.X=s.Elapsed<104?0:s.Elapsed<240?1:s.Elapsed<474?-1:1;
@@ -265,9 +288,13 @@ namespace Ac.Remix
             if(t>=81 && t<101 && weapon.Firing) Capture("fire-"+gun);
             if(t>=(gun==2?94:87) && t<110 && weapon.ShellCount>cycle) Capture("case-"+gun);
             if(t>=101 && captured.Add("load"+gun)) Press(Op.Reload);
-            if(t>=112) Capture("load-"+gun);
-            if(t>=178 && captured.Add("inspect"+gun)) weapon.Inspect();
-            if(t>=215) Capture("view-"+gun);
+            if(t>=101 && weapon.LoadFraction>0) {
+                if(weapon.LoadFraction>=.12f) Capture("load-"+gun);
+                if(weapon.LoadFraction>=.43f) Capture("out-"+gun);
+                if(weapon.LoadFraction>=.68f) Capture("in-"+gun);
+            }
+            if(t>=210 && captured.Add("inspect"+gun)) weapon.Inspect();
+            if(t>=249) Capture("view-"+gun);
         }
         void Pilot()
         {
