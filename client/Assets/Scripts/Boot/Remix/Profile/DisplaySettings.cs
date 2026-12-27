@@ -9,8 +9,10 @@ namespace Ac.Remix
         DisplayModes desktop,window;
         (int width,int height) savedDesktop,savedWindow;
         bool savedFullscreen;
+        DisplayTransition displayTransition;
         double confirmBy;
-        int lastCountdown;
+        (int seconds,bool ready,bool failed) lastCountdown;
+        bool CanKeepDisplay => displayTransition!=null && displayTransition.Ready && DisplayMatches;
         public bool Fullscreen {get;private set;}
         public DisplayModes Sizes => Fullscreen?desktop:window;
         public bool DisplayChanged => Fullscreen!=savedFullscreen ||
@@ -53,6 +55,12 @@ namespace Ac.Remix
         bool lastFull;
         void ObserveDisplay()
         {
+            if(displayTransition!=null) {
+                if(displayTransition.ShouldRetry(Now,Screen.width,Screen.height,Screen.fullScreen))
+                    RequestDisplaySize();
+                if(!PreviewingDisplay && (displayTransition.Ready || displayTransition.Failed))
+                    displayTransition=null;
+            }
             if(lastWidth==Screen.width && lastHeight==Screen.height && lastFull==Screen.fullScreen) return;
             lastWidth=Screen.width;
             lastHeight=Screen.height;
@@ -68,9 +76,15 @@ namespace Ac.Remix
         }
         void ApplyDisplaySize()
         {
-            if(Application.isEditor || DisplayMatches) return;
             var size=Sizes.Selected;
-            var mode=Fullscreen?FullScreenMode.FullScreenWindow:FullScreenMode.Windowed;
+            displayTransition=new DisplayTransition(size.width,size.height,Fullscreen,Now);
+            if(!DisplayMatches) RequestDisplaySize();
+        }
+        void RequestDisplaySize()
+        {
+            if(Application.isEditor) return;
+            var size=displayTransition.Target;
+            var mode=size.full?FullScreenMode.FullScreenWindow:FullScreenMode.Windowed;
             Screen.SetResolution(size.width,size.height,mode);
             Debug.Log("[remix] display requested="+size.width+"x"+size.height+" mode="+mode);
         }
@@ -84,7 +98,7 @@ namespace Ac.Remix
             if(!DisplayChanged || PreviewingDisplay) return;
             ApplyDisplaySize();
             confirmBy=Now+15;
-            lastCountdown=-1;
+            lastCountdown=default;
             Show(Page.Settings);
         }
         void DiscardDisplay()
@@ -99,7 +113,8 @@ namespace Ac.Remix
         public void ConfirmDisplay(bool keep)
         {
             if(!PreviewingDisplay) return;
-            if(keep && DisplayMatches && Now<confirmBy) {
+            if(keep && Now<confirmBy) {
+                if(!CanKeepDisplay) return;
                 confirmBy=0;
                 // Only the active size was previewed. Discard any edits to
                 // the other mode, so it cannot acquire an unconfirmed size.
@@ -124,11 +139,17 @@ namespace Ac.Remix
                 ConfirmDisplay(false);
                 return;
             }
-            if(seconds!=lastCountdown) {
-                lastCountdown=seconds;
-                ui.DisplayCountdown.text=seconds+" 秒后自动还原";
+            bool ready=CanKeepDisplay;
+            if(ready && !Testing && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) {
+                ConfirmDisplay(true);
+                return;
             }
-            ui.KeepDisplay.interactable=DisplayMatches;
+            bool failed=displayTransition.Failed;
+            if(lastCountdown==(seconds,ready,failed)) return;
+            lastCountdown=(seconds,ready,failed);
+            ui.KeepDisplay.interactable=ready;
+            ui.DisplayCountdown.text=(ready?"Enter 保留":failed?"未能切换":"正在切换")+
+                "    /    "+seconds+" 秒后还原";
         }
     }
 
@@ -158,7 +179,7 @@ namespace Ac.Remix
             Panel(page,0,0,808,408,Slate,28);
             Label(page,"保留画面设置？",0,-127,37,Sun);
             Label(page,(game.Fullscreen?"全屏":"窗口")+"    "+game.DisplayLabel,0,-40,31,Paper);
-            DisplayCountdown=Label(page,"15 秒后自动还原",0,25,23,Sub);
+            DisplayCountdown=Label(page,"正在切换",0,25,23,Sub);
             ActionButton(page,"还原",-158,119,271,62,Dark,()=>game.ConfirmDisplay(false));
             KeepDisplay=ActionButton(page,"保留更改",158,119,271,62,Sun,()=>game.ConfirmDisplay(true),true);
             KeepDisplay.interactable=false;

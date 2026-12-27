@@ -3,6 +3,40 @@ using System.Collections.Generic;
 
 namespace Ac.Remix
 {
+    // The first frame after leaving borderless mode can report the requested
+    // size, then be replaced by the desktop size when the window is created.
+    internal sealed class DisplayTransition
+    {
+        public readonly (int width,int height,bool full) Target;
+        double nextRetry, matchedSince=-1;
+        int retries;
+        public bool Ready {get;private set;}
+        public bool Failed {get;private set;}
+
+        public DisplayTransition(int width,int height,bool full,double now)
+        {
+            Target=(width,height,full);
+            nextRetry=now+.25;
+        }
+
+        public bool ShouldRetry(double now,int width,int height,bool full)
+        {
+            if(Target==(width,height,full)) {
+                if(matchedSince<0) matchedSince=now;
+                Ready=now-matchedSince>=.15;
+                Failed=false;
+                return false;
+            }
+            matchedSince=-1;
+            Ready=false;
+            if(now<nextRetry) return false;
+            if(retries>=2) { Failed=true;return false; }
+            ++retries;
+            nextRetry=now+.5;
+            return true;
+        }
+    }
+
     // Borderless and windowed modes can use intermediate render sizes. Never
     // treat a previous test window or a refresh-rate variant as a new default.
     internal sealed class DisplayModes

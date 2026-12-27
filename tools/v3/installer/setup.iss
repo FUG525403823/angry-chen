@@ -3,13 +3,13 @@
 [Setup]
 AppId={{196ED0C8-E9BF-4DC4-ADEC-5A67304375B2}
 AppName={#Title}
-AppVersion=3.0.2-{#Commit}
+AppVersion=3.0.3-{#Commit}
 AppVerName={#Title}
 AppPublisher={#Title}
-VersionInfoVersion=3.0.2.0
+VersionInfoVersion=3.0.3.0
 VersionInfoDescription={#Title} · 安装程序
 VersionInfoProductName={#Title}
-VersionInfoProductVersion=3.0.2.0
+VersionInfoProductVersion=3.0.3.0
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 DefaultDirName={code:GameFolder}

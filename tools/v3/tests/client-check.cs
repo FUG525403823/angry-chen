@@ -40,6 +40,19 @@ internal static class Check
         var smaller=new DisplayModes(1920,1080,true,modes);
         smaller.Select(2560,1440);
         Assert(smaller.Selected==(1920,1080),"changed display");
+        // Reopening at 1080p borderless and switching to a 1080p window can
+        // deliver a transient success followed by a desktop-sized window.
+        var change=new DisplayTransition(1920,1080,false,0);
+        Assert(!change.ShouldRetry(.01,1920,1080,false) && !change.Ready,"ignore transient match");
+        Assert(!change.ShouldRetry(.04,2560,1440,false) && !change.Ready,"wait for window creation");
+        Assert(change.ShouldRetry(.26,2560,1440,false),"correct desktop-sized window");
+        Assert(!change.ShouldRetry(.27,1920,1080,false) && !change.Ready,"restart stability check");
+        Assert(!change.ShouldRetry(.45,1920,1080,false) && change.Ready,"stable window can be kept");
+        Assert(!change.ShouldRetry(.5,1920,1080,true) && !change.Ready,"reject wrong mode");
+        Assert(change.ShouldRetry(.8,1920,1080,true),"retry mode");
+        Assert(!change.ShouldRetry(1.4,1920,1080,true) && change.Failed,"bounded retries");
+        Assert(!change.ShouldRetry(4,1920,1080,false) && !change.Ready,"late resize");
+        Assert(!change.ShouldRetry(4.2,1920,1080,false) && change.Ready && !change.Failed,"late recovery");
         Console.WriteLine("REMIX DISPLAY PASS");
         var stream = new InputStream();
         var writer = new Output();
