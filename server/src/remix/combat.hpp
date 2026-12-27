@@ -7,14 +7,18 @@ namespace ac::remix {
 
 constexpr int kRewind = kHz / 5;
 struct History {
-  struct Pose { Tick time = 0; Vec at{}; };
+  struct Pose { Tick time = 0; Vec at{}; float height = 0; };
   std::array<Pose, kRewind + 1> samples{};
-  void record(Tick now, Vec at) { samples[now % samples.size()] = {now, at}; }
-  Vec rewind(Tick now, Tick seen, Vec fallback) const {
+  void record(Tick now, Vec at, float height = 0) { samples[now % samples.size()] = {now, at, height}; }
+  Pose past(Tick now, Tick seen, Vec at, float height = 0) const {
+    const Pose fallback{now, at, height};
     if (seen == 0 || seen >= now) return fallback;
     const Tick when = now - std::min<Tick>(now - seen, kRewind);
     const auto& p = samples[when % samples.size()];
-    return p.time == when ? p.at : fallback;
+    return p.time == when ? p : fallback;
+  }
+  Vec rewind(Tick now, Tick seen, Vec fallback) const {
+    return past(now, seen, fallback).at;
   }
 };
 enum class Breed { Wool, Ram, Runner, Tank, Spitter, Boss };
@@ -26,7 +30,8 @@ struct Sheep {
   int hp = 80, maxHp = 80;
   float radius = .64f, speed = 2.4f;
   int elite = 0, timer = 0, cooldown = 0, slow = 0, burn = 0, mark = 0;
-  int killer = -1, flashes = 0;
+  int killer = -1, flashes = 0, freeze = 0, burnOwner = -1;
+  Tick rammed = 0;
   bool shielded = false, escort = false;
   int bounce = 0;
   Intent state = Intent::Chase;
@@ -40,6 +45,9 @@ struct Tuning {
   int dashCooldown = kDashCooldown, dashTicks = kDashTicks, rageTicks = 8 * kHz;
   int chain = 0, burn = 0, slow = 0, pierce = 0, heal = 0, onDash = 0;
   std::array<int, 3> capacity{12, 30, 6};
+  std::array<float, 3> gunDamage{1,1,1}, interval{1,1,1}, reloadTime{1,1,1}, dispersion{1,1,1};
+  bool quickDraw = false, opening = false, extend = false, kindle = false;
+  bool focus = false, mark = false, refund = false, switchPower = false, exploit = false;
 };
 struct Hit {
   int id = 0, amount = 0;
@@ -56,7 +64,8 @@ struct Fighter {
   float yaw = 0, pitch = 0;
   int hp = 100, maxHp = 100, shield = 0;
   int dash = 0, dashLock = 0, immune = 0, rage = 0, fury = 0;
-  int air = 0;
+  int air = 0, owner = -1, refundHits = 0;
+  bool aimed = false, switched = false;
   float height = 0;
   int gun = 1, reload = 0, cooldown = 0, shots = 0, hits = 0, damage = 0, kills = 0;
   std::array<int, 3> ammo{}, reserve{};
@@ -69,6 +78,7 @@ struct Fighter {
   void walk(const Controls& input, const Arena& arena, float speedScale = 1);
   std::optional<Shot> step(Tick now, const Controls& input, const Arena& arena,
                            std::span<Sheep> herd, float speedScale = 1);
+  void reward();
   void hurt(Sheep& sheep, int amount, bool critical, Shot& report);
  private:
   Shot shoot(Tick now, const Action& action, const Arena& arena, std::span<Sheep> herd);

@@ -64,9 +64,9 @@ void Run::begin() {
   route = stage = played = score = 0;
   wave = 1;
   team = people();
-  for (auto& p : players) {
-    p.body = Fighter{};
-    p.cards = 0;
+  for (int i = 0; i < 4; ++i) {
+    auto& p = players[i];
+    p.equip(i);
     p.selfSave = true;
     p.wantsOut = false;
     p.rescues = p.toolLock = p.pingLock = 0;
@@ -106,7 +106,7 @@ void Run::load() {
     auto& p = players[i];
     auto& f = p.body;
     f.at = {team == 1 ? 0.f : static_cast<float>(i * 2 - 3), -16};
-    p.wantsOut = false;
+    p.wantsOut = p.endured = f.switched = false;
     f.history = History{};
     f.yaw = f.pitch = 0;
     f.hp = std::min(f.maxHp, std::max(35, f.hp + (stage > 0 ? 30 : 0)));
@@ -117,6 +117,7 @@ void Run::load() {
     for (int g = 0; g < 3; ++g) {
       f.ammo[g] = f.tune.capacity[g];
       f.reserve[g] = kWeapons[g].reserve;
+      if (p.contract == 2 && g != 0) f.reserve[g] /= 2;
     }
   }
 }
@@ -153,6 +154,7 @@ void Run::fight() {
   if (bossRound()) spawn(Breed::Boss, {0, 16});
 }
 void Run::complete() {
+  rewardStage();
   if (mode == Mode::Endless) {
     score += 500 * team;
     ++wave;
@@ -198,11 +200,21 @@ void Run::apply(int slot, int card) {
     case 7: t.onDash = 12; break;
     case 8: t.pierce = 1; break;
     case 9: t.slow = 60; break;
+    case 10: t.opening = true; break;
+    case 11: t.extend = true; break;
+    case 12: t.kindle = true; break;
+    case 14: t.focus = true; break;
+    case 16: t.mark = true; break;
+    case 18: t.refund = true; f.refundHits = 0; break;
+    case 19: t.switchPower = true; break;
+    case 20: t.exploit = true; break;
+    // Rescue, dash, tool and defensive effects are read at the event site.
   }
 }
 void Run::action(int slot, const Action& a) {
   auto& p = players[slot];
   if (!p.online || a.phase != epoch) return;
+  if (phase == Phase::Lobby && a.op == Op::Loadout) p.configure(a.value);
   if (phase == Phase::Lobby && a.op == Op::Ready) p.ready = a.value != 0;
   if (phase == Phase::Loading && a.op == Op::Loaded) p.loaded = true;
   if (phase == Phase::Draft && a.op == Op::Pick && p.choice < 0 && a.value < 3 && a.value >= 0)
@@ -228,15 +240,10 @@ void Run::action(int slot, const Action& a) {
     pingOwner = slot;
     event(Fx::Ping, slot, ping);
   } else if (a.op == Op::Tool && !p.toolLock) {
-    p.toolLock = 18 * kHz;
-    for (auto& other : players) {
-      auto& body = other.body;
-      if (other.present && body.hp > 0 && (body.at - f.at).len() <= 7.f)
-        body.hp = std::min(body.maxHp, body.hp + 38);
-    }
-    event(Fx::Tool, slot, f.at);
+    useTool(slot);
   } else if (f.press(a)) {
     if (a.op == Op::Dash) {
+      if (p.card(22)) f.rage = std::min(100, f.rage + 10);
       if (map == 5) { f.air = 48; f.force = f.force + f.dashDir * 3.8f; }
       event(Fx::Dodge, slot, f.at, f.dashDir);
     }
@@ -249,11 +256,13 @@ void Run::wound(int slot, int damage, Vec source, Vec impulse) {
   if (f.hp <= 0 || f.immune > 0) return;
   constexpr float harm[] = {.60f, 1.f, 1.35f, 1.74f};
   damage = static_cast<int>(std::lround(static_cast<float>(damage) * harm[difficulty]));
+  if (p.card(23)) damage = (damage * 4 + 2) / 5;
   const int absorbed = std::min(damage, f.shield);
   f.shield -= absorbed;
   f.hp = std::max(0, f.hp - (damage - absorbed));
   p.lastHit = 18;
   f.immune = 25;
+  if (!f.hp && p.card(17) && !p.endured) { f.hp = 1; f.immune = 2 * kHz; p.endured = true; }
   f.force = f.force + impulse;
   event(Fx::Damage, slot, source, f.at, damage - absorbed);
 }
@@ -270,9 +279,10 @@ void Run::rescue(int slot) {
   }
   if (target != p.target || target == -1) p.revive = 0;
   p.target = target;
-  if (target == -1 || ++p.revive < 3 * kHz) return;
+  if (target == -1 || ++p.revive < p.rescueTicks()) return;
   auto& down = players[target].body;
   down.hp = down.maxHp / 2;
+  if (p.card(13)) down.shield = std::min(100, down.shield + 25);
   down.immune = 150;
   if (slot == target) p.selfSave = false;
   ++p.rescues;
@@ -290,7 +300,9 @@ void Run::playerStep(int slot) {
   if (frozen(f.at)) {
     f.force = f.force * .98f + p.input.controls.direction() * .62f;
   }
+  const bool dashing = f.dash > 0 && f.hp > 0;
   auto shot = f.step(now, p.input.controls, arena(), herd, frozen(f.at) ? .46f : 1.f);
+  if (dashing) ram(slot);
   if (!shot) return;
   event(Fx::Shot, slot, shot->start, shot->end, shot->weapon);
   for (const auto& h : shot->hits) {
@@ -378,7 +390,7 @@ void Run::endless() {
   if (incident==3 && elapsed%(9*kHz)==1)
     for (auto& p:players) if (p.online) {
       p.body.rage=100;
-      p.body.reserve[1]+=30;
+      p.stock(30,0);
       event(Fx::Pickup,host,p.body.at);
     }
 }

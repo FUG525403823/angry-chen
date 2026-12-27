@@ -4,7 +4,7 @@ using V = UnityEngine.Vector3;
 
 namespace Ac.Remix
 {
-    internal sealed class Flock
+    internal sealed partial class Flock
     {
         public readonly Transform Root;
         readonly Transform body, head, legsA, legsB, shadow, cue, dizzy;
@@ -188,8 +188,10 @@ namespace Ac.Remix
             Root.rotation=Quaternion.Slerp(Root.rotation,r,blend);
             float scale = s.Radius/.7f;
             Root.localScale=V.one*scale;
-            bool wind=s.Intent==Intent.Windup, dazed=s.Intent==Intent.Dizzy;
-            float stride=hero?.21f:dazed?0:wind?.45f:1;
+            Trait(s.Elite,t);
+            bool frozen=(s.Flags&64)!=0;
+            bool wind=!frozen && s.Intent==Intent.Windup, dazed=s.Intent==Intent.Dizzy;
+            float stride=hero?.21f:dazed||frozen?0:wind?.45f:1;
             float cycle=t*(hero?3:wind?39:s.Intent==Intent.Rush?26:13)+s.Id*.31f;
             float kick=Mathf.Sin(cycle)*stride;
             body.localPosition=At(0,.78f+Mathf.Abs(kick)*.108f-(wind?.14f:0),0);
@@ -202,11 +204,11 @@ namespace Ac.Remix
             if (wind) cue.localScale=At(1,1,Mathf.Min(27,kind==Breed.Boss?26:15)/scale);
             dizzy.gameObject.SetActive(dazed);
             if (dazed) dizzy.localRotation=Quaternion.Euler(0,t*127,0);
-            int tone=(s.Flags&16)!=0?4:(s.Flags&1)!=0 ? 1 : wind ? 2 : (s.Flags&2)!=0 ? 3 : 0;
+            int tone=(s.Flags&16)!=0?4:(s.Flags&1)!=0 ? 1 : wind ? 2 : (s.Flags&66)!=0 ? 3 : (s.Flags&4)!=0?2:s.Elite>0?5:0;
             if (tone!=lastTone) {
                 lastTone=tone;
                 tint.SetColor("_BaseColor",tone==1?new Color(1.9f,1.51f,1.4f):tone==2?new Color(1.45f,.62f,.48f):
-                    tone==3?new Color(.47f,1.2f,1.5f):tone==4?new Color(.28f,.66f,1.64f):Color.white);
+                    tone==3?new Color(.47f,1.2f,1.5f):tone==4?new Color(.28f,.66f,1.64f):tone==5?new Color(1.52f,.92f,.49f):Color.white);
                 foreach(var mr in renderers) mr.SetPropertyBlock(tint);
             }
         }

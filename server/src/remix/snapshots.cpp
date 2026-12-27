@@ -30,6 +30,8 @@ void member(Writer& w, const Member& p) {
   w.u16(p.rescues); w.u8(p.revive); w.u8(p.target + 1);
   w.u8(p.tool); w.u16(p.toolLock); w.u8(p.lastHit);
   w.u32(p.cards);
+  w.u8(p.mods); w.u8(p.contract); w.u8(p.relics); w.u8(p.lastRelic + 1);
+  w.u32(p.bonus); w.u8(p.skin); w.u8(p.title);
   w.u8(p.choice + 1); w.u8(p.vote + 1);
   for (int card : p.offer) w.u8(card);
   w.fixed(f.tune.speed); w.u8(f.tune.dashTicks); w.u16(f.tune.dashCooldown);
@@ -65,8 +67,8 @@ Writer herdPacket(const Run& r, Token key) {
   for (const auto& s : r.herd) {
     w.u32(s.id); w.u8(static_cast<int>(s.breed)); w.u8(static_cast<int>(s.state));
     w.pos(s.at); w.fixed(s.heading.yaw()); w.fixed(s.radius);
-    w.u32(s.hp); w.u32(s.maxHp); w.u8(s.elite); w.u16(s.timer);
-    w.u8((s.flashes > 0) | ((s.slow > 0) << 1) | ((s.burn > 0) << 2) | ((s.mark > 0) << 3) | (s.shielded << 4) | (s.escort << 5));
+    w.u32(std::max(0, s.hp)); w.u32(s.maxHp); w.u8(s.elite); w.u16(s.timer);
+    w.u8((s.flashes > 0) | ((s.slow > 0) << 1) | ((s.burn > 0) << 2) | ((s.mark > 0) << 3) | (s.shielded << 4) | (s.escort << 5) | ((s.freeze > 0) << 6));
   }
   return w;
 }

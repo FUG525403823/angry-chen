@@ -13,7 +13,7 @@ namespace Ac.Remix
         public const int Ink = 0x182037, Cream = 0xfff3cf, Red = 0xf74640, Gold = 0xffbb24;
         public const int Mint = 0x44f2c0, Steel = 0x3f5373, Brown = 0x783d38;
         public static Color32 C(int color) => new Color32((byte)(color >> 16), (byte)(color >> 8),
-            (byte)color, (byte)(color > 0xffffff ? 0 : 255));
+            (byte)color, (byte)(color >> 24 == 0 ? 255 : color >> 24 == 1 ? 0 : color >> 24 == 2 ? 192 : color >> 24 == 3 ? 120 : 60));
         public static int Lit(int color) => color | 0x1000000;
         public static V XZ(Point p, float y = 0) => new V(p.X, y, p.Z);
         public static V Radius(float angle, float radius) => Quaternion.Euler(0, angle, 0) * V.forward * radius;

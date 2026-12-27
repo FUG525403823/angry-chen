@@ -62,8 +62,10 @@ namespace Ac.Editor
             var generatedBootScene = scenes.Length == 0;
             var result = BuildResult.Unknown;
             var errors = 0;
+            var originalProductName = PlayerSettings.productName;
             try
             {
+                PlayerSettings.productName = "陈sir Vs 羊问界";
                 // C01 尚未交付场景资产，首次构建用一个临时空场景充当引导场景，构建结束即从工程删除。
                 if (generatedBootScene) scenes = new[] { CreateBootScene() };
                 Directory.CreateDirectory(Path.GetDirectoryName(exePath));
@@ -79,6 +81,7 @@ namespace Ac.Editor
             }
             finally
             {
+                PlayerSettings.productName = originalProductName;
                 if (generatedBootScene) AssetDatabase.DeleteAsset(BootSceneFolder);
             }
 

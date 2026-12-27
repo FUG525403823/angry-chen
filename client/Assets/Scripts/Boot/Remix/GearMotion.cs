@@ -1,0 +1,141 @@
+using UnityEngine;
+using V = UnityEngine.Vector3;
+using static Ac.Remix.Art;
+
+namespace Ac.Remix
+{
+    internal sealed partial class GearMesh
+    {
+        void Mechanism(int gun,int mod) {
+            if(gun==0) {
+                Hull(Quiet,(-91,20,4,43,6),(-80,29,3,57,9),(118,29,3,57,9),(164,23,7,51,9));
+                Hull(trim,(-76,25,12,58,8),(-66,31,8,61,10),(110,31,8,61,9),(145,27,9,52,9));
+                Hull(coat,(-99,23,11,47,7),(-86,32,5,61,10),(-31,32,5,61,10),(-12,26,12,58,6));
+                Plate(31,2,coat,(-19,10),(-8,37),(42,37),(52,10));
+                for(int i=0;i<6;i++) Rib(32,33,-76+8*i,3,38,4,Dark,19);
+                for(int i=0;i<4;i++) Rib(31,27,61+14*i,4,22,8,Void,-21);
+                PinAt(33,21,3);
+                Box(0,60,9,29,5,195,Steel,2);
+                Box(0,64,32,26,4,72,Deep,1);
+                Box(0,67,35,17,3,43,Brass,1);
+                Box(0,31,-99,32,33,6,Dark,3);
+                Box(0,31,-102,21,14,2,Deep);
+                Box(0,32,-104,15,3,2,Glass);
+                Box(0,65,-65,53,11,32,Dark,3);
+                for(int side=-1;side<=1;side+=2) {
+                    Box(20*side,78,-68,15,21,26,Quiet,3);
+                    Lathe(81,-83,-80,4,4,Glass,20*side);
+                }
+                Box(0,73,137,14,21,24,Quiet,3); Box(0,83,137,9,7,12,Heat,2);
+                if(mod==3) Rib(29,51,-74,14,22,43,Brass);
+            } else if(gun==1) {
+                Box(0,35,-81,73,13,18,Steel,3);
+                Rib(38,32,-80,22,26,21,Dark);
+                Rib(40,33,-91,9,8,3,Glass);
+                Box(0,32,-93,35,13,5,Deep,1);
+                Box(0,32,-96,21,3,2,Heat);
+                Box(-47,9,-5,17,10,23,Brass,3);
+                Box(-59,9,-5,10,18,25,Dark,3);
+                for(int i=0;i<3;i++) Box(-64,9,-11+i*6,3,12,3,Pin);
+            } else {
+                Hull(coat,(151,38,-55,-9,11),(171,51,-66,4,12),(299,51,-66,4,13),(318,37,-48,-2,10));
+                for(int j=0;j<9;++j) Box(0,-35,179+14*j,106,67,10,Rubber,4);
+                Rib(52,-18,234,6,14,98,Dark);
+                Rib(55,-18,234,3,6,80,trim);
+                Rib(54,-28,173,5,53,13,Brass);
+            }
+        }
+        void Feed(int gun,int mod) {
+            if(gun==1) {
+                if(mod==3) {
+                    Box(0,-91,104,52,80,69,Quiet,6);
+                    Tube(P(-73,-128,106),P(73,-128,106),65,65,Dark,28);
+                    for(int k=-1;k<=1;k+=2) {
+                        Tube(P(65*k,-128,106),P(74*k,-128,106),64,64,coat,28);
+                        Tube(P(74*k,-128,106),P(79*k,-128,106),48,48,Quiet,28);
+                        Tube(P(79*k,-128,106),P(81*k,-128,106),22,22,Brass,16);
+                        Tube(P(81*k,-128,106),P(83*k,-128,106),11,11,Deep,12);
+                    }
+                } else {
+                    Box(0,-115,116,51,133,65,Dark,6,-13);
+                    Rib(25,-119,117,4,96,45,Steel,-13);
+                    for(int i=0;i<3;i++) Rib(27,-118,103+i*15,3,80,6,Rubber,-13);
+                    Box(0,-161,127,55,17,69,coat,4,-13);
+                    Box(0,-181,132,59,23,75,Rubber,5,-13);
+                    Box(0,-72,107,53,7,67,Brass,2,-13);
+                }
+            } else if(gun==0) {
+                Box(0,-109,-46,34,86,36,Dark,5,17);
+                if(mod==2) Box(0,-161,-61,42,63,49,Steel,4,17);
+                Box(0,mod==2?-189:-148,mod==2?-70:-58,53,15,63,coat,4,17);
+                Box(0,mod==2?-197:-155,mod==2?-72:-60,52,9,63,Dark,3,17);
+            } else {
+                Lathe(-47,85,156,12,12,0xe7382a);
+                Lathe(-47,78,91,13,13,Brass);
+            }
+        }
+        void Sleeve(V wrist,V fore,V elbow) {
+            V axis=(elbow-fore).normalized;
+            Tube(fore,elbow,60,84,0x42d4158);
+            Tube(fore,fore+axis*.046f,65,68,0x43e5867);
+            Tube(fore+axis*.047f,fore+axis*.065f,64,70,Deep);
+            Tube(fore+axis*.052f,fore+axis*.060f,70,70,coat);
+            Tube(wrist,fore,43,57,Rubber);
+            for(int i=0;i<5;i++) {
+                V start=V.Lerp(wrist,fore,.18f+i*.15f);
+                Tube(start,start+axis*.006f,48+i*2,49+i*2,Quiet);
+            }
+            Tube(fore-axis*.016f,fore,62,58,Dark);
+            Tube(fore-axis*.011f,fore-axis*.006f,63,63,trim);
+        }
+        void StrongHand(int gun)
+        {
+            float y=gun==0?-76:-88;
+            Sleeve(P(41,y-41,-71),P(100,y-107,-169),P(254,-303,-365));
+            a.Ball(P(32,y-4,-46),P(38,45,44),Rubber,15,8);
+            a.Ball(P(-11,y+18,-54),P(31,23,30),Rubber,10,7,-17);
+            Link(P(17,y+6,-64),P(-33,y+21,-30),33,26,Rubber,7);
+            Link(P(-32,y+22,-32),P(-29,y+31,-4),25,22,Quiet,6);
+            for(int i=0;i<3;i++) {
+                float h=y+7-i*17,z=-15-i*4;
+                Link(P(28,h,z),P(-9,h,z+15),20,17,Rubber,6);
+                Link(P(-8,h,z+15),P(-30,h,z),18,15,Quiet,5);
+                a.Round(P(-10,h,z+11),.009f,Quiet,9);
+            }
+            Link(P(32,y+21,-31),P(22,y+30,33),19,17,Quiet,6);
+            Link(P(22,y+30,33),P(4,y+34,31),17,17,Deep,5);
+        }
+        void SupportArm(int gun)
+        {
+            float x=gun==0?-20:gun==2?-64:-51;
+            float y=gun==0?-98:gun==2?-55:-43;
+            float z=gun==0?-19:gun==2?254:231;
+            V wrist=P(x-21,y-34,z-28);
+            V fore=P(x-91,y-113,z-137);
+            Sleeve(wrist,fore,P(-369,-321,-149));
+            var axis=(fore-wrist).normalized;
+            Tube(wrist+axis*.038f,wrist+axis*.087f,56,57,Deep);
+            Tube(wrist+axis*.049f,wrist+axis*.079f,57,57,Steel);
+            V badge=wrist+axis*.065f+P(-24,39,-17);
+            a.Box(badge,P(58,24,54),Dark,.008f,-18,38,29);
+            a.Box(badge+P(-6,11,-2),P(50,7,44),Pin,.003f,-18,38,29);
+            a.Box(badge+P(-8,15,-3),P(43,5,40),Deep,.002f,-18,38,29);
+            for(int i=0;i<3;i++) a.Box(badge+P(-16+i*7,14+i*4,1-i*6),P(5,4,21),i==2?Heat:Glass,.001f,-18,38,29);
+            a.Ball(P(x,y-7,z),P(34,41,59),Rubber,15,10,9);
+            a.Ball(P(x-23,y+1,z-1),P(14,26,45),Quiet,12,8,10);
+            for(int k=0;k<3;k++) Box(x-35,y,z-18+k*16,6,33,9,Dark,2,16);
+            Box(x-38,y+3,z+5,3,6,34,coat,1);
+            Link(P(x-14,y+10,z-31),P(x-8,y+45,z+1),27,27,Rubber,8);
+            Link(P(x-8,y+45,z-1),P(x+2,y+46,z+30),24,25,Quiet,8);
+            a.Ball(P(x-6,y+43,z+1),P(14,15,14),Quiet,10,8);
+            Link(P(x-19,y+41,z+10),P(x-13,y+42,z+26),8,12,Dark,2);
+            for(int j=0;j<4;j++) {
+                float u=z-16+j*20;
+                var p=P(x+5,y-22,u);var q=P(3,y-33,u);var t=P(-x-11,y-17,u+2);
+                Link(p,q,17,21,Rubber,5);
+                Link(q,t,16,20,Quiet,5);
+                Link(t,t+P(4,25,2),17,16,Deep,5);
+            }
+        }
+    }
+}

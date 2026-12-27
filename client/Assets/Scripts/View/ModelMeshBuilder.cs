@@ -112,7 +112,7 @@ namespace Ac.View
         {
             var cross = Vector3.Cross(b - a, c - a);
             // Vector3.normalized zeros vectors below 1e-5: valid millimeter-scale bevels are smaller.
-            return cross / Mathf.Sqrt(cross.sqrMagnitude);
+            return cross.sqrMagnitude > 1e-28f ? cross / Mathf.Sqrt(cross.sqrMagnitude) : Vector3.up;
         }
 
         public Mesh Finish(string name)

@@ -64,8 +64,22 @@ d.maps.forEach((m, i) => {
 cpp = cpp.replace('#MAP_HEADER#','').replace('#include <array>', '#include "remix/geometry.hpp"\n#include <array>');
 cpp += 'inline constexpr std::array<MapInfo, '+d.maps.length+'> kMaps{{\n'+maps+'}};\n';
 cs += '    };\n';
-cpp += 'inline constexpr int kCards = '+d.cards.length+';\n';
-cs += '    public static readonly string[][] Cards = {\n'+d.cards.map(c => '        new[] { '+c.map(x=>JSON.stringify(x)).join(', ')+' },\n').join('')+'    };\n';
+const sizes = {cards:24, mods:9, relics:6, contracts:7, tools:3, elites:6};
+assert.equal(d.maps.length, 6);
+const themes = new Map();
+for (const c of d.cards) themes.set(c[2], (themes.get(c[2]) || 0) + 1);
+assert.deepEqual([...themes.values()], [6,6,6,6]);
+for (const [key, count] of Object.entries(sizes)) {
+  const rows = d[key];
+  assert.equal(rows.length, count, key);
+  assert.equal(new Set(rows.map(c=>c[0])).size,count);
+  for (const r of rows) {
+    assert.equal(r.length, key === 'cards' ? 3 : 2);
+    assert(r.every(x=>typeof x === 'string' && x.trim().length));
+  }
+  cpp += 'inline constexpr int k'+cap(key)+' = '+count+';\n';
+  cs += '    public static readonly string[][] '+cap(key)+' = {\n'+rows.map(c => '        new[] { '+c.map(x=>JSON.stringify(x)).join(', ')+' },\n').join('')+'    };\n';
+}
 function emit(file, body) {
   if (process.argv.includes('--check')) {
     assert.equal(fs.readFileSync(file,'utf8').replaceAll('\r\n','\n'), body, 'stale '+file);

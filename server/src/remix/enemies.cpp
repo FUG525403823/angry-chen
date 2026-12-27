@@ -38,10 +38,14 @@ void Run::spawn(Breed breed, Vec position) {
   const float waveBonus=mode==Mode::Endless ? .018f*static_cast<float>(std::min(30,wave-1)) : 0.f;
   s.speed *= pace[difficulty] + waveBonus*.38f;
   hp=static_cast<int>(std::lround(static_cast<float>(hp)*(vitality[difficulty]+waveBonus)));
-  if (mode==Mode::Endless && wave%3==0 && !s.boss() && spawned%7==0) {
-    s.elite=1;
-    hp=hp*2;
-    s.speed*=1.16f;
+  const bool waveElite = mode == Mode::Endless && wave%3 == 0 && spawned%7 == 0;
+  const bool fieldElite = mode != Mode::Endless &&
+      ((difficulty >= 2 && spawned % (difficulty == 2 ? 10 : 6) == 4) ||
+       (mode == Mode::Tour && stage >= 2 && spawned % 17 == 7));
+  if (!s.boss() && (waveElite || fieldElite)) {
+    s.elite = 1 + ((waveElite ? wave / 3 - 1 + spawned / 7 : map + stage + s.id) % kElites);
+    hp = hp * (s.elite == 1 ? 20 : 16) / 10;
+    if (s.elite == 1) s.speed *= 1.35f;
   }
   s.hp = s.maxHp = hp;
   if (s.boss()) bossHp = bossMax = hp;
@@ -175,12 +179,24 @@ void Run::enemies() {
     if (s.flashes) --s.flashes;
     if (s.slow) --s.slow;
     if (s.mark) --s.mark;
-    if (s.burn && --s.burn % 20 == 0 && !s.shielded) s.hp -= 12;
+    if (s.burn && --s.burn % 20 == 0 && !s.shielded && s.hp > 0) {
+      const int damage = std::min(s.hp, s.elite == 3 ? 6 : 12);
+      s.hp -= damage;
+      if (s.burnOwner >= 0 && players[s.burnOwner].present) {
+        auto& f = players[s.burnOwner].body;
+        f.damage += damage;
+        if (!s.hp) { s.killer = s.burnOwner; f.reward(); }
+      }
+    }
     if (s.hp <= 0) continue;
     s.at = arena().move(s.at, s.impulse * (1.f / kHz), s.radius);
     s.impulse = s.impulse * .84f;
     const int index = nearest(s.at);
-    if (index >= 0) attack(s, index);
+    if (s.freeze) --s.freeze;
+    else if (index >= 0) {
+      if (s.elite) eliteStep(s, index);
+      attack(s, index);
+    }
     if (map == 0) {
       for (const auto& b : layout().boxes) {
         if (b.material != 2 || std::abs(s.at.x - b.center.x) > s.radius + .8f ||
@@ -196,7 +212,9 @@ void Run::enemies() {
     if (s.boss()) bossHp = std::max(0, s.hp);
     if (s.hp <= 0) {
       ++slain;
-      score += s.boss() ? 2500 : 100;
+      score += s.boss() ? 2500 : s.elite ? 220 : 100;
+      if (s.elite == 2 && hazards.size() < 24)
+        hazards.push_back({7, s.at, {}, 3.5f, 12, 52, 21});
       event(Fx::Pulse, std::max(0, s.killer), s.at, {}, s.id, s.boss() ? 1 : 0);
     }
   }
@@ -215,8 +233,7 @@ void Run::regroup() {
         event(Fx::Crash, host, s.at);
       }
       for (auto& p : players) if (p.present) {
-        p.body.reserve[1] += 60;
-        p.body.reserve[2] += 12;
+        p.stock(60,12);
         if (p.body.hp > 0) p.body.hp = std::min(p.body.maxHp, p.body.hp + 15);
         p.body.shield = std::min(100, p.body.shield + 10);
       }

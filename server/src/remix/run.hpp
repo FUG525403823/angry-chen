@@ -31,6 +31,17 @@ struct Member {
   int choice = -1, vote = -1, revive = 0, target = -1, rescues = 0;
   int tool = 0, toolLock = 0, pingLock = 0, lastHit = 0;
   std::uint32_t cards = 0;
+  int contract = 0, mods = 0, relics = 0, lastRelic = -1, bonus = 0;
+  int skin = 0, title = 0;
+  bool endured = false;
+  int mod(int gun) const { return (mods >> (gun * 2)) & 3; }
+  bool card(int i) const { return (cards & (1u << i)) != 0; }
+  bool relic(int i) const { return (relics & (1 << i)) != 0; }
+  int rescueTicks() const { return (card(13) ? 2 : 3) * kHz; }
+  void configure(int option);
+  void equip(int slot);
+  void discover(int relic);
+  void stock(int rifle, int shell);
 };
 struct Hazard {
   int kind = 0;
@@ -83,6 +94,11 @@ struct Run {
   void step();
   void playerStep(int slot);
   void rescue(int slot);
+  void rewardStage();
+  void useTool(int slot);
+  void ram(int slot);
+  void eliteStep(Sheep& s, int target);
+  void impact(int slot, Sheep& s, int damage);
   void wound(int slot, int damage, Vec source, Vec impulse = {});
   void event(Fx kind, int slot, Vec at, Vec dest = {}, int amount = 0, int flags = 0);
   void spawn(Breed breed, Vec position);

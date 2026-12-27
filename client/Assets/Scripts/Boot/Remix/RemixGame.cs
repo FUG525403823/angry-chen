@@ -6,7 +6,7 @@ using V = UnityEngine.Vector3;
 
 namespace Ac.Remix
 {
-    internal enum Page { Home, Network, Connect, Lobby, Load, Battle, Cards, Vote, End, Pause, Settings, Library, Select }
+    internal enum Page { Home, Network, Connect, Lobby, Load, Battle, Cards, Vote, End, Pause, Settings, Library, Select, Gear }
     internal sealed partial class RemixGame : MonoBehaviour
     {
         public static string Arg(string name)
@@ -53,6 +53,7 @@ namespace Ac.Remix
         void Start()
         {
             LoadSound();
+            ReadCareer();
             Application.runInBackground = true;
             QualitySettings.vSyncCount = 0;
             var pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as
@@ -108,7 +109,7 @@ namespace Ac.Remix
         {
             session?.Dispose(); session=null;
             launcher?.Dispose(); launcher=null;
-            shownEpoch=0;
+            shownEpoch=trackedRun=recordedRun=0;
         }
         public void Leave(string reason=null)
         {
@@ -155,6 +156,8 @@ namespace Ac.Remix
             {
                 if (page==Page.Pause) Resume();
                 else if (page==Page.Settings) ExitSettings();
+                else if (page==Page.Gear) CloseGear();
+                else if (page==Page.Library) Show(Page.Home);
                 else if (page==Page.Network || page==Page.Select) Show(Page.Home);
                 else if (page==Page.Connect || page==Page.Lobby || page==Page.End) Leave();
             }
@@ -167,10 +170,12 @@ namespace Ac.Remix
         void Transition(State s)
         {
             shownEpoch=s.Epoch;
+            Track(s);
             Debug.Log("[remix] phase="+s.Phase+" instance="+s.Instance+" stage="+s.Stage+" map="+s.Map+" goal="+s.Goal);
             switch(s.Phase)
             {
                 case Phase.Lobby:
+                    SubmitGear();
                     Show(Page.Lobby);
                     if(Solo) Press(Op.Ready,1);
                     break;
@@ -179,9 +184,17 @@ namespace Ac.Remix
                     if (scenery.Map!=s.Map) { scenery.Dispose(); scenery=new Scenery(transform,s.Map); }
                     pose=new Sample();
                     Show(Page.Load);
+                    weapon.Ready(session.Me);
                     Press(Op.Loaded);
                     break;
                 case Phase.Fight:
+                    if(Testing) {
+                        var self=session.Me;
+                        bool same=self.Mods==Record.mods && self.Tool==Record.tool && self.Contract==Record.contract &&
+                            self.Skin==Record.skin && self.Title==Record.title;
+                        Debug.Log("[proof] loadout="+same+" cards="+self.Cards+" relics="+self.Relics+" contract="+self.Contract);
+                        if(!same) { Debug.LogError("[proof] loadout drift"); Application.Quit(4); }
+                    }
                     Show(Page.Battle);
                     break;
                 case Phase.Draft: Show(Page.Cards); break;

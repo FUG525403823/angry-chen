@@ -124,6 +124,7 @@ namespace Ac.Remix
             }
             if (Input.GetMouseButton(0)) pose.Held|=Held.Automatic;
             if (Input.GetMouseButtonDown(2)) Press(Op.Ping);
+            if (Down(KeyCode.V)) weapon.Inspect();
             if (Down(KeyCode.R)) Press(Op.Reload);
             if (Down(KeyCode.F)) Press(Op.Rage);
             if (Down(KeyCode.G)) Press(Op.Tool);
@@ -224,6 +225,7 @@ namespace Ac.Remix
             for(int i=0;i<h.Count;i++)
             {
                 var row=h.Rows[i];
+                if(row.Elite>0) runFoes|=1<<(row.Elite-1);
                 if (!sheep.TryGetValue(row.Id,out var model)) {
                     var q=pool[(int)row.Breed];
                     model=q.Count==0 ? new Flock(actors,row.Breed,scenery.Map) : q.Pop();

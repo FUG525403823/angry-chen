@@ -1,0 +1,182 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Ac.Remix
+{
+    internal enum Icon
+    {
+        Heart, Shield, Med, Dash, Rage, Snow, Crate, Pistol, Rifle, Scatter, Crosshair, Star,
+        Sheep, Crown, Truck, Exit, Down, Space, Clock, Gear, Play, Team, Map, Book, Bolt,
+        ShieldBreak, Stack, Spark, Warning, Horns, Tick, Skull, Target, Reload, Speaker, Flag
+    }
+
+    // Single-draw vector pictograms. Coordinates are in a 100-unit square, Y down.
+    internal sealed class Emblem : MaskableGraphic
+    {
+        Icon icon;
+        VertexHelper mesh;
+        float scale;
+        Color32 fill;
+        public Icon Shape {
+            get => icon;
+            set { if(icon==value) return; icon=value; SetVerticesDirty(); }
+        }
+        Vector3 P(float x,float y) => new Vector3((x-50)*scale,(50-y)*scale);
+        void Q(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
+        {
+            int i=mesh.currentVertCount;
+            mesh.AddVert(a,fill,Vector2.zero); mesh.AddVert(b,fill,Vector2.zero);
+            mesh.AddVert(c,fill,Vector2.zero); mesh.AddVert(d,fill,Vector2.zero);
+            mesh.AddTriangle(i,i+1,i+2);
+            if(c!=d) mesh.AddTriangle(i,i+2,i+3);
+        }
+        void B(float x,float y,float w,float h,float skew=0)
+            => Q(P(x+skew,y),P(x+w+skew,y),P(x+w,y+h),P(x,y+h));
+        void T(float x,float y,float a,float b,float u,float v)
+            => Q(P(x,y),P(a,b),P(u,v),P(u,v));
+        void L(float x,float y,float a,float b,float w)
+        {
+            var start=P(x,y); var end=P(a,b);
+            var n=Vector3.Cross((end-start).normalized,Vector3.forward)*(scale*w*.5f);
+            Q(start-n,start+n,end+n,end-n);
+        }
+        void O(float x,float y,float r,float w=99,int n=30,float start=0,float angle=360)
+        {
+            var c=P(x,y);
+            float a=r*scale,b=Mathf.Max(0,(r-w)*scale);
+            var u=Ray(start);
+            for(int i=1;i<=n;i++) {
+                var v=Ray(start+angle*i/n);
+                Q(c+u*a,c+v*a,c+v*b,c+u*b); u=v;
+            }
+        }
+        static Vector3 Ray(float degrees)
+        {
+            float t=degrees*Mathf.Deg2Rad;
+            return new Vector3(Mathf.Sin(t),Mathf.Cos(t));
+        }
+        void Star(int tips,float r,float inner)
+        {
+            for(int i=0;i<tips;++i) {
+                var a=Ray((i-.5f)*360/tips)*inner*scale;
+                var b=Ray(i*360f/tips)*r*scale;
+                var c=Ray((i+.5f)*360/tips)*inner*scale;
+                Q(Vector3.zero,a,b,c);
+            }
+        }
+        protected override void OnPopulateMesh(VertexHelper helper)
+        {
+            mesh=helper; mesh.Clear(); fill=color;
+            scale=Mathf.Min(rectTransform.rect.width,rectTransform.rect.height)*.01f;
+            var ink=(Color32)Overlay.Dark;
+            switch(icon)
+            {
+                case Icon.Heart:
+                    O(31,35,22); O(69,35,22); T(13,47,87,47,50,89); B(31,33,38,19); break;
+                case Icon.Med:
+                    B(36,9,28,82); B(9,36,82,28); break;
+                case Icon.Shield: case Icon.ShieldBreak:
+                    T(8,23,50,5,92,23); B(9,22,82,29);
+                    Q(P(9,50),P(91,50),P(81,72),P(19,72)); T(19,72,81,72,50,96);
+                    fill=ink;
+                    if(icon==Icon.Shield) {
+                        Q(P(50,19),P(78,30),P(75,58),P(50,81));
+                    } else {
+                        B(26,37,14,64,21);B(42,0,17,59,24);
+                    }
+                    break;
+                case Icon.Dash:
+                    B(33,15,23,35,-23); B(70,15,23,35,-23);
+                    B(10,50,23,35,23); B(47,50,23,35,23);
+                    break;
+                case Icon.Rage: case Icon.Bolt:
+                    B(11,5,40,53,28);T(36,43,91,43,27,99);
+                    if(icon==Icon.Rage) { T(3,90,6,64,28,64); T(77,34,95,15,94,34); }
+                    break;
+                case Icon.Snow:
+                    for(int i=0;i<6;++i) {
+                        var d=Ray(i*60); var u=Ray(i*60+90);
+                        Vector3 At(float a,float b)=> (d*a+u*b)*scale;
+                        Q(At(0,-5),At(0,5),At(48,5),At(48,-5));
+                        Q(At(14,0),At(29,0),At(40,14),At(29,14));
+                        Q(At(14,0),At(29,0),At(40,-14),At(29,-14));
+                    }
+                    break;
+                case Icon.Crate:
+                    B(5,20,90,19); B(10,44,80,41);
+                    fill=ink; B(40,37,20,20); B(24,55,6,19); B(70,55,6,19); break;
+                case Icon.Pistol:
+                    B(6,19,78,26,5); B(11,40,52,10); B(3,48,24,35,9);
+                    B(38,50,23,10); B(55,42,7,15); B(17,14,13,8); B(81,22,14,15);
+                    fill=ink; B(16,23,6,16,4); B(27,23,6,16,4); break;
+                case Icon.Rifle:
+                    B(2,40,20,22,3); B(15,39,41,14); B(25,33,34,22); B(31,26,17,9);
+                    B(62,37,21,13); B(78,39,20,6); B(93,36,6,12);
+                    B(21,52,11,20,6);B(49,50,15,24,-6); B(76,29,6,9);break;
+                case Icon.Scatter:
+                    B(0,48,26,19,6); B(20,37,30,17);B(38,35,60,8); B(59,47,32,7);
+                    B(54,42,25,15); B(12,40,12,10); B(36,30,7,7);break;
+                case Icon.Star: Star(5,49,24); break;
+                case Icon.Spark: Star(4,48,14); break;
+                case Icon.Sheep: case Icon.Horns:
+                    O(22,47,20,10); O(78,47,20,10);
+                    O(35,31,15); O(64,31,15); O(50,24,16);
+                    Q(P(21,36),P(79,36),P(68,80),P(32,80)); O(50,69,21);
+                    fill=ink;L(29,45,45,53,9); L(55,53,71,45,9); B(42,70,16,7); break;
+                case Icon.Crown:
+                    Q(P(7,24),P(50,51),P(93,24),P(81,72)); T(7,24,81,72,19,72);
+                    T(25,60,50,9,75,60); B(19,78,62,10); O(8,22,7);O(92,22,7); O(50,10,7); break;
+                case Icon.Truck:
+                    B(4,19,52,49); B(60,35,23,33); T(83,35,97,57,83,57); B(80,55,17,13);
+                    O(24,73,13);O(76,73,13);fill=ink; O(24,73,5);O(76,73,5);B(65,41,13,12);break;
+                case Icon.Exit:
+                    B(6,12,46,11); B(6,77,46,11); B(6,12,12,68);
+                    B(32,43,40,14); T(62,22,95,50,62,78);break;
+                case Icon.Down:
+                    T(3,30,50,83,97,30); fill=ink; T(11,22,89,22,50,48);break;
+                case Icon.Space: B(3,54,94,9);B(3,37,9,18);B(88,37,9,18);break;
+                case Icon.Clock:
+                    O(50,54,37,10); B(35,2,30,10); B(44,26,11,29);L(48,52,68,66,9);break;
+                case Icon.Gear:
+                    O(50,50,37,21); for(int i=0;i<8;i++) {
+                        var a=Ray(i*45);var b=Ray(i*45+90)*9;
+                        Q((a*32-b)*scale,(a*32+b)*scale,(a*47+b)*scale,(a*47-b)*scale);
+                    }break;
+                case Icon.Play: T(24,11,87,50,24,89); break;
+                case Icon.Team: O(38,31,18); O(73,33,14);
+                    Q(P(3,82),P(8,58),P(34,50),P(61,60)); T(3,82,61,60,67,82);
+                    Q(P(63,55),P(77,51),P(94,61),P(98,82));T(63,55,98,82,74,82);break;
+                case Icon.Map:
+                    for(int j=0;j<3;j++) {
+                        float x=7+j*30, y=j==1?15:26;
+                        Q(P(x,y),P(x+25,41-y),P(x+25,102-y),P(x,y+61));
+                    } break;
+                case Icon.Book:
+                    Q(P(6,14),P(46,23),P(46,89),P(6,80));Q(P(54,23),P(94,14),P(94,80),P(54,89));break;
+                case Icon.Stack:
+                    for(int j=0;j<3;j++) { B(15+j*26,34,18,39); T(15+j*26,34,24+j*26,14,33+j*26,34); B(15+j*26,77,18,7); }
+                    break;
+                case Icon.Warning: T(50,5,98,88,2,88);fill=ink;B(44,32,12,27);B(44,66,12,11);break;
+                case Icon.Tick: L(10,50,39,78,16);L(31,78,89,20,16);break;
+                case Icon.Skull:
+                    O(50,44,39);B(29,66,42,24);fill=ink;
+                    O(33,49,10);O(67,49,10);B(40,78,6,14);B(54,78,6,14);break;
+                case Icon.Reload: O(50,50,36,12,26,70,290);T(38,1,38,31,70,16); break;
+                case Icon.Speaker: B(6,33,18,34);T(12,50,49,11,49,89); O(38,50,36,9,18,50,80);O(38,50,57,8,18,50,80);break;
+                case Icon.Flag: B(16,7,10,87);B(26,10,37,35);B(60,24,29,34);break;
+                default: O(50,50,34,9);B(45,1,10,31);B(45,68,10,31); B(1,45,31,10);B(68,45,31,10);
+                    if(icon==Icon.Target) O(50,50,8);break;
+            }
+            mesh=null;
+        }
+    }
+
+    internal sealed partial class Overlay
+    {
+        static Emblem Mark(Transform parent,Icon icon,float x,float y,float size,Color color)
+        {
+            var e=Rect(parent,icon.ToString(),x,y,size,size).gameObject.AddComponent<Emblem>();
+            e.raycastTarget=false; e.color=color; e.Shape=icon; return e;
+        }
+    }
+}

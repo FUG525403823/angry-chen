@@ -52,7 +52,9 @@ namespace Ac.Remix
         public int Hp, MaxHp, Shield, Gun, Rage, Fury, Dash, DashLock, Immune, Reload, Cooldown;
         public int Shots, Hits, Kills, Damage, Rescues, Revive, Target, Tool, ToolLock, LastHit, Choice, Vote;
         public int DashTicks, DashCooldown, Loot, Channel;
+        public int Mods, Contract, Relics, LastRelic, Bonus, Skin, Title;
         public uint Cards;
+        public int RescueTicks => ((Cards & (1u<<13)) != 0 ? 2 : 3) * Data.Hz;
         public readonly int[] Ammo = new int[3], Capacity = new int[3], Reserve = new int[3], Offer = new int[3];
         public void Read(Reader r)
         {
@@ -69,10 +71,14 @@ namespace Ac.Remix
             Loot = r.Byte()-1; Channel = r.Byte();
             Rescues = r.U16(); Revive = r.Byte(); Target = r.Byte() - 1;
             Tool = r.Byte(); ToolLock = r.U16(); LastHit = r.Byte();
-            Cards = r.U32(); Choice = r.Byte() - 1; Vote = r.Byte() - 1;
+            Cards = r.U32();
+            Mods = r.Byte(); Contract = r.Byte(); Relics = r.Byte(); LastRelic = r.Byte() - 1;
+            Bonus = (int)r.U32(); Skin = r.Byte(); Title = r.Byte();
+            Choice = r.Byte() - 1; Vote = r.Byte() - 1;
             for (int i = 0; i < 3; ++i) Offer[i] = r.Byte();
             Speed = r.Fixed(); DashTicks = r.Byte(); DashCooldown = r.U16();
-            if (Gun >= 3 || MaxHp <= 0 || Choice >= 3 || Target >= 4 || Vote >= 2 ||
+            if (Mods >= 64 || Contract >= Data.Contracts.Length || Tool >= Data.Tools.Length ||
+                LastRelic >= Data.Relics.Length || Skin >= 6 || Title >= 6 || Gun >= 3 || MaxHp <= 0 || Choice >= 3 || Target >= 4 || Vote >= 2 ||
                 Offer[0] >= Data.Cards.Length || Offer[1] >= Data.Cards.Length || Offer[2] >= Data.Cards.Length)
                 throw new InvalidDataException("Invalid player");
         }
@@ -142,7 +148,7 @@ namespace Ac.Remix
                     Yaw = r.Fixed(), Radius = r.Fixed(), Hp = (int)r.U32(), MaxHp = (int)r.U32(),
                     Elite = r.Byte(), Timer = r.U16(), Flags = r.Byte()
                 };
-                if (Rows[i].Breed > Breed.Boss || Rows[i].MaxHp <= 0 || Rows[i].Radius > 5) return false;
+                if (Rows[i].Elite > Data.Elites.Length || Rows[i].Breed > Breed.Boss || Rows[i].MaxHp <= 0 || Rows[i].Radius > 5) return false;
             }
             return r.Done;
         }

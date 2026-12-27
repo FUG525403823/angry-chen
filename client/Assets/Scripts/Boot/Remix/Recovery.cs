@@ -9,7 +9,7 @@ namespace Ac.Remix
         void RecoveryHint(RemixGame g,Camera camera,ref string hint)
         {
             var s=g.Link.State;
-            target.text="收集物资    "+s.Carried+" / 4";
+            target.text=s.Carried+" / 4";
             if (s.Picked!=15)
             {
                 int k=g.ClosestCache();
@@ -17,18 +17,18 @@ namespace Ac.Remix
                 var node=Data.Maps[s.Map].Nodes[k+1];
                 float d=V.Distance(g.Feet,XZ(node));
                 int channel=g.Link.Me.Channel;
-                hint=d<2.5f?"长按 E 搬取物资   "+(channel*100/Data.Hz)+"%":"找到发光补给箱   /   "+Mathf.CeilToInt(d)+" 米";
-                Beacon(camera,node,"箱 "+(k+1));
+                hint=d<2.5f?"长按 E   "+(channel*100/Data.Hz)+"%":"";
+                if(d>2.5f) Beacon(camera,node,Mathf.CeilToInt(d)+"m"); else beacon.text="";
                 progressBar.Set(s.Carried/4f);
-                boss.text="收齐后返回撤离区";
+                boss.text="";
             }
             else
             {
-                boss.text="撤离倒计时   "+TimeText(s.Required-s.Progress);
-                hint=s.Contested?"等待其他队员到齐":"守住撤离区";
+                target.text=TimeText(s.Required-s.Progress);
+                hint=s.Contested?"等待集合":"";
                 if(V.Distance(XZ(s.Objective),g.Feet)>4.6f) {
                     Beacon(camera,s.Objective,"撤离");
-                    hint="前往撤离区";
+                    hint="";
                 }
                 else beacon.text="";
             }

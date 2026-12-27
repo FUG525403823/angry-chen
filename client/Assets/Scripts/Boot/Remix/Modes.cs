@@ -60,9 +60,9 @@ namespace Ac.Remix
         {
             var s=game.Link.State;
             if (s.Map==5 && s.Elapsed%600>=310)
-                tipLava.text=(s.Elapsed/600%2==0?"东侧":"西侧")+(s.Elapsed%600<410?"气闸即将开启":"气闸开启   /   远离红色通道");
+                tipLava.text=(s.Elapsed/600%2==0?"东侧":"西侧")+(s.Elapsed%600<410?"气闸即将开启":"气闸开启");
             else if (s.Map==3 && Mathf.Abs(Mathf.Abs(game.Feet.x)-13)<5 && Mathf.Abs(Mathf.Abs(game.Feet.z)-10)<3)
-                tipLava.text="冷冻区   /   小心打滑";
+                tipLava.text="打滑";
             else if (s.Map==2 && s.Elapsed%850>=425 && s.Cooling==0)
             {
                 var nodes=Data.Maps[s.Map].Nodes;
@@ -73,18 +73,18 @@ namespace Ac.Remix
             if(s.Goal==Goal.Escort)
             {
                 float meters=Vector3.Distance(XZ(s.Objective),game.Feet);
-                target.text="载具耐久   "+s.Integrity+"%";
-                boss.text="护送进度   "+100*s.Progress/Math.Max(1,s.Required)+"%";
-                hint=s.Contested?"清除车旁的羊，恢复行驶":meters>4.6f?"靠近运载车   "+Mathf.CeilToInt(meters)+" 米":"运载车行驶中   /   保护载具";
-                if(meters>4.6f) Beacon(camera,s.Objective,"车"); else beacon.text="";
+                target.text=s.Integrity+"%";
+                boss.text="";
+                hint=s.Contested?"清除路障":"";
+                if(meters>4.6f) Beacon(camera,s.Objective,Mathf.CeilToInt(meters)+"m"); else beacon.text="";
                 return;
             }
             if(s.Goal!=Goal.Hold) return;
             float distance=Vector3.Distance(XZ(s.Objective),game.Feet);
-            target.text="据点耐久   "+s.Integrity+"%";
-            boss.text="坚守据点   "+Mathf.Min(100,100*s.Progress/Math.Max(1,s.Required))+"%";
-            hint=distance<=4.8f?"占领中    /    击退进入光圈的羊":"进入防守圈   "+Mathf.CeilToInt(distance)+" 米";
-            if(distance>4.8f) Beacon(camera,s.Objective,"守"); else beacon.text="";
+            target.text=s.Integrity+"%";
+            boss.text="";
+            hint=s.Contested?"守住据点":"";
+            if(distance>4.8f) Beacon(camera,s.Objective,Mathf.CeilToInt(distance)+"m"); else beacon.text="";
         }
         Text beacon, tipLava;
         void Beacon(Camera camera,Point where,string title)

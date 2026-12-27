@@ -6,109 +6,109 @@ namespace Ac.Remix
 {
     internal sealed class Armory
     {
-        readonly Transform hands;
-        readonly Transform[] gun = new Transform[3];
-        readonly Transform flash;
-        int active=-1;
-        float ads, recoil, bob, lower;
+        readonly Transform hands,flash;
+        readonly Transform[] gun=new Transform[3], slide=new Transform[3], feed=new Transform[3],
+                             support=new Transform[3];
+        readonly int[] built={-1,-1,-1};
+        int active=-1, reloadMax, previousReload;
+        float ads,recoil,bob,lower,pump,lean,spring,sway,swaySpeed,inspect;
         public V Barrel => flash.position;
         public Armory(Transform parent)
         {
-            hands=Child(parent,"Chen • hands");
-            for (int i=0;i<3;++i) {
-                int g=i;
-                gun[g]=Put(hands,Cached(Data.Weapons[i].Name,a=>Weapon(a,g,true)),default,false);
-                gun[g].gameObject.SetActive(false);
-            }
+            hands=Child(parent,"View model");
             flash=Put(hands,Cached("Flash",a=>{
-                a.Round(V.zero,.061f,Lit(0xfffaad));
-                for(int j=0;j<6;++j) {
-                    var t=Quaternion.Euler(0,0,j*60)*V.up;
-                    a.Tube(V.zero,t*(j%2==0?.113f:.082f)+V.forward*.04f,.024f,0,Lit(Gold),5);
+                a.Round(V.zero,.037f,Lit(0xfffacc));
+                for(int j=0;j<7;++j) {
+                    var t=Quaternion.Euler(0,0,j*360/7)*V.up;
+                    a.Tube(V.zero,t*(j%2==0?.124f:.078f)+V.forward*.04f,.022f,0,Lit(Gold),6);
+                    a.Tube(V.zero,t*.07f+V.forward*.025f,.028f,0,Lit(0xfff7bd),5);
                 }
             }),default,false);
             flash.gameObject.SetActive(false);
         }
-        public void Reset() { hands.gameObject.SetActive(false); active=-1; recoil=ads=0; }
-        public void Fire() { recoil=1; }
+        void Rig(int g,int skin,int mod)
+        {
+            if(built[g]==skin*4+mod) return;
+            if(gun[g]) { gun[g].gameObject.SetActive(false); Object.Destroy(gun[g].gameObject); }
+            built[g]=skin*4+mod;
+            var rig=gun[g]=Child(hands,Data.Weapons[g].Name);
+            Transform Add(Part part)=>GearMesh.Mount(rig,g,skin,mod,part,true);
+            Add(Part.Frame);slide[g]=Add(Part.Slide);feed[g]=Add(Part.Feed);
+            Add(Part.Grip);support[g]=Add(Part.Support);
+            rig.gameObject.SetActive(false);
+        }
+        public void Ready(Player p) {
+            for(int g=0;g<3;g++) Rig(g,p.Skin,(p.Mods>>(g*2))&3);
+        }
+        public void Reset() {
+            hands.gameObject.SetActive(false);
+            active=-1;reloadMax=previousReload=0;recoil=ads=pump=spring=inspect=0;
+        }
+        public void Fire() { recoil=1; pump=1; spring=Mathf.Min(spring+.6f,1.0f); inspect=0; }
+        public void Inspect() { inspect=1.8f; }
+        static float Ease(float v) => Mathf.SmoothStep(0,1,Mathf.Clamp01(v));
         public void Animate(Player p, Sample pose, float dt, float time)
         {
             hands.gameObject.SetActive(p.Hp>0);
-            if(active!=p.Gun) {
-                active=p.Gun;
-                for(int i=0;i<3;++i) gun[i].gameObject.SetActive(i==active);
-                flash.localPosition=At(0,.023f,active==0?.258f:active==1?.498f:.538f);
-                lower=1;
+            int g=p.Gun;
+            int mod=(p.Mods>>(g*2))&3;
+            if(active!=g) {
+                Rig(g,p.Skin,mod);active=g;
+                for(int i=0;i<3;++i) if(gun[i]) gun[i].gameObject.SetActive(i==g);
+                flash.localPosition=g==0?At(0,.031f,mod==1?.229f:.2f):g==1?At(0,.007f,mod==2?.56f:.515f):
+                    At((p.Shots&1)==1?.026f:-.026f,.009f,mod==1?.572f:.52f);
+                lower=1; reloadMax=previousReload=0;inspect=recoil=pump=0;
             }
-            bool aiming=(pose.Held&Held.Aim)!=0;
-            ads=Mathf.MoveTowards(ads,aiming?1:0,dt*7.3f);
-            lower=Mathf.MoveTowards(lower,0,dt*5);
-            bob=Mathf.Lerp(bob, pose.X!=0 || pose.Z!=0 ? 1:0,dt*9);
-            float reload= p.Reload>0 ? Mathf.Sin(Mathf.PI*(float)p.Reload/Data.Weapons[active].Reload) : 0;
-            float kick=recoil*(active==2?1.6f:1);
-            float sway=Mathf.Sin(time*11)*bob;
-            float idle=Mathf.Sin(time*2.1f)*.003f+Mathf.Abs(sway)*.009f;
-            V pos=V.Lerp(At(.207f,-.181f,.368f),At(.0f,-.098f,.302f),ads);
-            hands.localPosition=pos+At(sway*.011f*(1-ads)+reload*.07f,
-                idle+kick*.01f-lower*.18f-reload*.10f,-kick*.047f);
-            hands.localRotation=Quaternion.Euler(3.5f*(1-ads)-kick*8-reload*18+lower*30,
-                -8*(1-ads)+reload*22,-2-sway*2-reload*51);
-            flash.gameObject.SetActive(recoil>.66f);
-            recoil=Mathf.MoveTowards(recoil,0,dt*8.4f);
+            if(g==2) flash.localPosition=At((p.Shots&1)==1?.026f:-.026f,.009f,mod==1?.572f:.52f);
+            if(p.Reload>previousReload) reloadMax=p.Reload;
+            previousReload=p.Reload;
+            float q=p.Reload>0?1-p.Reload/(float)Mathf.Max(1,reloadMax):0;
+            float reload=Ease(q/.24f)*Ease((1-q)/.23f);
+            float outwards=Ease((q-.16f)/.25f)*Ease((.8f-q)/.22f);
+            bool aiming=(pose.Held&Held.Aim)!=0 && p.Reload==0;
+            if(aiming || p.Reload>0) inspect=0;
+            float look=inspect<=0?0:Ease(inspect/.43f)*Ease((1.8f-inspect)/.39f);
+            inspect=Mathf.Max(0,inspect-dt);
+            float angle=Ease(1-inspect/1.8f);
+            ads=Mathf.MoveTowards(ads,aiming?1:0,dt*6.3f);
+            float focus=Ease(ads);
+            lower=Mathf.MoveTowards(lower,0,dt*4);
+            bob=Mathf.Lerp(bob,pose.X!=0 || pose.Z!=0 ? 1:0,dt*10);
+            lean=Mathf.Lerp(lean,pose.X,dt*9);
+            sway=Mathf.SmoothDamp(sway,Mathf.Clamp(Input.GetAxisRaw("Mouse X"),-4,4),ref swaySpeed,.11f);
+            float f=1-focus, kick=recoil*(g==2?1.5f:g==0?1.2f:1);
+            float gait=Mathf.Sin(time*11)*bob*f;
+            float idle=(Mathf.Sin(time*2.1f)*.0021f+Mathf.Abs(gait)*.006f)*f;
+            V hip=g==0?At(.165f,-.165f,.432f):At(.222f,-.181f,.448f);
+            V pos=V.Lerp(hip,At(0,g==0?-.084f:g==1?-.096f:-.071f,.367f),focus);
+            pos=V.Lerp(pos,At(-.044f,-.087f,.52f),look);
+            var offset=At(gait*.007f+reload*.035f-sway*.003f*f,
+                idle+kick*.009f-Ease(lower)*.24f+reload*.056f,-kick*.026f-spring*.018f);
+            hands.localPosition=pos+offset;
+            hands.localRotation=Quaternion.Euler(3.2f*f-kick*5.2f-reload*17+Ease(lower)*27+look*8,
+                (-9-sway*.77f)*f+reload*22+look*(51+angle*28),(-4-gait*1.6f-lean*2.2f)*f-reload*49+look*(39-60*angle));
+            flash.gameObject.SetActive(recoil>.64f);
+            flash.localRotation=Quaternion.Euler(0,0,time*2371);
+            flash.localScale=V.one*(Mathf.Lerp(.61f,1.14f,recoil)*(g==2?1.33f:1));
+            float stroke=g==2?Mathf.Sin(Mathf.PI*pump):g==1?recoil:Mathf.Max(recoil,p.Ammo[0]==0&&q<.84f?.9f:0);
+            slide[g].localPosition=V.back*(stroke*(g==2?.078f:g==1?.039f:.046f));
+            if(g==2) {
+                feed[g].gameObject.SetActive(p.Reload>0);
+                feed[g].localPosition=At(-.048f,-.088f,-.16f)*outwards;
+                support[g].localPosition=slide[g].localPosition+At(-.02f,-.066f,-.139f)*reload;
+                support[g].localRotation=Quaternion.identity;
+            } else {
+                feed[g].localPosition=(g==0?At(-.069f,-.24f,-.11f):At(-.076f,-.24f,.084f))*outwards;
+                feed[g].localRotation=Quaternion.Euler(outwards*7,0,-outwards*16);
+                float grasp=Ease(q/.17f)*Ease((1-q)/.21f);
+                support[g].localPosition=(g==0?At(-.02f,-.057f,-.038f):At(.014f,-.077f,-.114f))*grasp+
+                    feed[g].localPosition*.9f;
+                support[g].localRotation=Quaternion.Euler(0,0,-10*grasp);
+            }
+            recoil=Mathf.MoveTowards(recoil,0,dt*(g==2?6:10));
+            pump=Mathf.MoveTowards(pump,0,dt*2.56f);
+            spring=Mathf.MoveTowards(spring,0,dt*6.2f);
         }
-        static void Weapon(Art a,int g,bool fp)
-        {
-            int shell=g==0?0xffad22:g==1?0xf84c2f:0x1abcb2;
-            float length=g==0?.185f:g==1?.34f:.384f;
-            const int steel=0x48526d, black=0x151932, ivory=0xffe7b1;
-            a.Box(At(0,-.064f,-.027f),At(.071f,.157f,.074f),black,.009f,14);
-            a.Box(At(0,.004f,.041f),At(.092f,.108f,.272f),black,.012f);
-            a.Box(At(0,.012f,.041f),At(.096f,.08f,.255f),shell,.009f);
-            a.Box(At(0,.041f,.038f),At(.08f,.039f,.241f),ivory,.007f);
-            a.Box(At(0,.058f,.019f),At(.053f,.013f,.22f),steel,.004f);
-            a.Box(At(0,.024f,-.085f),At(.076f,.078f,.04f),steel,.009f);
-            a.Box(At(0,.019f,-.109f),At(.048f,.043f,.011f),black,.003f);
-            a.Box(At(0,.023f,-.116f),At(.032f,.011f,.006f),Lit(Mint),.001f);
-            for(int j=-1;j<=1;j+=2)
-            {
-                a.Box(At(j*.026f,.079f,-.046f),At(.014f,.039f,.028f),black,.003f);
-                a.Box(At(j*.026f,.087f,-.062f),At(.008f,.009f,.005f),Lit(Mint));
-                for(int i=0;i<4;i++)
-                    a.Box(At(j*.048f,.018f,.089f+i*.016f),At(.006f,.043f,.007f),black,.001f,25);
-                a.Tube(At(j*.047f,.006f,-.008f),At(j*.051f,.006f,-.008f),.021f,.021f,ivory,9);
-            }
-            a.Box(At(0,.075f,.144f),At(.012f,.034f,.03f),black,.003f);
-            a.Box(At(0,.094f,.144f),At(.01f,.013f,.02f),Lit(CoralColor),.003f);
-            if(g!=0)
-            {
-                a.Box(At(0,-.102f,.094f),At(.067f,.142f,.084f),steel,.01f,-8);
-                a.Box(At(0,-.012f,-.15f),At(.074f,.094f,.125f),shell,.011f);
-                a.Box(At(0,-.016f,-.211f),At(.09f,.108f,.04f),black,.009f);
-                a.Box(At(0,.014f,.255f),At(.083f,.078f,.195f),steel,.009f);
-                for(int j=0;j<8;j++)
-                    a.Box(At(0,.008f,.179f+j*.022f),At(.094f,.103f,.012f),j==0 || j==7?shell:black,.003f);
-                if(g==2) a.Tube(At(0,-.032f,.29f),At(0,-.032f,.444f),.024f,.024f,shell);
-            }
-            float r=g==2?.041f:.027f;
-            a.Barrel(At(0,.023f,length),r,r*.6f,g==0?.09f:.24f,C(black),C(0x090f21));
-            a.Barrel(At(0,.023f,length+(g==0?.034f:.081f)),r*1.24f,r*.7f,.043f,C(shell),C(black));
-            if(!fp) return;
-            // Viewer-facing gauntlets, knuckles and rolled sleeve.
-            a.Ball(At(.039f,-.098f,-.054f),At(.071f,.074f,.09f),0x4a2f35);
-            a.Tube(At(.04f,-.13f,-.064f),At(.14f,-.26f,-.239f),.059f,.086f,0xe39059);
-            a.Tube(At(.06f,-.15f,-.084f),At(.08f,-.18f,-.124f),.08f,.087f,ivory);
-            if (g==0) return;
-            a.Tube(At(-.044f,-.077f,.209f),At(-.28f,-.249f,-.082f),.054f,.09f,0xe5945d);
-            a.Tube(At(-.135f,-.143f,.1f),At(-.28f,-.249f,-.082f),.087f,.126f,0x2e4564);
-            a.Tube(At(-.125f,-.14f,.112f),At(-.159f,-.163f,.07f),.09f,.105f,ivory);
-            a.Tube(At(-.066f,-.087f,.187f),At(-.104f,-.116f,.14f),.069f,.071f,black);
-            a.Box(At(-.107f,-.046f,.143f),At(.069f,.024f,.061f),black,.006f,-18,34,35);
-            a.Box(At(-.117f,-.033f,.143f),At(.05f,.011f,.049f),Lit(Mint),.004f,-18,34,35);
-            a.Ball(At(-.038f,-.052f,.242f),At(.069f,.066f,.083f),0x453044);
-            for(int j=0;j<4;++j)
-                a.Box(At(-.044f,-.034f,.207f+j*.029f),At(.051f,.067f,.026f),j%2==0?steel:black,.007f,0,0,-17);
-        }
-        const int CoralColor=0xff3660;
         public static Transform TeamMate(Transform root,int i)
         {
             return Put(root,Cached("Squad "+i,a=>{

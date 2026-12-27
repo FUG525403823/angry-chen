@@ -45,9 +45,23 @@ internal static class RoomTest
                 if (team[i].Slot != i || team[0].Code != team[i].Code) throw new Exception("slot");
             }
             team[0].Effect = e => { if (e.Kind == Fx.Shot) ++shots; if (e.Kind == Fx.Hit) ++hits; };
-            foreach (var p in team) p.Press(Op.Ready, default, 1);
+            foreach (var p in team) {
+                p.Press(Op.Loadout, default, p.Slot % 3);
+                p.Press(Op.Loadout, default, 8 + p.Slot);
+                p.Press(Op.Loadout, default, 16 + p.Slot * 21);
+                p.Press(Op.Loadout, default, 80 + p.Slot);
+                p.Press(Op.Loadout, default, 88 + p.Slot);
+                p.Press(Op.Ready, default, 1);
+            }
             Until(() => Array.TrueForAll(team, p => p.State.Phase == Phase.Loading));
-            foreach (var p in team) p.Press(Op.Loaded, default);
+            foreach (var p in team) {
+                for (int i = 0; i < team.Length; ++i) {
+                    var seat = p.State.Players[i];
+                    if (seat.Tool != i % 3 || seat.Mods != i * 21 || seat.Contract != i ||
+                        seat.Skin != i || seat.Title != i) throw new Exception("loadout");
+                }
+                p.Press(Op.Loaded, default);
+            }
             Until(() => Array.TrueForAll(team, p => p.State.Phase == Phase.Fight && p.Herd.Count >= 2));
             foreach (var p in team)
             {
@@ -67,7 +81,7 @@ internal static class RoomTest
             if (fourth.Me.Shots != 1 || fourth.Slot != 3) throw new Exception("resume identity");
             team[0].Dispose(); team[0] = null;
             Until(() => team[1].State.Host == 1);
-            Console.WriteLine("REMIX UDP PASS 4 players, map ack, " + shots + " shots, " + hits + " hits, dash, reconnect and host migration");
+            Console.WriteLine("REMIX UDP PASS 4 players, loadouts, map ack, " + shots + " shots, " + hits + " hits, dash, reconnect and host migration");
         }
         catch (Exception ex)
         {

@@ -43,7 +43,7 @@ namespace Ac.Remix
             {
                 canvas.renderMode=RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera=view;
-                canvas.planeDistance=.049f;
+                canvas.planeDistance=view.nearClipPlane+.00065f;
                 view.targetTexture=tex;
                 Canvas.ForceUpdateCanvases();
                 view.Render();
@@ -72,10 +72,24 @@ namespace Ac.Remix
             if (page==Page.Home)
             {
                 if(!captured.Contains("home")) { Capture("home"); return; }
+                if(Arg("-proofMenus")=="1") {
+                    for(int t=0;t<6;t++) if(!captured.Contains("gear-"+t)) {
+                        GearTab=t;Show(Page.Gear);Capture("gear-"+t);return;
+                    }
+                    for(int t=0;t<8;t++) if(!captured.Contains("book-"+t)) {
+                        LibraryTab=t;Show(Page.Library);Capture("book-"+t);return;
+                    }
+                    GearTab=1;LibraryTab=0;
+                }
+                if(!captured.Contains("gear")) { Show(Page.Gear);Capture("gear");return; }
+                if(!captured.Contains("library")) { Show(Page.Library);Capture("library");return; }
                 if(!captured.Contains("settings")) { Settings(); Capture("settings"); return; }
+                if(Arg("-proofMenus")=="1" && elapsed>2) { Debug.Log("[proof] menus complete"); Application.Quit(); return; }
                 if(elapsed>2) Enter(true);
                 return;
             }
+            if(page==Page.Gear) { CloseGear(); return; }
+            if(page==Page.Library) { Show(Page.Home);return; }
             if(page==Page.Settings) { ExitSettings(); return; }
             if(session==null || !session.Connected) return;
             var s=session.State;
@@ -103,6 +117,7 @@ namespace Ac.Remix
                 return;
             }
             if (page!=Page.Battle) return;
+            if (Arg("-proofArsenal")=="1") { ReviewGear(s); return; }
             if(s.Mode==Mode.Endless)
             {
                 if(!int.TryParse(Arg("-proofWaves"),out int limit)) limit=3;
@@ -133,6 +148,27 @@ namespace Ac.Remix
                 pose.X=to.magnitude<1.25f ? 0:Math.Sign(Mathf.Round(dir.x));
                 pose.Z=to.magnitude<1.25f ? 0:Math.Sign(Mathf.Round(dir.z));
             }
+        }
+        int lastCycle=-1;
+        void ReviewGear(State s)
+        {
+            int cycle=s.Elapsed/240;
+            if(cycle>=3) { Debug.Log("[proof] arsenal complete");Application.Quit();return; }
+            int gun=cycle==0?1:cycle==1?0:2;
+            int t=s.Elapsed%240;
+            pose.Seen=session.Seen;
+            pose.Pitch=-2;pose.Yaw=0;
+            pose.X=s.Elapsed<104?0:s.Elapsed<240?1:s.Elapsed<474?-1:1;
+            if(s.Elapsed>176) pose.Z=s.Elapsed<320?1:s.Elapsed<503?-1:0;
+            if(lastCycle!=cycle) {lastCycle=cycle;Press(Op.Switch,gun);}
+            if(t>=22) Capture("hip-"+gun);
+            if(t>=37 && t<71) pose.Held|=Held.Aim;
+            if(t>=59) Capture("aim-"+gun);
+            if(t>=81 && captured.Add("shoot"+gun)) Press(Op.Fire);
+            if(t>=101 && captured.Add("load"+gun)) Press(Op.Reload);
+            if(t>=112) Capture("load-"+gun);
+            if(t>=178 && captured.Add("inspect"+gun)) weapon.Inspect();
+            if(t>=215) Capture("view-"+gun);
         }
         void Pilot()
         {
