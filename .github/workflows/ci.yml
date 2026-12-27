@@ -27,8 +27,20 @@ jobs:
         if: steps.codely.outputs.present == 'true'
         run: node tools/codely-fetch.mjs build/scratch/codely-ci-staging --install-missing .
       - run: node tools/test-codely-dependencies.mjs
-      - run: node tools/check-assets.mjs
+      - name: Scan tracked assets and verify all dependency fingerprints
         timeout-minutes: 3
+        shell: bash
+        run: |
+          # Only a hung process gets another attempt. A real rejection fails immediately.
+          for attempt in 1 2 3; do
+            if timeout --kill-after=5s 45s node tools/check-assets.mjs; then
+              exit 0
+            else
+              result=$?
+            fi
+            if [[ "$result" != 124 || "$attempt" == 3 ]]; then exit "$result"; fi
+            echo "::warning::Asset scan timed out on attempt $attempt. Rerunning the full scan."
+          done
 
   client-scripts:
     name: client release script contracts
