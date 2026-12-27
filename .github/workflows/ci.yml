@@ -8,6 +8,7 @@ on:
 jobs:
   quality:
     name: quality (docs + assets)
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,6 +28,7 @@ jobs:
         run: node tools/codely-fetch.mjs build/scratch/codely-ci-staging --install-missing .
       - run: node tools/test-codely-dependencies.mjs
       - run: node tools/check-assets.mjs
+        timeout-minutes: 3
 
   client-scripts:
     name: client release script contracts
