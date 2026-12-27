@@ -61,7 +61,7 @@ void Run::change(Phase next, int ticks) {
 void Run::begin() {
   ++runId;
   result = Result::None;
-  stage = played = score = 0;
+  route = stage = played = score = 0;
   wave = 1;
   team = people();
   for (auto& p : players) {
@@ -70,7 +70,11 @@ void Run::begin() {
     p.selfSave = true;
     p.rescues = p.toolLock = p.pingLock = 0;
   }
-  load();
+  advance();
+}
+void Run::advance() {
+  if (mode == Mode::Tour && (stage%2)==0) change(Phase::Vote,15*kHz);
+  else load();
 }
 int Run::lastStage() const {
   if (mode == Mode::Ranch) return 1;
@@ -81,7 +85,7 @@ void Run::load() {
   constexpr Goal order[] = {Goal::Cull, Goal::Captain, Goal::Hold, Goal::Escort, Goal::Evac, Goal::King};
   if (mode == Mode::Ranch || mode == Mode::Tour) {
     goal = order[stage];
-    map = stage / 2;
+    map = stage / 2 + ((route >> (stage/2)) & 1) * 3;
   } else {
     constexpr Goal goals[] = {Goal::Cull, Goal::Hold, Goal::Escort, Goal::Evac};
     goal = goals[static_cast<int>(mode) - static_cast<int>(Mode::Cull)];
@@ -103,6 +107,7 @@ void Run::load() {
     f.hp = std::min(f.maxHp, std::max(35, f.hp + (stage > 0 ? 30 : 0)));
     f.cooldown = f.dash = f.dashLock = f.reload = f.fury = 0;
     f.force = {};
+    f.air = 0; f.height = 0;
     f.immune = 2 * kHz;
     for (int g = 0; g < 3; ++g) {
       f.ammo[g] = f.tune.capacity[g];
@@ -187,6 +192,7 @@ void Run::action(int slot, const Action& a) {
   if (phase == Phase::Loading && a.op == Op::Loaded) p.loaded = true;
   if (phase == Phase::Draft && a.op == Op::Pick && p.choice < 0 && a.value < 3 && a.value >= 0)
     p.choice = a.value;
+  if (phase == Phase::Vote && a.op == Op::Vote && (a.value == 0 || a.value == 1)) p.vote = a.value;
   if (phase == Phase::Result && a.op == Op::Again) p.ready = a.value != 0;
   if (phase != Phase::Fight) return;
   if (local && a.op == Op::Pause) paused = a.value != 0;
@@ -210,7 +216,10 @@ void Run::action(int slot, const Action& a) {
     }
     event(Fx::Tool, slot, f.at);
   } else if (f.press(a)) {
-    if (a.op == Op::Dash) event(Fx::Dodge, slot, f.at, f.dashDir);
+    if (a.op == Op::Dash) {
+      if (map == 5) { f.air = 48; f.force = f.force + f.dashDir * 3.8f; }
+      event(Fx::Dodge, slot, f.at, f.dashDir);
+    }
     if (a.op == Op::Rage) event(Fx::Roar, slot, f.at);
   }
 }
@@ -313,10 +322,22 @@ void Run::step() {
         if (p.present) apply(i, p.offer[std::max(0, p.choice)]);
       }
       ++stage;
-      load();
+      advance();
       break;
     case Phase::Result: if (allReady()) begin(); break;
-    case Phase::Vote: break;
+    case Phase::Vote: {
+      int left = 0, right = 0;
+      for (const auto& p : players) {
+        if (!p.online) continue;
+        if (p.vote < 0 && timer > 0) return;
+        if (p.vote == 0) ++left;
+        if (p.vote == 1) ++right;
+      }
+      // The first listed route always wins a tie, including an empty vote.
+      if (right > left) route |= 1 << (stage/2);
+      load();
+      break;
+    }
   }
 }
 void Run::objectiveStep() {

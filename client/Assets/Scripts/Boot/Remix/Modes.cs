@@ -12,7 +12,7 @@ namespace Ac.Remix
         static readonly string[] Goals={"清剿羊群","击倒领班","据点防守","护送行动","收集撤离","击败羊王"};
         static readonly string[] ModeHelp={
             "疯狂牧场两战，一轮三选一，迎战铁头领班。",
-            "三幕六战、五次强化，从牧场一路打到熔岩羊王。",
+            "三幕六战、五次强化，每一幕全队投票选择地图。",
             "限时清空羊群，利用地图机关能节省弹药。",
             "守在光圈内累计 68 秒，圈内羊多于守军会损失耐久。",
             "靠近运载车推进，赶走拦路的羊。",
@@ -46,14 +46,16 @@ namespace Ac.Remix
                 }
                 Label(page,Data.Maps[g.Map].Tip,0,75,21,Sub);
             }
-            else Label(page,g.Mode==Mode.Tour?"疯狂牧场     →     咩叫游乐园     →     烤全羊火山":"疯狂牧场     /     清剿羊群   →   铁头领班",0,0,29,Aqua);
+            else Label(page,g.Mode==Mode.Tour?"牧场 / 卖场    →    乐园 / 弹珠台    →    火山 / 空间站":"疯狂牧场     /     清剿羊群   →   铁头领班",0,0,29,Aqua);
             ActionButton(page,"返回", -188,300,280,69,C(0x313754),()=>g.Show(Page.Home));
             ActionButton(page,"确认选择",188,300,280,69,Sun,()=>g.Show(Page.Home),true);
         }
         void GoalHint(RemixGame game, Camera camera,ref string hint)
         {
             var s=game.Link.State;
-            if (s.Map==3 && Mathf.Abs(Mathf.Abs(game.Feet.x)-13)<5 && Mathf.Abs(Mathf.Abs(game.Feet.z)-10)<3)
+            if (s.Map==5 && s.Elapsed%600>=310)
+                tipLava.text=(s.Elapsed/600%2==0?"东侧":"西侧")+(s.Elapsed%600<410?"气闸即将开启":"气闸开启   /   远离红色通道");
+            else if (s.Map==3 && Mathf.Abs(Mathf.Abs(game.Feet.x)-13)<5 && Mathf.Abs(Mathf.Abs(game.Feet.z)-10)<3)
                 tipLava.text="冷冻区   /   小心打滑";
             else if (s.Map==2 && s.Elapsed%850>=425 && s.Cooling==0)
             {

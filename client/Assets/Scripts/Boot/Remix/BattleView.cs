@@ -239,7 +239,7 @@ namespace Ac.Remix
             var p=session.Me;
             bool moving=pose.X!=0 || pose.Z!=0;
             swayClock+=dt*(moving?11:2.7f);
-            view.transform.position=feet+V.up*((p.Hp<=0?.64f:1.55f)+Mathf.Sin(swayClock)*(moving?.019f:.005f));
+            view.transform.position=feet+V.up*((p.Hp<=0?.64f:1.55f+p.Height)+Mathf.Sin(swayClock)*(moving?.019f:.005f));
             view.transform.rotation=Quaternion.Euler(-pose.Pitch-kick,pose.Yaw,-pose.X*(p.Dash>0?4:.77f));
             kick=Mathf.MoveTowards(kick,0,dt*8);
             float fov=(pose.Held&Held.Aim)!=0?52:p.Dash>0?86:p.Fury>0?79:71;
@@ -252,7 +252,7 @@ namespace Ac.Remix
                 var other=s.Players[i]; var buddy=allies[i];
                 buddy.gameObject.SetActive(other.Present && session.Slot!=i);
                 if(!buddy.gameObject.activeSelf) continue;
-                buddy.position=V.Lerp(buddy.position,XZ(other.At),dt*27);
+                buddy.position=V.Lerp(buddy.position,XZ(other.At,other.Height),dt*27);
                 buddy.rotation=Quaternion.Euler(0,other.Yaw,other.Hp<=0?78:0);
             }
             for (int i=0;i<danger.Length;++i)

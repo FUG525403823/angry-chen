@@ -93,6 +93,12 @@ void Run::attack(Sheep& s, int slot) {
       for (int i = 0; i < 5; ++i)
         hazards.push_back({1, f.at + forward(static_cast<float>(i * 72)) * 3.4f, {}, 2.1f, 14, 65 + i * 6, 13});
     }
+    if (big && map == 5) {
+      for (int n = 0; n < 7; ++n) {
+        const auto start = s.at + s.heading * static_cast<float>(2 + n*3);
+        hazards.push_back({4, start, {}, 1.97f, 16, 46 + n*3, 17});
+      }
+    }
     if (big && map == 3) {
       for (int i = -1; i <= 1; ++i) {
         const auto start = s.at + s.heading.right() * (static_cast<float>(i) * 3.6f);
@@ -122,7 +128,7 @@ void Run::attack(Sheep& s, int slot) {
     }
     return;
   }
-  if ((now + s.id) % 12 == 0 || s.target.len() == 0 || (s.at - s.target).len() < .25f)
+  if ((now + s.id) % 12 == 0 || s.target.len() == 0 || (s.at - s.target).len() < .083f)
     s.target = paths[s.radius > .8f ? 1 : 0].next(s.at, f.at);
   s.heading = (s.target - s.at).unit();
   Vec push{};

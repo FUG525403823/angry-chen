@@ -150,6 +150,9 @@ AC_TEST(remix_two_players_wait_for_the_new_map_after_captain) {
   r.players[0].choice = 0;
   r.players[1].choice = 1;
   r.step();
+  AC_CHECK(r.phase == Phase::Vote);
+  r.players[0].vote=0; r.players[1].vote=1;
+  r.step();
   AC_CHECK(r.phase == Phase::Loading && r.goal == Goal::Hold);
   AC_CHECK_EQ(r.instance, before + 1);
   AC_CHECK_EQ(r.map, 1);
@@ -283,6 +286,11 @@ AC_TEST(remix_tour_six_objectives_five_personal_upgrades_and_only_one_final_resu
     for(int i=0;i<size;i++) r.add("Chen");
     r.begin();
     for (int stage=0;stage<6;++stage) {
+      if (stage%2==0) {
+        AC_CHECK(r.phase==Phase::Vote);
+        for (auto& p:r.players) p.vote=0;
+        r.step();
+      }
       AC_CHECK(r.phase==Phase::Loading);
       for (auto& p:r.players) p.loaded=true;
       r.step();
@@ -346,4 +354,70 @@ AC_TEST(remix_pinball_chain_times_out_and_bumpers_have_a_cooldown) {
   p.at={-12,-15};r.players[0].bounce=0;
   r.pinball();
   AC_CHECK(p.force.z>0);
+}
+
+AC_TEST(remix_tour_all_eight_routes_and_ties_follow_public_order) {
+  for(int mask=0;mask<8;++mask) {
+    Run r;
+    r.mode=Mode::Tour;
+    r.add("Chen");r.add("Chan");
+    r.begin();
+    for (int stage=0;stage<6;++stage) {
+      int act=stage/2;
+      int choice=(mask>>act)&1;
+      if(stage%2==0) {
+        AC_CHECK(r.phase==Phase::Vote && r.timer==750);
+        r.action(0,{1,0,r.epoch-1,Op::Vote,choice});
+        AC_CHECK_EQ(r.players[0].vote,-1);
+        r.action(0,{1,0,r.epoch,Op::Vote,choice});
+        r.action(1,{1,0,r.epoch,Op::Vote,1});
+        r.step();
+      }
+      AC_CHECK(r.phase==Phase::Loading);
+      AC_CHECK_EQ(r.map,act+choice*3);
+      r.fight();
+      r.complete();
+      if(stage<5) {
+        r.players[0].choice=r.players[1].choice=1;
+        r.step();
+      }
+    }
+    AC_CHECK_EQ(r.route,mask);
+    AC_CHECK(r.result==Result::Victory);
+    r.begin();r.timer=1;r.step();
+    AC_CHECK(r.phase==Phase::Loading && r.map==0 && r.route==0);
+  }
+}
+
+AC_TEST(remix_station_low_gravity_lands_and_airlock_flips_sides) {
+  auto r=team(1);r.map=5;
+  auto& f=r.players[0].body;
+  r.action(0,{1,0,r.epoch,Op::Dash});
+  for(int i=0;i<24;++i) r.playerStep(0);
+  AC_CHECK(f.height>1.3f);
+  for(int i=0;i<24;++i) r.playerStep(0);
+  AC_CHECK_EQ(f.height,0.f);
+  f.at={13,0};f.force={};
+  r.elapsed=410;r.station();
+  AC_CHECK(f.force.x>0);
+  f.at={-13,0};f.force={};
+  r.elapsed=1010;r.station();
+  AC_CHECK(f.force.x<0);
+}
+
+AC_TEST(remix_market_shelf_endpoints_inside_graph_clearance_still_detour) {
+  auto r=team(1);
+  r.mode=Mode::Cull; r.map=3; r.load(); r.fight();
+  auto& p=r.players[0].body;
+  p.at={8.16f,-1};
+  r.spawn(Breed::Wool,{19.04f,-1});
+  auto& s=r.herd[0];
+  auto first=r.paths[0].next(s.at,p.at);
+  AC_CHECK(std::abs(first.z)>5.f);
+  for (int i=0;i<650;++i) {
+    ++r.now;
+    r.attack(s,0);
+    AC_CHECK(r.arena().free(s.at,s.radius));
+  }
+  AC_CHECK((p.at-s.at).len()<2.f);
 }

@@ -58,7 +58,7 @@ target_link_libraries(ac_server PRIVATE ac_core)
 install(PROGRAMS $<TARGET_FILE:ac_server> DESTINATION bin RENAME "angry-chen-server${CMAKE_EXECUTABLE_SUFFIX}")
 
 # S14 §3：压测与门禁工具（tools/ 在 src/ 之外，不会被 ac_core 的 glob 吸进去）。
-foreach(AC_TOOL IN ITEMS bot bench gate)
+foreach(AC_TOOL IN ITEMS bot bench gate remix_trial)
   add_executable(ac_${AC_TOOL} "${CMAKE_CURRENT_SOURCE_DIR}/tools/${AC_TOOL}.cpp")
   target_link_libraries(ac_${AC_TOOL} PRIVATE ac_core)
 endforeach()
@@ -87,6 +87,7 @@ target_compile_definitions(ac_tests PRIVATE "AC_EVIDENCE_FIXTURE_DIR=\"${CMAKE_C
 
 enable_testing()
 add_test(NAME unit COMMAND ac_tests)
+add_test(NAME remix_routes COMMAND ac_remix_trial --routes)
 
 add_executable(ac_test_harness "${CMAKE_CURRENT_SOURCE_DIR}/tests/harness/runner.cpp")
 target_include_directories(ac_test_harness PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")

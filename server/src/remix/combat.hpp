@@ -56,6 +56,8 @@ struct Fighter {
   float yaw = 0, pitch = 0;
   int hp = 100, maxHp = 100, shield = 0;
   int dash = 0, dashLock = 0, immune = 0, rage = 0, fury = 0;
+  int air = 0;
+  float height = 0;
   int gun = 1, reload = 0, cooldown = 0, shots = 0, hits = 0, damage = 0, kills = 0;
   std::array<int, 3> ammo{}, reserve{};
   Tuning tune{};

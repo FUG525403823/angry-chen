@@ -22,6 +22,7 @@ void Run::mechanisms() {
     case 2: volcano(); break;
     case 3: market(); break;
     case 4: pinball(); break;
+    case 5: station(); break;
     default: break;
   }
 }
@@ -77,8 +78,8 @@ void Run::escort() {
   if (!integrity) { finish(Result::Lost); return; }
   const float phaseT = static_cast<float>(progress) * 4 / static_cast<float>(required);
   const int i = std::min(3, static_cast<int>(phaseT));
-  const auto& route = layout().route;
-  objective = route[i] + (route[i+1] - route[i]) * (phaseT - static_cast<float>(i));
+  const auto& waypoints = layout().route;
+  objective = waypoints[i] + (waypoints[i+1] - waypoints[i]) * (phaseT - static_cast<float>(i));
   if (progress >= required) complete();
 }
 
@@ -108,6 +109,38 @@ void Run::volcano() {
     if (players[i].present && hot(players[i].body.at)) wound(i,9,players[i].body.at);
   for (auto& s : herd)
     if (hot(s.at) && !s.boss() && !s.shielded) { s.hp -= 34; s.burn = 32; }
+}
+
+void Run::station() {
+  const int t = elapsed % 600;
+  if (t < 410) return;
+  const float side = (elapsed/600)%2 ? -1.f : 1.f;
+  const Vec hatch{side * 24,0};
+  const auto pull = [=](Vec at) {
+    const Vec d = hatch - at;
+    const float range = d.len();
+    if (range > 15 || std::abs(at.z) > 7) return Vec{};
+    return d.unit() * (1.55f - range*.075f);
+  };
+  for(int i=0;i<4;++i) {
+    auto& p=players[i];
+    if(!p.present || p.body.hp<=0) continue;
+    auto& f=p.body;
+    f.force=f.force+pull(f.at);
+    if((f.at-hatch).len()<2.1f) {
+      wound(i,14,hatch);
+      f.force={-side*32,0};
+    }
+  }
+  for(auto& s:herd) {
+    if(s.boss()) continue;
+    s.impulse=s.impulse+pull(s.at)*1.37f;
+    if ((s.at-hatch).len()<2.75f) {
+      s.hp-=125;
+      s.impulse={-side*40,0};
+      event(Fx::Hazard,0,s.at,{},125);
+    }
+  }
 }
 
 void Run::pinball() {

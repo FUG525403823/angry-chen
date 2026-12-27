@@ -64,7 +64,9 @@ void Fighter::walk(const Controls& c, const Arena& arena, float speedScale) {
   Vec delta = c.direction() * (speed * tune.speed * speedScale / kHz);
   if (dash > 0) delta = dashDir * (static_cast<float>(kDashMeters) / kDashTicks);
   at = arena.move(at, delta + force * (1.f / kHz), .38f);
-  force = force * .84f;
+  force = force * (air > 0 ? .95f : .84f);
+  reduce(air);
+  height = air > 0 ? 1.36f * std::sin(static_cast<float>(air) * (3.14159265f / 48)) : 0.f;
   reduce(dash);
   reduce(dashLock);
   reduce(immune);
@@ -131,6 +133,7 @@ void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report) {
 
 Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<Sheep> herd) {
   const auto& weapon = kWeapons[gun];
+  const float eye = 1.55f + height;
   const Vec origin = history.rewind(now, a.seen, at);
   Shot report{gun, origin, origin + forward(a.yaw) * weapon.range, {}};
   for (int i = 0; i < weapon.pellets; ++i) {
@@ -139,8 +142,8 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
     const float spread = weapon.spread * tune.spread * (i == 0 ? (gun == 1 ? .43f : 0.f) : 1.f);
     const Vec dir = forward(a.yaw + std::sin(arc) * spread);
     const float slope = std::tan(std::clamp(a.pitch + std::cos(arc) * spread, -85.f, 85.f) * kRad);
-    float stop = arena.trace(origin, dir, weapon.range, 1.55f, slope);
-    if (slope < 0) stop = std::min(stop, -1.55f / slope);
+    float stop = arena.trace(origin, dir, weapon.range, eye, slope);
+    if (slope < 0) stop = std::min(stop, -eye / slope);
     float after = -.001f;
     for (int penetration = 0; penetration <= tune.pierce; ++penetration) {
       Sheep* victim = nullptr;
@@ -151,7 +154,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         const Vec offset = s.history.rewind(now, a.seen, s.at) - origin;
         const float along = offset.dot(dir);
         const float side = offset.dot(dir.right());
-        const float above = 1.55f + slope * along - s.centerY();
+        const float above = eye + slope * along - s.centerY();
         const float radius = s.radius + .09f;
         if (along <= after || along >= nearest || side * side + above * above > radius * radius) continue;
         nearest = along;

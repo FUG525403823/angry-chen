@@ -43,6 +43,7 @@ struct Run {
   Result result = Result::None;
   Goal goal = Goal::Cull;
   int map = 0, difficulty = 1, host = 0, team = 0;
+  int route = 0;
   int stage = 0, wave = 1, timer = 0, elapsed = 0, played = 0;
   int quota = 0, spawned = 0, slain = 0, nextSheep = 1, bossHp = 0, bossMax = 0;
   int progress = 0, required = 0, integrity = 100, carried = 0, score = 0;
@@ -69,6 +70,7 @@ struct Run {
   int random(int bound);
   void change(Phase next, int ticks = 0);
   void begin();
+  void advance();
   void load();
   void fight();
   void complete();
@@ -92,6 +94,7 @@ struct Run {
   void volcano();
   void market();
   void pinball();
+  void station();
   bool frozen(Vec at) const {
     return map == 3 && std::abs(std::abs(at.x)-13) < 5 && std::abs(std::abs(at.z)-10) < 3;
   }

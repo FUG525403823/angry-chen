@@ -75,6 +75,13 @@ namespace Ac.Remix
             }
             if(session==null || !session.Connected) return;
             var s=session.State;
+            if (page==Page.Vote)
+            {
+                Capture("vote-"+s.Stage/2);
+                int.TryParse(Arg("-proofRoute"),out int mask);
+                if(s.Elapsed>60) Press(Op.Vote,(mask>>(s.Stage/2))&1);
+                return;
+            }
             if (page==Page.Cards)
             {
                 Capture("draft-"+s.Stage);

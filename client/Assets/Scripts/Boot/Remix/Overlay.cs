@@ -28,6 +28,7 @@ namespace Ac.Remix
                     Curtain(map.Name, map.Tip); break;
                 case Page.Battle: HeadsUp(game); break;
                 case Page.Cards: Draft(game); break;
+                case Page.Vote: RouteVote(game); break;
                 case Page.End: Results(game); break;
                 case Page.Pause:
                     Curtain(game.Solo ? "暂停中" : "队友仍在战斗","ESC   返回战场");
@@ -176,6 +177,7 @@ namespace Ac.Remix
                 }
                 readyText.text=link.Me.Ready?"取消准备":"准备出发";
             }
+            if (type==Page.Vote) ShowVotes(game);
             if (type==Page.Cards) {
                 countdown.text=(link.Me.Choice>=0?"已选择，等待队友     ":"下一场战斗     ")+TimeText(s.Time);
                 for(int i=0;i<3;++i) if(Input.GetKeyDown(KeyCode.Alpha1+i)) game.Press(Op.Pick,i);

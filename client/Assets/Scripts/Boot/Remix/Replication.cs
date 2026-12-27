@@ -48,7 +48,7 @@ namespace Ac.Remix
         public bool Present, Online, Ready, Loaded, SelfSave, Aiming;
         public string Name;
         public Point At;
-        public float Yaw, Pitch, Speed;
+        public float Yaw, Pitch, Speed, Height;
         public int Hp, MaxHp, Shield, Gun, Rage, Fury, Dash, DashLock, Immune, Reload, Cooldown;
         public int Shots, Hits, Kills, Damage, Rescues, Revive, Target, Tool, ToolLock, LastHit, Choice, Vote;
         public int DashTicks, DashCooldown, Loot, Channel;
@@ -60,7 +60,7 @@ namespace Ac.Remix
             Present = (f & 1) != 0; Online = (f & 2) != 0; Ready = (f & 4) != 0;
             Loaded = (f & 8) != 0; SelfSave = (f & 16) != 0; Aiming = (f & 64) != 0;
             if (!Present) return;
-            Name = r.Text(); At = r.Pos(); Yaw = r.Fixed(); Pitch = r.Fixed();
+            Name = r.Text(); At = r.Pos(); Height = r.Fixed(); Yaw = r.Fixed(); Pitch = r.Fixed();
             Hp = r.U16(); MaxHp = r.U16(); Shield = r.U16();
             Gun = r.Byte(); Rage = r.Byte(); Fury = r.U16();
             Dash = r.Byte(); DashLock = r.U16(); Immune = r.U16(); Reload = r.U16(); Cooldown = r.Byte();
@@ -90,7 +90,7 @@ namespace Ac.Remix
         public Mode Mode;
         public Goal Goal;
         public Outcome Result;
-        public int Map, Difficulty, Host, Team, Stage, Wave, Time, Elapsed, Played;
+        public int Map, Difficulty, Host, Team, Route, Stage, Wave, Time, Elapsed, Played;
         public bool Paused, Contested;
         public int Cooling, Combo;
         public int Quota, Slain, Progress, Required, Integrity, Score, Carried, Picked, Escorts, PingTime, PingOwner;
@@ -104,7 +104,7 @@ namespace Ac.Remix
             Run = r.U32(); Ack = r.U32(); Frame = r.U32();
             Phase = (Phase)r.Byte(); Mode = (Mode)r.Byte(); Goal = (Goal)r.Byte(); Result = (Outcome)r.Byte();
             Map = r.Byte(); Difficulty = r.Byte(); Host = r.Byte(); Team = r.Byte(); Paused = r.Byte() != 0;
-            Stage = r.Byte(); Wave = r.U16(); Time = (int)r.U32(); Elapsed = (int)r.U32(); Played = (int)r.U32();
+            Route = r.Byte(); Stage = r.Byte(); Wave = r.U16(); Time = (int)r.U32(); Elapsed = (int)r.U32(); Played = (int)r.U32();
             Quota = r.U16(); Slain = r.U16(); Progress = (int)r.U32(); Required = (int)r.U32();
             Combo = r.Byte(); Cooling = r.U16(); Contested = r.Byte()!=0;
             Integrity = r.U16(); Score = (int)r.U32(); Objective = r.Pos();

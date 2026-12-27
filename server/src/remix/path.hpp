@@ -11,6 +11,22 @@ class Paths {
   std::vector<Vec> points_;
   std::vector<float> distance_;
 
+  // Players and smaller bodies may stand closer to a shelf than the clearance
+  // of this graph. Project those endpoints out before tracing to a corner.
+  Vec project(Vec v) const {
+    const float limit=arena_.limit-pad_-.02f;
+    v={std::clamp(v.x,-limit,limit),std::clamp(v.z,-limit,limit)};
+    for (const auto& b:arena_.boxes) {
+      Vec offset=v-b.center;
+      const float x=b.half.x+pad_+.018f-std::abs(offset.x);
+      const float z=b.half.z+pad_+.018f-std::abs(offset.z);
+      if (x<=0 || z<=0) continue;
+      if(x<z) v.x+=std::copysign(x,offset.x);
+      else v.z+=std::copysign(z,offset.z);
+    }
+    return v;
+  }
+
   bool visible(Vec a, Vec b) const {
     const Vec d = b - a;
     return arena_.trace(a, d.unit(), d.len(), .1f, 0, pad_) >= d.len() - .001f;
@@ -37,7 +53,10 @@ class Paths {
         distance_[i*n+j] = std::min(distance_[i*n+j], distance_[i*n+k] + distance_[k*n+j]);
   }
   Vec next(Vec from, Vec to) const {
-    if (visible(from, to)) return to;
+    from=project(from);
+    const auto destination=to;
+    to=project(to);
+    if (visible(from, to)) return destination;
     const auto n = points_.size();
     std::vector<float> tail(n, 1e6f);
     for (std::size_t j = 0; j < n; ++j)

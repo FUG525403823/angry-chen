@@ -17,7 +17,7 @@ void member(Writer& w, const Member& p) {
   w.u8(flags);
   if (!p.present) return;
   w.str(p.name);
-  w.pos(f.at); w.fixed(f.yaw); w.fixed(f.pitch);
+  w.pos(f.at); w.fixed(f.height); w.fixed(f.yaw); w.fixed(f.pitch);
   w.u16(f.hp); w.u16(f.maxHp); w.u16(f.shield);
   w.u8(f.gun); w.u8(f.rage); w.u16(f.fury);
   w.u8(f.dash); w.u16(f.dashLock); w.u16(f.immune);
@@ -44,7 +44,7 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u8(static_cast<int>(r.phase)); w.u8(static_cast<int>(r.mode));
   w.u8(static_cast<int>(r.goal)); w.u8(static_cast<int>(r.result));
   w.u8(r.map); w.u8(r.difficulty); w.u8(r.host); w.u8(r.team); w.u8(r.paused);
-  w.u8(r.stage); w.u16(r.wave); w.u32(r.timer); w.u32(r.elapsed); w.u32(r.played);
+  w.u8(r.route); w.u8(r.stage); w.u16(r.wave); w.u32(r.timer); w.u32(r.elapsed); w.u32(r.played);
   w.u16(r.quota); w.u16(r.slain); w.u32(r.progress); w.u32(r.required);
   w.u8(r.combo); w.u16(r.cooling); w.u8(r.contested);
   w.u16(r.integrity); w.u32(r.score); w.pos(r.objective);
