@@ -11,7 +11,10 @@ namespace Ac.Remix
         Text room, readyText, countdown, network;
         readonly Text[] seats = new Text[4], ranks = new Text[4];
         readonly Emblem[] leaders = new Emblem[4], checks = new Emblem[4];
-        Button lobbyGear;
+        Button lobbyGear,readyButton;
+        Text lobbyHint;
+        InputField joinCode;
+        Button joinCreate,joinExisting;
         static Text Nameplate(Transform parent,float x,float y,float width,int size) {
             var line=Label(parent,"",x,y,size,Paper,width,TextAnchor.MiddleLeft);
             line.horizontalOverflow=HorizontalWrapMode.Wrap;
@@ -101,24 +104,48 @@ namespace Ac.Remix
         {
             Panel(page,0,0,3400,2000,Alpha(Dark,.88f));
             Label(page,"联机组队",0,-339,56,Sun,800,TextAnchor.MiddleCenter,false,2,true);
-            Label(page,"两边填入同一台专用服地址，再分享四位房码",0,-257,22,Sub);
-            Label(page,"昵称",-290,-158,24,Paper);
             var nick=Field(page,game.Nick,85,-158,502,12);
-            Label(page,"服务器",-290,-70,24,Paper);
-            var server=Field(page,game.Address,85,-70,502,120);
-            Label(page,"房码",-290,18,24,Paper);
-            var code=Field(page,"",85,18,502,4); code.contentType=InputField.ContentType.IntegerNumber;
-            var error=Label(page,"创建房间时房码留空",0,91,19,Sub);
+            Label(page,"昵称",-290,-158,24,Paper);
+            if(game.Invitation!=null) {
+                void Select(bool friends) {
+                    if(game.Friends==friends) return;
+                    game.Nick=Session.DisplayName(nick.text);
+                    game.Friends=friends;
+                    game.Show(Page.Network);
+                }
+                ActionButton(page,"好友服",-170,-252,293,56,game.Friends?Sun:Slate,()=>Select(true),game.Friends,23);
+                ActionButton(page,"局域网",170,-252,293,56,game.Friends?Slate:Sun,()=>Select(false),!game.Friends,23);
+            } else Label(page,"使用同一个局域网服务器",0,-257,22,Sub);
+            InputField server=null;
+            if(!game.Friends) {
+                Label(page,"服务器",-290,-70,24,Paper);
+                server=Field(page,game.Address,85,-70,502,120);
+            }
+            float row=game.Friends?-70:18;
+            Label(page,"房码",-290,row,24,Paper);
+            var code=joinCode=Field(page,"",game.Friends?9:85,row,game.Friends?350:502,4);
+            code.contentType=InputField.ContentType.IntegerNumber;
+            if(game.Friends) ActionButton(page,"粘贴",270,row,127,55,Slate,()=>{
+                var value=(GUIUtility.systemCopyBuffer??"").Trim();
+                if(value.Length==4 && int.TryParse(value,out int digits) && digits>=1000) code.text=value;
+            },false,21);
+            var error=Label(page,"创建房间时房码留空",0,row+76,20,Sub);
             void Start(bool create) {
                 int n=0;
                 if (!create && (code.text.Length!=4 || !int.TryParse(code.text,out n) || n<1000))
                 { error.text="请输入四位房码"; error.color=Sun; return; }
-                game.Nick=Session.DisplayName(nick.text); game.Address=server.text.Trim();
+                game.Nick=Session.DisplayName(nick.text);
+                if(server) game.Address=server.text.Trim();
                 game.Enter(false,n);
             }
-            ActionButton(page,"创建房间",-180,180,315,75,Sun,()=>Start(true),true);
-            ActionButton(page,"加入房间",180,180,315,75,Aqua,()=>Start(false),true);
-            ActionButton(page,"返回",0,307,207,54,C(0x343b5a),()=>game.Show(Page.Home),false,22);
+            joinCreate=ActionButton(page,"创建房间",-180,row+166,315,75,Sun,()=>Start(true),true);
+            joinExisting=ActionButton(page,"加入房间",180,row+166,315,75,Aqua,()=>Start(false),true);
+            ActionButton(page,"返回",0,row+290,207,54,C(0x343b5a),()=>game.Show(Page.Home),false,22);
+        }
+        public void SubmitPartyProof(int code)
+        {
+            if(code>0) joinCode.text=code.ToString();
+            (code==0?joinCreate:joinExisting).onClick.Invoke();
         }
         void Lobby(RemixGame game)
         {
@@ -127,7 +154,13 @@ namespace Ac.Remix
             Label(page,ModeNames[(int)state.Mode],-440,-358,39,Paper);
             string place=state.Mode==Mode.Tour?"路线投票":Data.Maps[state.Map].Name;
             Label(page,place+"    /    "+Difficulties[state.Difficulty],-440,-307,21,Sub);
-            room=Label(page,"房码    "+game.Link.Code,-440,-240,45,Sun,710,TextAnchor.MiddleCenter,false,2,true);
+            room=Label(page,"房码  "+game.Link.Code,-523,-238,44,Sun,330,TextAnchor.MiddleCenter,false,2,true);
+            Text copied=null;
+            var copy=ActionButton(page,"复制",-293,-237,152,50,Slate,()=>{
+                GUIUtility.systemCopyBuffer=game.Link.Code.ToString();
+                copied.text="已复制";
+            },false,21);
+            copied=copy.GetComponentInChildren<Text>();
             for (int i=0;i<4;i++)
             {
                 var row=Panel(page,-444,-139+i*73,505,59,i==game.Link.Slot?C(0x215369):Slate,13).transform;
@@ -136,9 +169,9 @@ namespace Ac.Remix
                 ranks[i]=Label(row,"",113,0,18,Sub,132);
                 checks[i]=Mark(row,Icon.Clock,209,0,30,Sub);
             }
-            var button=ActionButton(page,"准备",-452,206,434,75,Aqua,()=>game.Press(Op.Ready,game.Link.Me.Ready ? 0:1),true);
-            readyText=button.GetComponentInChildren<Text>();
-            Label(page,"全员准备后自动出发",-458,276,21,Sub);
+            readyButton=ActionButton(page,"准备",-452,206,434,75,Aqua,()=>game.Press(Op.Ready,game.Link.Me.Ready ? 0:1),true);
+            readyText=readyButton.GetComponentInChildren<Text>();
+            lobbyHint=Label(page,"全员准备后自动出发",-458,276,21,Sub);
             lobbyGear=ActionButton(page,"整备",-581,363,203,56,Slate,()=>{if(!game.Link.Me.Ready)game.Show(Page.Gear);},false,22);
             ActionButton(page,"离开房间",-354,363,203,56,Slate,()=>game.Leave(),false,22);
         }
@@ -268,9 +301,11 @@ namespace Ac.Remix
             network.text=link.Resuming ? "连接中断，尝试恢复队伍…" : "";
             if (type==Page.Lobby)
             {
+                int online=0;
                 for(int i=0;i<4;++i)
                 {
                     var p=s.Players[i];
+                    if(p.Present && p.Online) ++online;
                     leaders[i].Shape=s.Host==i?Icon.Crown:Icon.Team;
                     leaders[i].color=s.Host==i?Sun:p.Online?Aqua:Sub;
                     seats[i].text=p.Present?p.Name:"等待加入";
@@ -281,7 +316,10 @@ namespace Ac.Remix
                     checks[i].color=p.Online && p.Ready?Aqua:Sub;
                 }
                 lobbyGear.interactable=!link.Me.Ready;
-                readyText.text=link.Me.Ready?"取消准备":"准备出发";
+                bool waiting=game.Friends && !game.Solo && !link.Me.Ready && online<2;
+                readyButton.interactable=!waiting;
+                readyText.text=waiting?"等待队友":link.Me.Ready?"取消准备":"准备出发";
+                lobbyHint.text=waiting?"把房码发给队友":"全员准备后自动出发";
             }
             if (type==Page.Vote) ShowVotes(game);
             if (type==Page.Cards) {

@@ -4,20 +4,28 @@ using static Ac.Remix.Art;
 
 namespace Ac.Remix
 {
-    // Separate Windows processes join a local server using the same room flow
-    // as the menu. The proof driver cannot select a non-local host.
+    // Default to a loopback server. An explicit friends run may only use
+    // the provisioned invitation, never a host supplied by the proof driver.
     internal sealed partial class RemixGame
     {
         bool partyProof, dropPlanned, dropStarted, dropVerified;
-        int partyRoom, repeats;
+        int partyRoom, repeats, partySize=4;
         float wakeAt;
         uint beforeDrop, readyEpoch;
         int oldPort, heldSeat, heldCode;
         void SetupPartyProof()
         {
-            if(!int.TryParse(Arg("-proofParty"),out int port) || port<=0 || port>65535) return;
+            bool online=Arg("-proofFriends")=="1";
+            int.TryParse(Arg("-proofParty"),out int port);
+            if(!online && (port<=0 || port>65535)) return;
+            if(online && (!Friends || Invitation==null)) {
+                Debug.LogError("[proof] no private invitation");Application.Quit(4);return;
+            }
             partyProof=true;
-            Address="127.0.0.1:"+port;
+            if(int.TryParse(Arg("-proofSize"),out int size)) partySize=Mathf.Clamp(size,2,4);
+            Friends=online;
+            if(!online) Address="127.0.0.1:"+port;
+            Debug.Log("[proof] friend server="+Friends);
             int.TryParse(Arg("-proofRoom"),out partyRoom);
             int.TryParse(Arg("-proofAgain"),out repeats);
             repeats=Mathf.Clamp(repeats,0,3);
@@ -43,7 +51,8 @@ namespace Ac.Remix
         }
         bool DriveParty()
         {
-            if(page==Page.Home) {Enter(false,partyRoom);return true;}
+            if(page==Page.Home) {Show(Page.Network);Capture("network");return true;}
+            if(page==Page.Network) {ui.SubmitPartyProof(partyRoom);return true;}
             if(session==null || !session.Connected || session.Resuming) return true;
             var s=session.State;
             if(page==Page.Lobby) {
@@ -52,7 +61,9 @@ namespace Ac.Remix
                     Debug.Log("[proof] joined slot="+session.Slot+" room="+session.Code);
                 }
                 if(Clock-proofStart>55) { Debug.LogError("[proof] lobby timeout");Application.Quit(4);return true; }
-                foreach(var mate in s.Players) if(!mate.Present || !mate.Online) return true;
+                int online=0;
+                foreach(var mate in s.Players) if(mate.Present && mate.Online) ++online;
+                if(online!=partySize) return true;
                 if(captured.Add("complete-lobby")) { resumeAt=Clock+.65f; Capture("lobby"); }
                 if(Clock>=resumeAt && readyEpoch!=s.Epoch) {
                     Press(Op.Ready,1); readyEpoch=s.Epoch;
@@ -121,7 +132,7 @@ namespace Ac.Remix
         }
         bool PartyResult(State s)
         {
-            bool ok=(!dropPlanned || dropVerified) && s.Team==4 && s.Run==repeats+1;
+            bool ok=(!dropPlanned || dropVerified) && s.Team==partySize && s.Run==repeats+1;
             Debug.Log("[proof] party="+ok+" slot="+session.Slot+" team="+s.Team+" run="+s.Run+
                 " joins="+session.Reconnections+" played="+s.Played+" peakBytes="+session.PeakPacket+
                 " bytesIn="+session.BytesIn+" bytesOut="+session.BytesOut);

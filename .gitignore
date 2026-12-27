@@ -1,5 +1,11 @@
 # 本地产物统一落在根 build/：reports/<scenario>/ 报告、runtime/<scenario>/ 数据；不入库
 /build/
+# Private playtest material is generated locally per deployment.
+*.acinvite
+*.msi
+*.wixpdb
+*.wixobj
+/deploy/invite
 
 # S15 登记：AC_DATA_DIR 未设时的默认落点（测试与 --serve 都会写），属运行期产物
 /data/

@@ -9,6 +9,8 @@ namespace Ac.Remix
     internal sealed class Session : IDisposable
     {
         Socket socket;
+        readonly FriendsInvite invite;
+        FriendsChannel channel;
         readonly IPEndPoint endpoint;
         public int LocalPort => ((IPEndPoint)socket.LocalEndPoint).Port;
         public long BytesIn {get;private set;}
@@ -44,12 +46,14 @@ namespace Ac.Remix
         public Action<State> Snapshot { get; set; }
         public double StateAge(double now) => Math.Max(0, now - lastState);
 
-        public Session(IPEndPoint target, string nickname, int code, Mode mode, int map, int difficulty, double now)
+        public Session(IPEndPoint target, string nickname, int code, Mode mode, int map, int difficulty, double now,
+            FriendsInvite invite=null)
         {
+            this.invite=invite;
             this.mode = mode; this.map = map; this.difficulty = difficulty; request = code;
             name = DisplayName(nickname);
             nonce = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0) | 1;
-            endpoint=target;
+            endpoint=invite?.Target ?? target;
             socket=Open();
             started = lastState = now;
         }
@@ -74,7 +78,15 @@ namespace Ac.Remix
         Socket Open()
         {
             var udp=new Socket(AddressFamily.InterNetwork,SocketType.Dgram,ProtocolType.Udp);
-            try {udp.Connect(endpoint);udp.Blocking=false;return udp;}
+            try {
+                udp.Connect(endpoint);udp.Blocking=false;
+                if(invite!=null) {
+                    var next=new FriendsChannel(invite);
+                    channel?.Dispose();
+                    channel=next;
+                }
+                return udp;
+            }
             catch {udp.Dispose();throw;}
         }
         // Bind the replacement before closing the old endpoint. A backlog of old
@@ -135,9 +147,12 @@ namespace Ac.Remix
         void Flush()
         {
             try {
-                BytesOut+=socket.Send(output.Bytes,output.Length,SocketFlags.None);
-                Sent++;PeakPacket=Math.Max(PeakPacket,output.Length);
+                int n=channel==null ? socket.Send(output.Bytes,output.Length,SocketFlags.None)
+                    : channel.Send(socket,output.Bytes,output.Length);
+                BytesOut+=n;
+                Sent++;PeakPacket=Math.Max(PeakPacket,n);
             }
+            catch (System.Security.Cryptography.CryptographicException) { Error="好友服加密不可用，请重新启动游戏"; }
             catch (SocketException) { /* UDP connection reset and would-block are retried by Poll. */ }
         }
         public void Poll(double now)
@@ -151,14 +166,25 @@ namespace Ac.Remix
                 try
                 {
                     if (!socket.Poll(0, SelectMode.SelectRead)) break;
-                    int n = socket.Receive(reader.Bytes);
-                    Received++;BytesIn+=n;PeakPacket=Math.Max(PeakPacket,n);
-                    Consume(reader, n, now);
+                    int n,size;
+                    if(channel==null) n=size=socket.Receive(reader.Bytes);
+                    else {
+                        bool opening=!channel.Ready;
+                        n=channel.Receive(socket,reader.Bytes,out size);
+                        if(opening && channel.Ready) nextHello=0;
+                    }
+                    Received++;BytesIn+=size;PeakPacket=Math.Max(PeakPacket,size);
+                    if(n>0) Consume(reader,n,now);
                 }
                 catch (SocketException) { break; }
+                catch (Exception ex) when(ex is System.Security.Cryptography.CryptographicException ||
+                    ex is DllNotFoundException || ex is EntryPointNotFoundException) {
+                    Error="好友服加密不可用，请使用 Windows 64 位客户端";return;
+                }
                 catch (InvalidDataException) { /* Discard the entire datagram, retain the previous full state. */ }
             }
-            if (!attached && now - started > 9) Error = "连接超时，请检查服务器地址和 UDP 端口";
+            if (!attached && now - started > 9) Error = invite==null ?
+                "连接超时，请检查服务器地址和 UDP 端口" : "好友服未响应，请检查网络或使用最新的好友版";
         }
         void Consume(Reader r, int n, double now)
         {
@@ -233,6 +259,7 @@ namespace Ac.Remix
                 for (int i = 0; i < 3; ++i) Flush();
             }
             socket.Dispose();
+            channel?.Dispose();
         }
     }
 }

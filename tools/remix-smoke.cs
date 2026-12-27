@@ -33,16 +33,20 @@ internal static class RoomTest
             Session.DisplayName("陈陈陈陈陈陈🐏A羊")!="陈陈陈陈陈陈🐏A") throw new Exception("name boundary");
         var start = new ProcessStartInfo(args[0], "--v3 --loopback --udp-port=0")
             { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true };
-        using (var server = Process.Start(start))
+        var invite=args.Length>1 && !string.IsNullOrEmpty(args[1]) ? FriendsInvite.Read(args[1]) : null;
+        using (var server = invite==null ? Process.Start(start) : null)
         try
         {
-            var hello = server.StandardOutput.ReadLine().Split(' ');
-            if (hello[2] != Data.Content.ToString("x8")) throw new Exception("content mismatch");
-            Console.WriteLine(string.Join(" ", hello));
-            var endpoint = new IPEndPoint(IPAddress.Loopback, int.Parse(hello[1]));
+            var endpoint=invite?.Target;
+            if(server!=null) {
+                var hello = server.StandardOutput.ReadLine().Split(' ');
+                if (hello[2] != Data.Content.ToString("x8")) throw new Exception("content mismatch");
+                Console.WriteLine(string.Join(" ", hello));
+                endpoint = new IPEndPoint(IPAddress.Loopback, int.Parse(hello[1]));
+            } else Console.WriteLine("Private server • encrypted UDP");
             for (int i = 0; i < 4; ++i)
             {
-                team[i] = new Session(endpoint, "陈sir " + i, i == 0 ? 0 : team[0].Code, Mode.Ranch, 0, 1, Now);
+                team[i] = new Session(endpoint, "陈sir " + i, i == 0 ? 0 : team[0].Code, Mode.Ranch, 0, 1, Now, invite);
                 Until(() => team[i].Connected);
                 if (team[i].Slot != i || team[0].Code != team[i].Code) throw new Exception("slot");
             }
@@ -98,8 +102,10 @@ internal static class RoomTest
         finally
         {
             foreach (var p in team) p?.Dispose();
-            if (!server.HasExited) server.Kill();
-            server.WaitForExit();
+            if(server!=null) {
+                if (!server.HasExited) server.Kill();
+                server.WaitForExit();
+            }
         }
     }
 }

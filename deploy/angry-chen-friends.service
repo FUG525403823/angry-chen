@@ -1,0 +1,34 @@
+[Unit]
+Description=Angry Chen private playtest
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/angry-chen-remix
+LoadCredential=invite:/etc/angry-chen-remix/invite
+ExecStart=/usr/bin/python3 -I -B /opt/angry-chen-remix/friends.py --server /opt/angry-chen-remix/ac_server --port 8789
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=7
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+LimitNOFILE=256
+MemoryMax=192M
+TasksMax=12
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

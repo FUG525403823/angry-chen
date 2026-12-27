@@ -56,6 +56,8 @@ namespace Ac.Remix
         string error;
         Page page;
         public string Address, Nick;
+        public FriendsInvite Invitation {get; private set;}
+        public bool Friends {get; set;}
         public Mode Mode = Mode.Ranch;
         public int Map = 0, Difficulty = 1;
         public string Error => error;
@@ -74,6 +76,13 @@ namespace Ac.Remix
             Debug.Log("[remix] rig="+gameObject.name+" scene="+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
             Nick=PlayerPrefs.GetString("ac4.nick","陈sir");
             if (string.IsNullOrEmpty(Address)) Address=PlayerPrefs.GetString("ac4.addr","127.0.0.1:8788");
+            try {
+                Invitation=FriendsInvite.Read(Path.Combine(Directory.GetParent(Application.dataPath).FullName,"friends.acinvite"));
+                Friends=Invitation!=null && string.IsNullOrEmpty(requestedAddress);
+            } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException ||
+                                       ex is InvalidDataException || ex is FormatException) {
+                error="好友服配置损坏，请重新安装好友版";
+            }
             audioRig=new AudioRig(transform);
             Mix(false);
             Debug.Log("[remix] audio gain="+AudioListener.volume+" effects="+Effects+"% proof="+Testing);
@@ -105,14 +114,15 @@ namespace Ac.Remix
         {
             error=null;
             if (!local && !Testing) {
-                PlayerPrefs.SetString("ac4.addr",Address); PlayerPrefs.SetString("ac4.nick",Nick);
+                if(!Friends) PlayerPrefs.SetString("ac4.addr",Address);
+                PlayerPrefs.SetString("ac4.nick",Nick);
                 PlayerPrefs.Save();
             }
             try
             {
                 request=code;
                 launcher = new Launcher();
-                launcher.Start(Address,local,Now);
+                launcher.Start(!local && Friends ? Invitation.Target.ToString() : Address,local,Now);
                 Show(Page.Connect);
             }
             catch(Exception ex) { Leave(ex.Message); }
@@ -141,7 +151,8 @@ namespace Ac.Remix
                     var target=launcher.Poll(now);
                     if (target!=null)
                     {
-                        session=new Session(target,Nick,request,Mode,Map,Difficulty,now);
+                        session=new Session(target,Nick,request,Mode,Map,Difficulty,now,
+                            !Solo && Friends ? Invitation : null);
                         session.Effect=OnEffect;
                         session.Snapshot=OnState;
                     }
