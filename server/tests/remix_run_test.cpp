@@ -96,7 +96,7 @@ AC_TEST(remix_mixed_replay_votes_keep_the_room_and_clear_only_match_state) {
   p.cards=123;
   p.bonus=350;
   r.score=1000;
-  r.wave=10; r.incident=1; r.route=5; r.seals=4; r.stage=4; r.played=100;
+  r.wave=10; r.incident=1; r.route=5; r.defeated[0]=4; r.stage=4; r.played=100;
   r.hazards.resize(2);
   r.spawn(Breed::Wool,{1,4});
   r.event(Fx::Shot,0,{1,2});
@@ -112,7 +112,7 @@ AC_TEST(remix_mixed_replay_votes_keep_the_room_and_clear_only_match_state) {
   r.step();
   AC_CHECK(r.phase==Phase::Lobby && r.result==Result::None && !p.ready && !p.backToLobby);
   AC_CHECK(r.runId==1 && r.instance==1 && r.people()==2 && r.host==0);
-  AC_CHECK(r.score==0 && r.wave==1 && !r.incident && !r.seals && !r.played && !r.route);
+  AC_CHECK(r.score==0 && r.wave==1 && !r.incident && !r.defeated[0] && !r.played && !r.route);
   AC_CHECK(r.herd.empty() && r.events.empty() && r.hazards.empty());
   AC_CHECK(!p.body.shots && !p.cards && !p.bonus && p.mods==37 && p.input.ack==45 && p.online);
   r.action(0,{5,0,result,Op::Again,1});
@@ -190,22 +190,15 @@ AC_TEST(remix_draft_distinct_cards_stale_choice_cannot_modify_next_fight) {
   AC_CHECK(r.goal == Goal::Captain && r.bossHp > 0);
   r.herd[0].hp /= 2;
   r.step();
-  AC_CHECK(r.escorts == 5 && r.herd[0].shielded);
-  for (auto& s : r.herd) if (s.escort) s.hp = 0;
+  AC_CHECK(!r.escorts && r.herd[0].shielded);
+  auto& shield = r.herd[0].barrier;
+  shield.half(0);
   r.step();
-  AC_CHECK(r.escorts == 0 && r.herd[0].shielded && r.seals == 3);
-  for (int left=3; left>0; --left) {
-    AC_CHECK(r.arena().free(r.objective,.38f));
-    r.players[0].body.at=r.objective;
-    r.step();
-    AC_CHECK_EQ(r.seals,left-1);
-    if (left>1) {
-      AC_CHECK(r.escorts==5 && r.herd[0].shielded);
-      for (auto& s : r.herd) if (s.escort) s.hp=0;
-      r.step();
-    }
-  }
-  AC_CHECK(r.escorts == 0 && !r.herd[0].shielded && r.players[1].body.shield == 34);
+  AC_CHECK(shield.hp == shield.maximum / 2);
+  shield.half(1);
+  r.step();
+  AC_CHECK(!r.herd[0].shielded && r.players[1].body.shield == 15);
+  AC_CHECK(r.players[0].breaks == 1 && r.players[1].breaks == 1 && r.herd[0].exposed == 150);
 }
 
 AC_TEST(remix_revive_requires_three_seconds_solo_has_one_save) {
@@ -656,9 +649,8 @@ AC_TEST(remix_infinite_waves_keep_quick_boss_break_without_relays) {
   r.mode=Mode::Endless; r.wave=5;
   r.load(); r.fight();
   r.bossHp=r.bossMax/2; r.regroup();
-  AC_CHECK_EQ(r.seals,0);
-  AC_CHECK_EQ(r.escorts,4);
-  std::erase_if(r.herd,[](const Sheep& s){return s.escort;});
+  AC_CHECK(r.herd.front().shielded && !r.escorts);
+  r.herd.front().barrier.hit(0,5000);
   r.regroup();
   AC_CHECK(!r.herd.front().shielded && !r.escorts);
 }

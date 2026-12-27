@@ -135,6 +135,9 @@ namespace Ac.Remix
                     for(int t=0;t<8;t++) if(!captured.Contains("book-"+t)) {
                         LibraryTab=t;Show(Page.Library);Capture("book-"+t);return;
                     }
+                    for(int i=0;i<6;i++) if(!captured.Contains("boss-guide-"+i)) {
+                        GuideMap=i;LibraryTab=7;Show(Page.Library);Capture("boss-guide-"+i);return;
+                    }
                     GearTab=1;LibraryTab=0;
                 }
                 if(Arg("-proofShowroom")=="1") {
@@ -260,7 +263,7 @@ namespace Ac.Remix
             }
             if(s.Elapsed>0 && s.Elapsed%1000<5 && captured.Add("at-"+s.Wave+"-"+s.Stage+"-"+s.Elapsed/1000))
                 Debug.Log("[proof] elapsed="+s.Elapsed+" seconds="+s.Played/Data.Hz+" stage="+s.Stage+" wave="+s.Wave+
-                    " hp="+session.Me.Hp+" goal="+s.Progress+"/"+s.Required+" remaining="+s.Seals+" guards="+s.Escorts+
+                    " hp="+session.Me.Hp+" goal="+s.Progress+"/"+s.Required+" remaining="+s.Barrier+" guards="+s.Escorts+
                     " shots="+session.Me.Shots+" kills="+session.Me.Kills+" at="+feet);
             if (s.Elapsed>55) Capture("battle-"+s.Stage);
             if (s.Escorts>0) Capture("guards-"+s.Stage);
@@ -269,13 +272,8 @@ namespace Ac.Remix
             if(Arg("-proofShort")=="1" && s.Elapsed>553) { Debug.Log("[proof] short complete"); Application.Quit(); return; }
             Pilot();
             if (session.Me.Hp<=0 || (partyProof && HelpSquad(s))) return;
-            if (s.Seals>0 && s.Escorts==0) {
-                Capture("relay-"+s.Stage);
-                V step=autoPath.Waypoint(s.Map,feet,XZ(s.Objective))-feet;
-                V local=Quaternion.Euler(0,-pose.Yaw,0)*step.normalized;
-                pose.X=Math.Sign(Mathf.Round(local.x)); pose.Z=Math.Sign(Mathf.Round(local.z));
-                pose.Held|=Held.Sprint;
-            }
+            if(s.Barrier>0) Capture("shield-"+s.Stage);
+            if(s.Exposed>0) Capture("exposed-"+s.Stage);
             if (s.Goal==Goal.Evac && !s.Transporting)
             {
                 int index=ClosestCache();
@@ -414,7 +412,6 @@ namespace Ac.Remix
             {
                 var row=session.Herd.Rows[i];
                 V d=XZ(row.At)-XZ(p.At);
-                if ((row.Flags&16)!=0) continue;
                 float cost=d.magnitude;
                 bool visible=PracticePath.Sight(session.State.Map,XZ(p.At,1.55f+p.Height),XZ(row.At,row.Radius*1.54f));
                 if ((row.Flags&32)!=0) cost*=.35f;

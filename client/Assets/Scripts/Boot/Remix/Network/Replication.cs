@@ -8,7 +8,7 @@ namespace Ac.Remix
     internal enum Goal { Cull, Captain, Hold, Escort, Evac, King }
     internal enum Phase { Lobby, Loading, Fight, Draft, Vote, Result }
     internal enum Outcome { None, Victory, Defeat, Time, Lost, Evacuated }
-    internal enum Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse }
+    internal enum Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister }
     internal enum Breed { Wool, Ram, Runner, Tank, Spitter, Boss }
     internal enum Intent { Chase, Windup, Rush, Dizzy, Cast, Leap }
 
@@ -104,7 +104,11 @@ namespace Ac.Remix
         public Outcome Result;
         public int Map, Difficulty, Host, Team, Route, Stage, Wave, Time, Elapsed, Played;
         public bool Paused, Contested;
-        public int Seals, Sector;
+        public int Sector, Barrier, BarrierMax, Exposed, Breaks;
+        public bool Carrying;
+        public readonly int[] Defeated=new int[6], Parts=new int[4], CanLocks=new int[2], Flights=new int[4];
+        public readonly Point[] Nodes=new Point[4], Cans=new Point[4];
+        public readonly float[] NodeY=new float[4], CanY=new float[4];
         public bool Transporting => Mode==Mode.Tour && Goal==Goal.Evac && Picked==15 && Sector==0;
         public int Cooling, Combo, Incident;
         public int Quota, Slain, Progress, Required, Integrity, Score, Carried, Picked, Escorts, PingTime, PingOwner;
@@ -125,8 +129,28 @@ namespace Ac.Remix
             Quota = r.U16(); Slain = r.U16(); Progress = (int)r.U32(); Required = (int)r.U32();
             Incident = r.Byte(); Combo = r.Byte(); Cooling = r.U16(); Contested = r.Byte()!=0;
             Integrity = r.U16(); Score = (int)r.U32(); Objective = r.Pos();
-            Seals=r.Byte(); Sector=r.Byte();
-            if(Seals>4 || Sector>3) return false;
+            Sector=r.Byte();
+            if(Sector>3) return false;
+            for(int i=0;i<6;i++) Defeated[i]=r.U16();
+            Breaks=r.U16(); Carrying=r.Byte()!=0; Exposed=r.U16(); Barrier=r.U16();
+            BarrierMax=0;
+            Array.Clear(Parts,0,4);
+            Array.Clear(Flights,0,4);
+            Array.Clear(CanLocks,0,2);
+            if(Barrier>0) {
+                BarrierMax=r.U16();
+                if(Barrier>BarrierMax) return false;
+                for(int i=0;i<4;i++) {
+                    Parts[i]=r.Byte();
+                    if(Parts[i]>100) return false;
+                    if(Parts[i]>0) { Nodes[i]=r.Pos(); NodeY[i]=r.Fixed(); }
+                }
+                CanLocks[0]=r.Byte(); CanLocks[1]=r.Byte();
+                for(int i=0;i<4;i++) {
+                    Flights[i]=r.Byte();
+                    if(Flights[i]>0) { Cans[i]=r.Pos(); CanY[i]=r.Fixed(); }
+                }
+            }
             Carried = r.Byte(); Picked = r.Byte(); Escorts = r.Byte(); PingTime = r.U16(); PingOwner = r.Byte(); Ping = r.Pos();
             foreach (var p in Players) p.Read(r);
             StationLock[0] = r.U16(); StationLock[1] = r.U16();

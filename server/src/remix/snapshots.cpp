@@ -50,7 +50,27 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u16(r.quota); w.u16(r.slain); w.u32(r.progress); w.u32(r.required);
   w.u8(r.incident); w.u8(r.combo); w.u16(r.cooling); w.u8(r.contested);
   w.u16(r.integrity); w.u32(r.score); w.pos(r.objective);
-  w.u8(r.seals); w.u8(r.sector);
+  w.u8(r.sector);
+  for (int count : r.defeated) w.u16(count);
+  const auto* boss = r.leader();
+  const auto& self = r.players[slot];
+  w.u16(self.breaks);
+  w.u8(self.carrying);
+  w.u16(boss ? boss->exposed : 0);
+  w.u16(boss && boss->shielded ? boss->barrier.hp : 0);
+  if (boss && boss->shielded && boss->barrier.hp > 0) {
+    const auto& b = boss->barrier;
+    w.u16(b.maximum);
+    for (const auto& part : b.parts) {
+      w.u8(part.hp ? (part.hp*100+b.durability-1)/b.durability : 0);
+      if (part.hp) { w.pos(part.at); w.fixed(part.height); }
+    }
+    for (int lock : r.canLocks) w.u8(lock);
+    for (const auto& can : r.cans) {
+      w.u8(can.life);
+      if (can.life) { w.pos(can.at); w.fixed(can.y); }
+    }
+  }
   w.u8(r.carried); w.u8(r.picked); w.u8(r.escorts); w.u16(r.pingTime); w.u8(r.pingOwner); w.pos(r.ping);
   for (const auto& p : r.players) member(w, p);
   for (int cooldown : r.players[slot].stationLock) w.u16(cooldown);

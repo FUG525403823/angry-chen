@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x9eccd48au;
+    public const uint Content = 0x088d9699u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -16,7 +16,7 @@ internal static class Data {
         new Gun("雷鸣 · 霰弹", 6, 42, 29, 19, 18, 9, 5.7f, 22),
     };
     public static readonly MapData[] Maps = {
-        new MapData("疯狂牧场", "铁头领班", "引诱冲锋撞上草垛或电网，趁眩晕集中火力。", 1, 24, new Obstacle[] {
+        new MapData("疯狂牧场", "羊春问界", "引诱冲锋撞上草垛或电网，趁眩晕集中火力。", 1, 24, new Obstacle[] {
             new Obstacle(-11, -9, 3, 1.3f, 2.5f, 0),
             new Obstacle(10, -8, 1.4f, 3, 2.15f, 0),
             new Obstacle(16, 3, 2, 2, 3, 1),
@@ -27,8 +27,8 @@ internal static class Data {
             new Obstacle(5, 2, 1.4f, 1.4f, 1.5f, 0),
             new Obstacle(-18, -14, 0.35f, 3, 1.5f, 2),
             new Obstacle(18, 13, 0.35f, 3, 1.5f, 2),
-        }, new Point[] { new Point(0, -16), new Point(5, -8), new Point(0, 0), new Point(-1, 8), new Point(0, 17) }, new Point[] { new Point(0, 0), new Point(-15, -5), new Point(15, -12), new Point(-13, 14), new Point(14, 13) }, new Point[] { new Point(-8, -14), new Point(13, 7) }),
-        new MapData("咩叫游乐园", "小丑羊团长", "避开旋转木马和巡游列车，彩灯下的据点需要你。", 2, 24, new Obstacle[] {
+        }, new Point[] { new Point(0, -16), new Point(5, -8), new Point(0, 0), new Point(-1, 8), new Point(0, 17) }, new Point[] { new Point(0, 0), new Point(-15, -5), new Point(15, -12), new Point(-13, 14), new Point(14, 13) }, new Point[] { new Point(-8, -14), new Point(13, 7) }, new string[] { "击碎发光羊角", "引它冲向草垛或电网", "头部两侧的金色羊角", "直线冲撞，半血后追加落点爆破。", "背靠草垛，红线锁定后横向闪避。", "贴近侧面连斩羊角，冲撞临身时迎面弹反。" }),
+        new MapData("咩叫游乐园", "彩帽问界", "避开旋转木马和巡游列车，彩灯下的据点需要你。", 2, 24, new Obstacle[] {
             new Obstacle(5, 0, 1.65f, 1.65f, 5, 3),
             new Obstacle(-12, -6, 2, 1.3f, 2.75f, 4),
             new Obstacle(12, -6, 3, 1.35f, 2.55f, 4),
@@ -39,8 +39,8 @@ internal static class Data {
             new Obstacle(-17, -14, 1.5f, 1.5f, 2.5f, 5),
             new Obstacle(-19, 0, 1.35f, 2, 2.5f, 5),
             new Obstacle(18, 14, 2, 1.25f, 3, 4),
-        }, new Point[] { new Point(0, -16), new Point(-4, -7), new Point(-6, 1), new Point(0, 8), new Point(0, 17) }, new Point[] { new Point(-6, 1), new Point(-16, -9), new Point(15, -12), new Point(-12, 14), new Point(15, 11) }, new Point[] { new Point(-8, -15), new Point(15, 2) }),
-        new MapData("烤全羊火山", "熔岩羊王", "亮红色的地缝会涨潮。靠近蓝色冷却喷口按 E，可暂时压住熔岩。", 3, 24, new Obstacle[] {
+        }, new Point[] { new Point(0, -16), new Point(-4, -7), new Point(-6, 1), new Point(0, 8), new Point(0, 17) }, new Point[] { new Point(-6, 1), new Point(-16, -9), new Point(15, -12), new Point(-12, 14), new Point(15, 11) }, new Point[] { new Point(-8, -15), new Point(15, 2) }, new string[] { "击碎旋转盾星", "击败两只鼓手护卫", "身边绕圈的金色盾星", "冲撞前在目标周围布下五枚彩弹。", "护卫头顶带鼓形标记，每只都能削去半盾。", "站在盾星经过的位置挥锤，留意脚下彩弹。" }),
+        new MapData("烤全羊火山", "熔岩问界", "亮红色的地缝会涨潮。靠近蓝色冷却喷口按 E，可暂时压住熔岩。", 3, 24, new Obstacle[] {
             new Obstacle(-13, -14, 2.5f, 2.5f, 3.3f, 6),
             new Obstacle(10, -14, 2.35f, 1.7f, 2.55f, 6),
             new Obstacle(-15, 4, 2, 3, 3.5f, 6),
@@ -51,8 +51,8 @@ internal static class Data {
             new Obstacle(16, 13, 2.5f, 1.5f, 3, 7),
             new Obstacle(-20, -7, 1, 2, 2, 6),
             new Obstacle(17, -5, 1, 2, 3, 6),
-        }, new Point[] { new Point(0, -16), new Point(-3, -8), new Point(1, 0), new Point(1, 9), new Point(0, 17) }, new Point[] { new Point(1, 0), new Point(-12, -6), new Point(12, -8), new Point(-15, 13), new Point(13, 8) }, new Point[] { new Point(-6, -13), new Point(12, 6) }),
-        new MapData("午夜大卖场", "购物狂羊", "当心中间两条购物车通道。蓝色冷冻地砖会让羊群和你一起打滑。", 1, 24, new Obstacle[] {
+        }, new Point[] { new Point(0, -16), new Point(-3, -8), new Point(1, 0), new Point(1, 9), new Point(0, 17) }, new Point[] { new Point(1, 0), new Point(-12, -6), new Point(12, -8), new Point(-15, 13), new Point(13, 8) }, new Point[] { new Point(-6, -13), new Point(12, 6) }, new string[] { "投掷冷却罐", "打碎熔岩装甲", "身侧两块发光装甲", "冲撞前放出六道向外扩散的熔岩。", "拾起蓝罐，沿抛物线投中首领或附近地面。", "沿火焰间隙靠近，挥锤击碎侧甲。" }),
+        new MapData("午夜大卖场", "抢购问界", "当心中间两条购物车通道。蓝色冷冻地砖会让羊群和你一起打滑。", 1, 24, new Obstacle[] {
             new Obstacle(-10, 0, 1.38f, 5, 3.13f, 8),
             new Obstacle(10, 0, 1.38f, 5, 3.13f, 8),
             new Obstacle(-17, 0, 1.37f, 5, 3.13f, 8),
@@ -63,8 +63,8 @@ internal static class Data {
             new Obstacle(-13, 16, 3.4f, 1.4f, 1.55f, 9),
             new Obstacle(0, 3, 1.28f, 1.42f, 1.83f, 10),
             new Obstacle(0, -6, 1.25f, 1.58f, 1.8f, 10),
-        }, new Point[] { new Point(0, -16), new Point(-5, -8), new Point(-4, 0), new Point(-4, 8), new Point(0, 17) }, new Point[] { new Point(-4, 0), new Point(-14, -10), new Point(13, -10), new Point(-13, 11), new Point(14, 11) }, new Point[] { new Point(-8, -12), new Point(7, 12) }),
-        new MapData("巨型弹珠台", "弹力羊球", "撞上弹射柱可借力突进，诱羊碰撞会连击加分。提防底边的两块挡板。", 2, 24, new Obstacle[] {
+        }, new Point[] { new Point(0, -16), new Point(-5, -8), new Point(-4, 0), new Point(-4, 8), new Point(0, 17) }, new Point[] { new Point(-4, 0), new Point(-14, -10), new Point(13, -10), new Point(-13, 11), new Point(14, 11) }, new Point[] { new Point(-8, -12), new Point(7, 12) }, new string[] { "消灭能源护卫", "投掷冷冻罐", "带电池标记的两名护卫", "冲锋时推出三排购物车，冰面会打滑。", "蓝罐落地小范围爆开，未命中可再取。", "先击倒身边的护卫，避开冰面迎击。" }),
+        new MapData("巨型弹珠台", "弹星问界", "撞上弹射柱可借力突进，诱羊碰撞会连击加分。提防底边的两块挡板。", 2, 24, new Obstacle[] {
             new Obstacle(-10, -6, 1.32f, 1.32f, 1.5f, 11),
             new Obstacle(10, -6, 1.32f, 1.32f, 1.5f, 11),
             new Obstacle(-11, 7, 1.32f, 1.32f, 1.5f, 11),
@@ -74,8 +74,8 @@ internal static class Data {
             new Obstacle(-17, 0, 1.52f, 3.6f, 1.72f, 12),
             new Obstacle(17, 0, 1.52f, 3.6f, 1.72f, 12),
             new Obstacle(0, -4, 1.37f, 1.37f, 1.61f, 11),
-        }, new Point[] { new Point(0, -16), new Point(5, -8), new Point(4, 0), new Point(2, 8), new Point(0, 18) }, new Point[] { new Point(0, 2), new Point(-14, -12), new Point(14, -12), new Point(-14, 14), new Point(14, 14) }, new Point[] { new Point(-6, -10), new Point(6, 6) }),
-        new MapData("月背咩咩空间站", "机械羊王", "闪避会短暂腾空。气闸亮起警示灯时，远离吸力区。", 3, 24, new Obstacle[] {
+        }, new Point[] { new Point(0, -16), new Point(5, -8), new Point(4, 0), new Point(2, 8), new Point(0, 18) }, new Point[] { new Point(0, 2), new Point(-14, -12), new Point(14, -12), new Point(-14, 14), new Point(14, 14) }, new Point[] { new Point(-6, -10), new Point(6, 6) }, new string[] { "诱导撞击弹射柱", "击碎弹跳盾星", "围绕首领上下弹跳的两颗星", "冲撞碰壁可折返一次，留意二次冲击。", "让首领和弹射柱对齐，锁定后横移。", "挥锤扫过低处盾星，贴近柱子时留出退路。" }),
+        new MapData("月背咩咩空间站", "月蚀问界", "闪避会短暂腾空。气闸亮起警示灯时，远离吸力区。", 3, 24, new Obstacle[] {
             new Obstacle(-10, -9, 2.7f, 1.36f, 2.15f, 13),
             new Obstacle(10, -9, 2.7f, 1.36f, 2.15f, 13),
             new Obstacle(-10, 9, 2.7f, 1.36f, 2.15f, 13),
@@ -86,7 +86,7 @@ internal static class Data {
             new Obstacle(17, 13, 1.22f, 2, 2.4f, 14),
             new Obstacle(15, -14, 1.83f, 1.55f, 1.44f, 13),
             new Obstacle(-15, 14, 1.83f, 1.55f, 1.44f, 13),
-        }, new Point[] { new Point(0, -16), new Point(-3, -8), new Point(0, 0), new Point(3, 8), new Point(0, 17) }, new Point[] { new Point(0, 0), new Point(-15, -5), new Point(15, -5), new Point(-15, 6), new Point(15, 6) }, new Point[] { new Point(-5, -12), new Point(5, 12) }),
+        }, new Point[] { new Point(0, -16), new Point(-3, -8), new Point(0, 0), new Point(3, 8), new Point(0, 17) }, new Point[] { new Point(0, 0), new Point(-15, -5), new Point(15, -5), new Point(-15, 6), new Point(15, 6) }, new Point[] { new Point(-5, -12), new Point(5, 12) }, new string[] { "拆除机械肩甲", "击毁轨道盾星", "机械肩部与外圈轨道上的星", "冲刺路径会留下七道延迟脉冲。", "肩甲和盾星可以各拆一个，避开两侧气闸。", "从侧面锤击肩部，弹反后立即离开脉冲区。" }),
     };
     public static readonly string[][] Cards = {
         new[] { "准星过载", "弱点伤害倍率 +0.8", "精准猎手" },

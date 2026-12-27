@@ -32,6 +32,10 @@ namespace Ac.Remix
                 ActionButton(page,Sections[i],-397+i*152,-354,134,54,on?Sun:Slate,
                     ()=>{game.LibraryTab=k;game.Show(Page.Library);},on,22);
             }
+            if(tab==7) {
+                BossGuide(game);
+                return;
+            }
             if(tab==0) {
                 string[] headings={"行动","胜利","击杀","命中率","救援","远征通关","无尽最高波","最高分"};
                 int[] values={p.runs,p.wins,p.kills,p.shots==0?0:(int)(p.hits*100L/p.shots),
@@ -78,7 +82,7 @@ namespace Ac.Remix
                 }
             }
             Label(page,tab==0?Career.Titles[p.title]:tab<5?"已装备过的强化会点亮":"已发现的条目会点亮",-459,352,21,Sub,470,TextAnchor.MiddleLeft);
-            ActionButton(page,"返回",574,352,272,68,Sun,()=>game.Show(Page.Home),true);
+            ActionButton(page,"返回",574,352,272,68,Sun,game.CloseLibrary,true);
         }
     }
 }

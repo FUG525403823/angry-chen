@@ -117,8 +117,22 @@ void Fighter::reward() {
   if (fury > 0 && tune.extend) fury = std::min(15*kHz, fury + 20);
 }
 
-void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report) {
-  if (s.hp <= 0 || amount <= 0 || s.shielded) return;
+void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report, int part) {
+  if (s.hp <= 0 || amount <= 0) return;
+  if (s.shielded) {
+    const int dealt = s.barrier.hit(owner, amount, part);
+    if (dealt <= 0) return;
+    damage += dealt;
+    s.flashes = 4;
+    for (auto& h : report.hits) if (h.id == s.id) {
+      h.amount += dealt;
+      h.critical |= part >= 0;
+      return;
+    }
+    report.hits.push_back({s.id, dealt, part >= 0, false, false,
+                           part >= 0 ? s.barrier.parts[part].at : s.at});
+    return;
+  }
   if (s.elite == 3 && !critical) amount = (amount + 1) / 2;
   const int dealt = std::min(s.hp, amount);
   s.hp -= dealt;
@@ -162,15 +176,28 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
       Sheep* victim = nullptr;
       float nearest = stop;
       bool crit = false;
+      int part = -1;
       for (auto& s : herd) {
         if (s.hp <= 0) continue;
+        // A plate can extend outside the body silhouette. Rewind both to the same input.
+        if (s.shielded) for (int n = 0; n < 4; ++n) {
+          const auto& node = s.barrier.parts[n];
+          if (!node.hp) continue;
+          const auto sample = node.history.past(now, a.seen, node.at, node.height);
+          const Vec gap = sample.at - origin;
+          const float d = gap.dot(dir), x = gap.dot(dir.right()), y = eye+slope*d-sample.height;
+          if (d <= after || d >= nearest || x*x+y*y > .68f*.68f) continue;
+          nearest = d; part = n; victim = &s; crit = true;
+        }
         const Vec offset = s.history.rewind(now, a.seen, s.at) - origin;
         const float along = offset.dot(dir);
         const float side = offset.dot(dir.right());
         const float above = eye + slope * along - s.centerY();
         const float radius = s.radius + .09f;
         if (along <= after || along >= nearest || side * side + above * above > radius * radius) continue;
+        if (victim == &s && part >= 0 && along + .35f >= nearest) continue;
         nearest = along;
+        part = -1;
         victim = &s;
         crit = above > s.radius * .36f || s.state == Intent::Dizzy || s.mark > 0;
       }
@@ -182,7 +209,11 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
       after = nearest;
       const float falloff = gun == 2 && nearest > 10 ? .68f : 1.f;
       const float mult = (crit ? tune.critical : 1.f) * (fury > 0 ? 1.55f : 1.f) * falloff;
-      if (victim->shielded) break;
+      if (victim->shielded) {
+        const float bonus = part >= 0 ? tune.critical / 1.6f : 1.f;
+        hurt(*victim, scaled(weapon.damage, power * bonus * falloff * (fury ? 1.55f : 1.f)), false, report, part);
+        break;
+      }
       const bool exposed = tune.exploit && (victim->burn || victim->slow || victim->freeze);
       hurt(*victim, scaled(weapon.damage, mult * power * (exposed ? 1.35f : 1.f)), crit, report);
       if (tune.kindle && !victim->hp) {

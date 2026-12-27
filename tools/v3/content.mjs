@@ -53,6 +53,7 @@ d.maps.forEach((m, i) => {
   assert.equal(m.route.length, 5);
   assert.equal(m.nodes.length, 5);
   assert.equal(m.stations.length, 2);
+  assert(m.boss.endsWith('问界') && m.guide.length===6 && m.guide.every(t=>t.trim().length));
   assert(m.boxes.length && m.act >= 1 && m.act <= 3);
   const vec = p => '{'+p.map(literal).join(', ')+'}';
   const points = p => '{{'+p.map(vec).join(', ')+'}}';
@@ -67,7 +68,7 @@ d.maps.forEach((m, i) => {
   }
   cpp += '}};\n';
   maps += '  {'+m.act+', '+m.limit+', kBoxes'+i+', '+points(m.route)+', '+points(m.nodes)+', '+points(m.stations)+'},\n';
-  cs += '        }, '+positions(m.route)+', '+positions(m.nodes)+', '+positions(m.stations)+'),\n';
+  cs += '        }, '+positions(m.route)+', '+positions(m.nodes)+', '+positions(m.stations)+', new string[] { '+m.guide.map(t=>JSON.stringify(t)).join(', ')+' }),\n';
   for (const [x,z] of [...m.stations,...m.route,...m.nodes,[-3,-16],[-1,-16],[1,-16],[3,-16],[0,16]]) {
     assert(Math.max(Math.abs(x),Math.abs(z)) < m.limit);
     assert(!m.boxes.some(([a,b,w,h])=>Math.abs(x-a)<w+.9 && Math.abs(z-b)<h+.9), m.name+' spawn overlaps '+x+','+z);

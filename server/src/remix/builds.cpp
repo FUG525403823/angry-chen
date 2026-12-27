@@ -19,7 +19,8 @@ void Member::equip(int slot) {
   cards = 0;
   relics = bonus = 0;
   lastRelic = -1;
-  weakKills = 0;
+  weakKills = breaks = 0;
+  carrying = false;
   stationLock = {};
   body.owner = slot;
   auto& t = body.tune;
@@ -87,10 +88,11 @@ void Run::rewardStage() {
 }
 
 void Run::impact(int slot, Sheep& s, int damage) {
-  if (s.hp <= 0 || s.shielded) return;
+  if (s.hp <= 0) return;
   Shot report{};
   players[slot].body.hurt(s, damage, false, report);
   s.killer = slot;
+  if (s.escort) if (auto* boss = leader()) boss->barrier.participants |= 1 << slot;
   if (!report.hits.empty())
     event(Fx::Hit, slot, s.at, {}, report.hits.front().amount, s.hp == 0 ? 2 : 0);
 }

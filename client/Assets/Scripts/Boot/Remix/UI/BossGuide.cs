@@ -1,0 +1,127 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using static Ac.Remix.Art;
+using V=UnityEngine.Vector3;
+
+namespace Ac.Remix
+{
+    internal sealed partial class RemixGame
+    {
+        public int GuideMap;
+        public void CurrentGuide() {
+            LibraryTab=7;
+            GuideMap=session.State.Map;
+            Show(Page.Library);
+        }
+        public void CloseLibrary() => Show(session!=null && session.State.Phase==Phase.Fight ? Page.Pause : Page.Home);
+    }
+
+    internal sealed partial class Overlay
+    {
+        void BossGuide(RemixGame g)
+        {
+            int map=g.GuideMap;
+            var data=Data.Maps[map];
+            for(int i=0;i<6;i++) {
+                int n=i;
+                bool active=i==map;
+                ActionButton(page,Data.Maps[i].Boss,-600+i*240,-258,221,54,
+                    active?Aqua:Slate,()=>{g.GuideMap=n;g.Show(Page.Library);},active,23);
+            }
+            Panel(page,-401,37,627,493,C(0x212b45),28);
+            Mark(page,Icon.Crown,-634,-154,36,Sun);
+            Label(page,data.Name,-385,-154,25,Paper,424,TextAnchor.MiddleLeft);
+            string count="击败  "+g.Record.defeated[map]+" 次";
+            Label(page,count,-198,-154,19,Aqua,165);
+            var display=Rect(page,"Boss model",-401,39,590,367);
+            var surface=display.gameObject.AddComponent<RawImage>();
+            var turn=display.gameObject.AddComponent<BossGuide>();
+            turn.Display(map,surface);
+            Label(page,"拖动旋转   /   滚轮缩放   /   右键复位",-401,246,18,Sub,512);
+            string[] labels={"弱点","攻击","破盾","道具","弹反","近战"};
+            var text=data.Guide;
+            string[] lines={text[2],text[3],text[0]+"，或"+text[1],text[4],
+                "红线消失后，迎面撞上前 0.24 秒内按右键。",text[5]};
+            if(map==2 || map==3) lines[3]=g.Key(Bind.Use)+" 拾取，"+g.Key(Bind.Shoot)+" 投掷。"+text[4];
+            else labels[3]="场地";
+            lines[4]=lines[4].Replace("右键",g.Key(Bind.Aim));
+            for(int i=0;i<6;i++) {
+                float y=-168+i*82;
+                Panel(page,344,y,788,72,i==2?C(0x1e4652):C(0x28324c),13);
+                Label(page,labels[i],22,y,21,i==2?Sun:Aqua,108);
+                var line=Label(page,lines[i],382,y,21,Paper,614,TextAnchor.MiddleLeft);
+                line.horizontalOverflow=HorizontalWrapMode.Wrap;
+                line.rectTransform.sizeDelta=new Vector2(614,68);
+            }
+            Label(page,"攻击本体可削盾。破盾后眩晕 3 秒，全身都是弱点。",-232,351,23,Sun,974,TextAnchor.MiddleLeft);
+            ActionButton(page,"返回",574,352,272,68,Sun,g.CloseLibrary,true);
+        }
+    }
+
+    // A separate, square-pixel render target keeps the battle camera and HUD untouched.
+    internal sealed class BossGuide : MonoBehaviour,IDragHandler,IScrollHandler,IPointerClickHandler
+    {
+        Transform stage, pivot;
+        Camera lens;
+        RenderTexture canvas;
+        Flock actor;
+        int map;
+        float yaw=201,pitch,zoom=1;
+        readonly Transform[] points=new Transform[4];
+        public void Display(int index,RawImage image)
+        {
+            map=index;
+            stage=new GameObject("Guide").transform;
+            stage.position=V.up*620;
+            pivot=Child(stage,"Spin");
+            actor=new Flock(pivot,Breed.Boss,map);
+            for(int i=0;i<(map==5?4:map==3?0:2);i++)
+                points[i]=Put(pivot,RemixGame.PartMesh(map,i),default,false);
+            lens=Child(stage,"Guide camera",At(0,.55f,-6)).gameObject.AddComponent<Camera>();
+            lens.enabled=false; lens.orthographic=true; lens.transform.LookAt(stage.position);
+            lens.nearClipPlane=.1f; lens.farClipPlane=13;
+            lens.clearFlags=CameraClearFlags.SolidColor; lens.backgroundColor=Color.clear;
+            lens.allowHDR=false;
+            canvas=RenderTexture.GetTemporary(944,588,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
+            lens.targetTexture=canvas; image.texture=canvas;
+            Draw();
+        }
+        public void OnDrag(PointerEventData e) {
+            e.eligibleForClick=false;
+            yaw+=e.delta.x*.55f;
+            pitch=Mathf.Clamp(pitch-e.delta.y*.33f,-53,53);
+        }
+        public void OnScroll(PointerEventData e) => zoom=Mathf.Clamp(zoom*Mathf.Pow(1.13f,e.scrollDelta.y),.75f,1.6f);
+        public void OnPointerClick(PointerEventData e) {
+            if(e.button==PointerEventData.InputButton.Right) { yaw=201;pitch=0;zoom=1; }
+        }
+        void Update() => Draw();
+        void Draw()
+        {
+            if(!lens) return;
+            float t=Time.unscaledTime;
+            actor.Place(new Sheep {Id=21,Radius=1.55f},0,t,true);
+            actor.Root.localPosition=V.down*2.03f;
+            actor.Root.localRotation=Quaternion.identity;
+            pivot.localRotation=Quaternion.Euler(pitch,yaw,0);
+            for(int i=0;i<points.Length;++i) {
+                var p=points[i]; if(!p) continue;
+                float sign=i%2==0?-1:1;
+                var angle=t*(map==1?56:77.5f);
+                bool orb=map==1 || map==4 || i>=2;
+                p.localPosition=orb?Radius(angle,2.82f*sign)+V.up*(map==4?-.99f+2.36f*Mathf.Abs(Mathf.Sin(angle*Mathf.Deg2Rad*2)):.49f+.66f*sign*Mathf.Sin(angle*Mathf.Deg2Rad*2)):
+                    map==0?At(1.59f*sign,1.33f,1.97f):At(1.94f*sign,.18f,.02f);
+                p.rotation=lens.transform.rotation*Quaternion.Euler(0,0,map==0?-16*sign:0);
+            }
+            lens.orthographicSize=2.69f/zoom;
+            lens.Render();
+        }
+        void OnDestroy()
+        {
+            if(lens) lens.targetTexture=null;
+            if(stage) Destroy(stage.gameObject);
+            if(canvas) RenderTexture.ReleaseTemporary(canvas);
+        }
+    }
+}

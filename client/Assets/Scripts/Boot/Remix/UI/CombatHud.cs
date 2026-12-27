@@ -10,7 +10,8 @@ namespace Ac.Remix
     {
         Text health, reserve, ammo, target, clock, tip, damage, boss, score, exitVotes, shields, combo;
         static readonly string[] News={"","流星雨","羊群突袭","狂欢补给"};
-        Meter hpBar, clipBar, progressBar;
+        Meter hpBar, clipBar, progressBar, barrierBar;
+        Text barrierHelp;
         Ability rage, dash, tool;
         PanelInk flash;
         GameObject shieldRoot;
@@ -36,7 +37,7 @@ namespace Ac.Remix
             var top=Panel(page,0,-458,294,4200,Alpha(Dark,.75f),0,0);
             top.rectTransform.localRotation=Quaternion.Euler(0,0,-90);
             flash=Panel(page,0,0,4000,2100,Color.clear);
-            tipLava=Label(page,"",0,-269,21,Sun,640,TextAnchor.MiddleCenter,false,2);
+            tipLava=Label(page,"",0,-226,21,Sun,640,TextAnchor.MiddleCenter,false,2);
             beacon=Label(page,"",0,0,23,Aqua,240,TextAnchor.MiddleCenter,false,2);
             Panel(page,-667,-387,171,52,Alpha(Dark,.85f),12);
             targetIcon=Mark(page,Icon.Sheep,-720,-388,41,Sun);
@@ -58,6 +59,8 @@ namespace Ac.Remix
             boss=Label(page,"",0,-345,25,Sun,540,TextAnchor.MiddleCenter,false,2);
             bool bossFight=s.Goal==Goal.King || s.Goal==Goal.Captain;
             progressBar=Rail(page,0,bossFight?-317:-357,bossFight?421:222,bossFight?11:7,bossFight?Coral:Aqua);
+            barrierBar=Rail(page,0,-298,421,11,C(0x449aff));
+            barrierHelp=Label(page,"",0,-265,21,Aqua,930,TextAnchor.MiddleCenter,false,2);
             Panel(page,683,-387,153,52,Alpha(Dark,.85f),12);
             Mark(page,Icon.Star,638,-387,31,Sun);
             score=Digits(page,"",704,-389,25,Paper,100);
@@ -139,10 +142,10 @@ namespace Ac.Remix
             progressBar.Set(isBoss?1-ratio:ratio,parts);
             clock.text=TimeText(s.Time);
             clock.color=s.Time<500?Coral:Paper;
-            targetIcon.Shape=s.Escorts>0?Icon.ShieldBreak:s.Seals>0?Icon.Bolt:isBoss?Icon.Crown:
+            targetIcon.Shape=s.Barrier>0?Icon.ShieldBreak:isBoss?Icon.Crown:
                 s.Goal==Goal.Escort||s.Transporting?Icon.Truck:s.Goal==Goal.Hold?Icon.Shield:
                 s.Goal==Goal.Evac?(s.Picked==15?Icon.Exit:Icon.Crate):Icon.Sheep;
-            target.text=s.Escorts>0?"× "+s.Escorts:s.Seals>0?"× "+s.Seals:isBoss?Mathf.CeilToInt((1-ratio)*100)+"%":s.Slain+" / "+s.Quota;
+            target.text=s.Barrier>0?Mathf.CeilToInt(s.Barrier*100f/s.BarrierMax)+"%":isBoss?Mathf.CeilToInt((1-ratio)*100)+"%":s.Slain+" / "+s.Quota;
             bool low=p.Hp<=p.MaxHp*.3f;
             health.text=p.Hp.ToString();
             health.color=low?Coral:Paper;
@@ -176,6 +179,7 @@ namespace Ac.Remix
             if (p.Ammo[p.Gun]==0 && p.Reload==0) hint=p.Reserve[p.Gun]==0?game.Key(Bind.Pistol)+"   切换手枪":game.Key(Bind.Reload)+"   装填";
             string ammoHint=game.SupplyHint();
             if(ammoHint.Length!=0) hint=ammoHint;
+            ShieldHint(game,view,ref hint);
             if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 "+game.Key(Bind.Use)+" 自救":"等待救援";
             flash.color=Alpha(Coral,Mathf.Clamp01(p.LastHit/18f)*.22f);
             bool sight=p.Hp>0 && !game.Inspecting;
@@ -227,7 +231,8 @@ namespace Ac.Remix
                     var label=threats[n];var glyph=arrows[n++];
                     label.rectTransform.anchoredPosition=new Vector2((projected.x-.5f)*Screen.width/Root.lossyScale.x,
                         (projected.y-.5f)*Screen.height/Root.lossyScale.y);
-                    label.text=row.Elite>0&&!charging&&!guard?Data.Elites[row.Elite-1][0]:"";
+                    label.text=guard&&!charging?(s.Map==1?"鼓手":"能源护卫"):
+                        row.Elite>0&&!charging?Data.Elites[row.Elite-1][0]:"";
                     glyph.rectTransform.anchoredPosition=label.rectTransform.anchoredPosition;
                     glyph.rectTransform.localRotation=Quaternion.identity;
                     glyph.gameObject.SetActive(label.text.Length==0);

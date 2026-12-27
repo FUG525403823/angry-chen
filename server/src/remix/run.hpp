@@ -12,7 +12,7 @@ enum class Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless };
 enum class Goal { Cull, Captain, Hold, Escort, Evac, King };
 enum class Phase { Lobby, Loading, Fight, Draft, Vote, Result };
 enum class Result { None, Victory, Defeat, Time, Lost, Evacuated };
-enum class Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse };
+enum class Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister };
 struct Event {
   Tick id = 0, tick = 0;
   Fx kind{};
@@ -32,7 +32,8 @@ struct Member {
   int tool = 0, toolLock = 0, pingLock = 0, lastHit = 0;
   std::uint32_t cards = 0;
   int contract = 0, mods = 0, relics = 0, lastRelic = -1, bonus = 0;
-  int skin = 0, title = 0, weakKills = 0;
+  int skin = 0, title = 0, weakKills = 0, breaks = 0;
+  bool carrying = false;
   std::array<int,2> stationLock{};
   bool endured = false;
   int mod(int gun) const { return (mods >> (gun * 2)) & 3; }
@@ -51,6 +52,11 @@ struct AmmoPack {
   int life = 45 * kHz;
 };
 constexpr int kMaxPacks = 24;
+struct Canister {
+  Vec at{}, velocity{};
+  float y = 0, vy = 0;
+  int owner = -1, life = 0;
+};
 struct Hazard {
   int kind = 0;
   Vec at{}, dir{};
@@ -68,13 +74,22 @@ struct Run {
   int quota = 0, spawned = 0, slain = 0, nextSheep = 1, bossHp = 0, bossMax = 0;
   int progress = 0, required = 0, integrity = 100, carried = 0, score = 0;
   int picked = 0, formations = 0, escorts = 0;
-  int seals = 0, sector = 0;
+  int sector = 0;
+  std::array<int,6> defeated{};
+  std::array<int,2> canLocks{};
+  std::array<Canister,4> cans{};
   bool story() const { return mode == Mode::Ranch || mode == Mode::Tour; }
   bool transporting() const { return mode == Mode::Tour && goal == Goal::Evac && picked == 15 && sector == 0; }
   void resupply(int rifle, int shield);
+  Sheep* leader();
+  const Sheep* leader() const;
   void guards();
-  void rally();
   void regroup();
+  void weakParts(Sheep& boss);
+  void canisters();
+  void throwCan(int slot, const Action& action);
+  bool usesCans() const { return map == 2 || map == 3; }
+  bool shieldCrash(Sheep& boss, Vec edge, int slot);
   void endless();
   bool evacuating() const;
   Vec objective{}, ping{};

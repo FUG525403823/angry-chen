@@ -30,7 +30,7 @@ struct Trial {
     const Sheep* target = nullptr;
     float best = 1e6f;
     for (const auto& s:run.herd) {
-      if (s.hp<=0 || s.shielded) continue;
+      if (s.hp<=0) continue;
       const Vec gap = s.at-f.at;
       const float dist=gap.len();
       const float slope=(s.radius*1.63f-1.55f-f.height)/std::max(.01f,dist);
@@ -73,7 +73,7 @@ struct Trial {
       else walk=off.unit() * (d<4 ? -1.f : d>13 ? .7f : 0.f)
               +off.unit().right()*(((r.elapsed/142+slot)%2==0) ? .84f : -.84f);
     }
-    if((r.seals>0 && r.escorts==0) || r.goal==Goal::Hold || r.goal==Goal::Escort || r.goal==Goal::Evac) {
+    if(r.goal==Goal::Hold || r.goal==Goal::Escort || r.goal==Goal::Evac) {
       Vec dest=r.objective;
       if (r.goal==Goal::Escort || r.transporting()) dest.z+=r.goal==Goal::Escort && r.sector ? 1.75f:-1.75f;
       if (r.goal==Goal::Evac && r.picked!=15) {
@@ -82,7 +82,7 @@ struct Trial {
           if (!(r.picked&(1<<cache))) { dest=r.layout().nodes[cache+1];break; }
         }
         c.held|=Use;
-      } else if(!r.seals) dest=dest+forward(static_cast<float>(slot*90))*1.16f;
+      } else dest=dest+forward(static_cast<float>(slot*90))*1.16f;
       walk=(dest-f.at).len()>.93f ? (r.paths[0].next(f.at,dest)-f.at).unit() : Vec{};
     }
     for(const auto& mate : r.players) if(mate.present && mate.body.hp==0) {

@@ -9,9 +9,9 @@ namespace Ac.Remix
     internal sealed partial class Overlay
     {
         static readonly string[] ModeNames={"牧场速战","三幕远征","自由清剿","据点防守","护送行动","收集撤离","无尽挑战"};
-        static readonly string[] Goals={"清剿羊群","击倒领班","据点防守","护送行动","收集撤离","击败羊王"};
+        static readonly string[] Goals={"清剿羊群","击破问界","据点防守","护送行动","收集撤离","终战问界"};
         static readonly string[] ModeHelp={
-            "清剿羊群   /   三选一强化   /   挑战铁头领班",
+            "清剿羊群   /   三选一强化   /   挑战羊春问界",
             "三幕六战   /   每幕投票选一张地图",
             "限时消灭羊群",
             "守住据点，别让羊群占上风",
@@ -107,11 +107,6 @@ namespace Ac.Remix
                 bool near=Vector3.Distance(XZ(nodes[1]),game.Feet)<2.75f || Vector3.Distance(XZ(nodes[4]),game.Feet)<2.75f;
                 tipLava.text=near?game.Key(Bind.Use)+"  冷却":s.Elapsed%850<575?"熔岩即将上涨！":"避开地面熔岩";
             } else tipLava.text="";
-            if(s.Seals>0) {
-                if(s.Escorts==0) Beacon(camera,s.Objective,"回收能量");
-                else beacon.text="";
-                return;
-            }
             if(s.Goal==Goal.Captain || s.Goal==Goal.King) beacon.text="";
             if(s.Goal==Goal.Evac && !s.Transporting) { RecoveryHint(game,camera,ref hint); return; }
             if(s.Goal==Goal.Escort || s.Transporting)
@@ -144,30 +139,12 @@ namespace Ac.Remix
     }
     internal sealed partial class RemixGame
     {
-        Transform objective, cart, relay;
+        Transform objective, cart;
         void DrawGoal(State s)
         {
             scenery.Effects(s);
             DrawCaches(s);
-            if(s.Seals>0 && !relay) {
-                relay=Put(arenaRoot,Cached("Relay",a=>{
-                    for(int j=0;j<8;++j) {
-                        var p=Radius(j*45,1.05f);
-                        a.Tube(p,p+V.up*.27f,.047f,.014f,Lit(Mint),5);
-                    }
-                    a.Ring(V.zero,2.75f,.126f,Lit(Mint));
-                    a.Ring(V.up*.013f,2.57f,.044f,Lit(Cream),24,true);
-                    a.Tube(V.up*.45f,V.up*1.21f,.04f,.62f,Lit(0x16c3b4),7);
-                    a.Tube(V.up*1.21f,V.up*2.05f,.62f,.03f,Lit(Mint),7);
-                    a.Ring(V.up*1.21f,.88f,.099f,Lit(Gold),18,true);
-                    for(int j=0;j<4;++j) a.Star(V.up*1.12f+Radius(j*90,.7f),.145f,Lit(Cream));
-                }),default,false);
-            }
-            if(relay) {
-                relay.gameObject.SetActive(s.Seals>0 && s.Escorts==0);
-                relay.position=XZ(s.Objective,.04f);
-                relay.rotation=Quaternion.Euler(0,Clock*86,0);
-            }
+            DrawBarrier(s);
             bool escorting=s.Goal==Goal.Escort || s.Transporting;
             if(escorting)
             {

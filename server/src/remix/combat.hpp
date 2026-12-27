@@ -23,6 +23,19 @@ struct History {
 };
 enum class Breed { Wool, Ram, Runner, Tank, Spitter, Boss };
 enum class Intent { Chase, Windup, Rush, Dizzy, Cast, Leap };
+struct WeakPart {
+  Vec at{};
+  float height = 0;
+  int hp = 0;
+  History history{};
+};
+struct Barrier {
+  int hp = 0, maximum = 0, participants = 0, durability = 0;
+  std::array<WeakPart,4> parts{};
+  int hit(int slot, int amount, int part = -1);
+  int half(int slot) { return hit(slot, maximum / 2); }
+  void scale(int online, int difficulty);
+};
 struct Sheep {
   int id = 0;
   Breed breed = Breed::Wool;
@@ -33,6 +46,8 @@ struct Sheep {
   int killer = -1, flashes = 0, freeze = 0, burnOwner = -1;
   Tick rammed = 0;
   bool shielded = false, escort = false;
+  Barrier barrier{};
+  int exposed = 0;
   int bounce = 0;
   Intent state = Intent::Chase;
   History history{};
@@ -80,7 +95,7 @@ struct Fighter {
   std::optional<Shot> step(Tick now, const Controls& input, const Arena& arena,
                            std::span<Sheep> herd, float speedScale = 1);
   void reward();
-  void hurt(Sheep& sheep, int amount, bool critical, Shot& report);
+  void hurt(Sheep& sheep, int amount, bool critical, Shot& report, int part = -1);
  private:
   Shot shoot(Tick now, const Action& action, const Arena& arena, std::span<Sheep> herd);
 };

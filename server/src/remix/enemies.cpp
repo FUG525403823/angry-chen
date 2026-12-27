@@ -75,6 +75,7 @@ void Run::attack(Sheep& s, int slot) {
   if (s.state == Intent::Rush) {
     const Vec delta = s.heading * ((big ? 22.f : 17.f) / kHz);
     if (!arena().free(s.at + delta, s.radius)) {
+      if (big && s.shielded && shieldCrash(s, s.at + delta, slot)) return;
       if (big && map == 4 && s.timer > 12 && s.bounce == 0) {
         const auto edge = s.at + delta;
         if (!arena().free({edge.x,s.at.z},s.radius)) s.heading.x *= -1;
@@ -188,6 +189,7 @@ void Run::enemies() {
   }
   for (auto& s : herd) {
     if (s.flashes) --s.flashes;
+    if (s.exposed) --s.exposed;
     if (s.slow) --s.slow;
     if (s.mark) --s.mark;
     if (s.burn && --s.burn % 20 == 0 && !s.shielded && s.hp > 0) {
@@ -222,6 +224,10 @@ void Run::enemies() {
   for (const auto& s : herd) {
     if (s.boss()) bossHp = std::max(0, s.hp);
     if (s.hp <= 0) {
+      if (s.escort) {
+        auto* king = leader();
+        if (king && king->shielded) king->barrier.half(s.killer);
+      }
       ++slain;
       dropAmmo(s);
       score += s.boss() ? 2500 : s.elite ? 220 : 100;
@@ -240,62 +246,6 @@ void Run::resupply(int rifle, int shield) {
     p.body.shield = std::min(100, p.body.shield + shield);
   }
   event(Fx::Pickup,host,objective);
-}
-
-void Run::guards() {
-  for (int i = 0; i < 3 + team && herd.size() < 36; ++i) {
-    const auto pos = layout().nodes[1 + (i + formations + sector) % 4];
-    Vec spare = pos + Vec{2, -2};
-    if (i >= 4 && !arena().free(spare, 1)) spare = pos + Vec{-2, 2};
-    spawn(i % 3 == 0 ? Breed::Tank : i % 3 == 1 ? Breed::Spitter : Breed::Ram,
-          i < 4 || !arena().free(spare, 1) ? pos : spare);
-    auto& guard = herd.back();
-    guard.escort = true;
-    guard.hp = guard.maxHp = guard.maxHp * 3 / 2;
-    ++escorts;
-  }
-}
-
-void Run::rally() {
-  if (seals == 0) return;
-  const int target = nearest(objective);
-  if (target < 0 || (players[target].body.at - objective).len() > 2.75f) return;
-  score += 140;
-  resupply(42,8);
-  --seals;
-  if (seals == 0) return;
-  // Cross the arena instead of circling an inactive boss. Touching each
-  // relay releases one new squad. There is never a mandatory wait timer.
-  objective=layout().nodes[1+(formations+seals*3)%4];
-  guards();
-}
-
-void Run::regroup() {
-  if (bossHp <= 0) return;
-  if (escorts > 0 || seals > 0) {
-    escorts = static_cast<int>(std::count_if(herd.begin(), herd.end(), [](const Sheep& s) { return s.escort; }));
-    if (escorts == 0 && seals > 0) rally();
-    if (escorts == 0 && seals == 0) {
-      for (auto& s : herd) if (s.boss()) {
-        s.shielded = false;
-        s.state = Intent::Dizzy;
-        s.timer = 115;
-        event(Fx::Crash, host, s.at);
-      }
-      resupply(60,10);
-    }
-    return;
-  }
-  const int rounds = goal == Goal::King ? 3 : 2;
-  if (formations >= rounds || bossHp * (rounds+1) > bossMax * (rounds-formations)) return;
-  ++formations;
-  if (story()) {
-    seals = goal == Goal::King ? 4 : 3;
-    objective = layout().nodes[1+(formations+seals*3)%4];
-  }
-  for (auto& s : herd) if (s.boss()) s.shielded = true;
-  guards();
-  if (!escorts && !seals) for (auto& s : herd) s.shielded = false;
 }
 
 void Run::hazardsStep() {

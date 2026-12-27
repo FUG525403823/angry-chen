@@ -44,7 +44,9 @@ namespace Ac.Remix
                 case Page.Lobby: Lobby(game); break;
                 case Page.Load:
                     var map = Data.Maps[game.Link.State.Map];
-                    Curtain(map.Name, map.Tip.Replace("按 E","按 "+game.Key(Bind.Use))); break;
+                    bool bossStage=game.Link.State.Goal==Goal.King || game.Link.State.Goal==Goal.Captain;
+                    Curtain(bossStage?map.Boss:map.Name, bossStage?map.Guide[0]+"   /   "+map.Guide[1]:
+                        map.Tip.Replace("按 E","按 "+game.Key(Bind.Use))); break;
                 case Page.Battle: HeadsUp(game); break;
                 case Page.Cards: Draft(game); break;
                 case Page.Vote: RouteVote(game); break;
@@ -52,6 +54,7 @@ namespace Ac.Remix
                 case Page.Settings: Settings(game); break;
                 case Page.Pause:
                     Curtain(game.Solo ? "暂停中" : "队友仍在战斗","ESC   返回战场");
+                    PictButton(page,Icon.Book,"本图首领攻略",0,24,320,53,Slate,game.CurrentGuide);
                     ActionButton(page,"继续战斗",0,98,320,68,Sun,game.Resume,true);
                     ActionButton(page,"设置",0,191,320,58,C(0x343b5a),game.Settings);
                     ActionButton(page,"退出本局",0,275,320,58,Coral,()=>game.Leave()); break;

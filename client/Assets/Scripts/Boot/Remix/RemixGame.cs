@@ -216,7 +216,7 @@ namespace Ac.Remix
                 if (page==Page.Pause) Resume();
                 else if (page==Page.Settings) ExitSettings();
                 else if (page==Page.Gear) CloseGear();
-                else if (page==Page.Library) Show(Page.Home);
+                else if (page==Page.Library) CloseLibrary();
                 else if (page==Page.Select) CancelSelection();
                 else if (page==Page.Network) Show(Page.Home);
                 else if (page==Page.Connect || page==Page.Lobby || page==Page.End) Leave();

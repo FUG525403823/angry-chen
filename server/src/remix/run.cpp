@@ -91,10 +91,13 @@ void Run::resetMatch() {
   wave = 1;
   ordinaryKills = 0;
   packs.clear();
+  defeated = {};
+  canLocks = {};
+  cans = {};
   integrity = 100;
   quota = spawned = slain = bossHp = bossMax = 0;
   progress = required = carried = picked = formations = escorts = 0;
-  incident = combo = chainClock = cooling = seals = sector = pingTime = pingOwner = 0;
+  incident = combo = chainClock = cooling = sector = pingTime = pingOwner = 0;
   objective = ping = {};
   herd.clear();
   hazards.clear();
@@ -142,6 +145,8 @@ void Run::load() {
   change(Phase::Loading, 20 * kHz);
   ++instance;
   packs.clear();
+  canLocks = {};
+  cans = {};
   paths[0].build(arena(), .77f);
   paths[1].build(arena(), 1.55f);
   herd.clear();
@@ -155,6 +160,7 @@ void Run::load() {
     p.wantsOut = p.endured = f.switched = false;
     p.lastHit = 0;
     p.stationLock = {};
+    p.carrying = false;
     f.history = History{};
     f.yaw = f.pitch = 0;
     f.hp = std::min(f.maxHp, std::max(35, f.hp + (stage > 0 ? 30 : 0)));
@@ -173,7 +179,7 @@ void Run::fight() {
   constexpr int duration[] = {75,105,100,105,125,150};
   change(Phase::Fight, duration[static_cast<int>(goal)] * kHz);
   spawned = slain = bossHp = bossMax = picked = progress = carried = 0;
-  formations = escorts = cooling = combo = chainClock = seals = sector = 0;
+  formations = escorts = cooling = combo = chainClock = sector = 0;
   for (auto& member : players) member.bounce = 0;
   contested = false;
   quota = (bossRound() ? 16 : 32) + (team - 1) * 17;
@@ -294,6 +300,7 @@ void Run::action(int slot, const Action& a) {
   if (local && a.op == Op::Pause) paused = a.value != 0;
   auto& f = p.body;
   if (paused || f.hp <= 0) return;
+  if (a.op == Op::Fire && p.carrying) { throwCan(slot, a); return; }
   if (a.op == Op::Ping && !p.pingLock) {
     const Vec dir = forward(a.yaw);
     ping = f.at + dir * arena().trace(f.at, dir, 14);
@@ -365,7 +372,9 @@ void Run::playerStep(int slot) {
     f.force = f.force * .98f + p.input.controls.direction() * .62f;
   }
   const bool dashing = f.dash > 0 && f.hp > 0;
-  auto shot = f.step(now, p.input.controls, arena(), herd, frozen(f.at) ? .46f : 1.f);
+  auto controls = p.input.controls;
+  if (p.carrying) { controls.held &= ~Automatic; f.clicks.clear(); }
+  auto shot = f.step(now, controls, arena(), herd, frozen(f.at) ? .46f : 1.f);
   if (dashing) ram(slot);
   if (!shot) return;
   // Zero means the shot ran out of range. The impact uses the firing
@@ -379,7 +388,10 @@ void Run::playerStep(int slot) {
       event(Fx::Pickup, slot, f.at, {}, 0, 4);
     }
     event(Fx::Hit, slot, h.at, {}, h.amount, (h.critical ? 1 : 0) | (h.killed ? 2 : 0));
-    for (auto& s : herd) if (s.id == h.id) s.killer = slot;
+    for (auto& s : herd) if (s.id == h.id) {
+      s.killer = slot;
+      if (s.escort) if (auto* boss = leader()) boss->barrier.participants |= 1 << slot;
+    }
   }
 }
 void Run::step() {
@@ -421,6 +433,7 @@ void Run::step() {
       for (auto& pack : packs) --pack.life;
       std::erase_if(packs, [](const AmmoPack& pack) { return pack.life <= 0; });
       for (int i = 0; i < 4; ++i) playerStep(i);
+      if (bossRound() && usesCans()) canisters();
       enemies();
       if (mode == Mode::Endless) endless();
       mechanisms();
@@ -493,7 +506,7 @@ void Run::objectiveStep() {
     regroup();
     progress = bossMax - bossHp;
     required = bossMax;
-    if (bossHp <= 0) complete();
+    if (bossHp <= 0) { ++defeated[map]; complete(); }
   } else {
     progress = slain;
     if (story() && sector < 2 && slain >= (sector + 1) * (quota / 3)) {

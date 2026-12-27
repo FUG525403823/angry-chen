@@ -206,6 +206,14 @@ void Run::pinball() {
     if (s.bounce>0) {--s.bounce;continue;}
     const auto impulse=contact(s.at,s.radius);
     if(impulse.len()<1) continue;
+    if (s.boss() && s.shielded && s.state == Intent::Rush) {
+      for (const auto& box : layout().boxes) {
+        if (box.material == 11 && (box.center-s.at).len() < s.radius+2.06f) {
+          shieldCrash(s, box.center, nearest(s.at));
+          break;
+        }
+      }
+    }
     s.impulse=impulse*1.6f;
     s.bounce=21;
     if(!s.shielded) s.hp-=48;

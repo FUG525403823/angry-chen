@@ -11,6 +11,7 @@ namespace Ac.Remix
         public int mods, contract, tool, skin, title;
         [NonSerialized] bool recovered;
         public int cards, relics, foes, bosses;
+        public int[] defeated=new int[6];
         public static readonly string[] Coats={"原色","薄荷","日出","星云","绯樱","极昼"};
         public static readonly string[] Titles={"新兵","突围者","王牌","领航员","守夜人","羊王克星"};
         public static readonly string[] Unlocks={"初始","赢下一局","累计 100 击杀","踏入 3 张地图","打完无尽第 5 波","远征通关"};
@@ -60,6 +61,7 @@ namespace Ac.Remix
                 try {
                     var data=JsonUtility.FromJson<Career>(File.ReadAllText(path));
                     if(data==null || data.format!=1 || data.runs<0 || data.wins<0 || data.wins>data.runs) continue;
+                    if(data.defeated==null || data.defeated.Length!=6) data.defeated=new int[6];
                     data.maps&=63;data.cards&=0xffffff;data.mods&=63;data.relics&=63;data.bosses&=63;data.foes&=63;
                     data.tool=Mathf.Clamp(data.tool,0,Data.Tools.Length-1);
                     data.contract=Mathf.Clamp(data.contract,0,Data.Contracts.Length-1);
@@ -94,6 +96,7 @@ namespace Ac.Remix
         string careerFile;
         int runMaps,runFoes,runBosses;
         uint trackedRun,recordedRun;
+        readonly int[] trackedBossWins=new int[6];
         public int NewUnlocks {get;private set;}
         public Career Record {get;private set;}
         public bool SaveWarning {get;private set;}
@@ -125,11 +128,20 @@ namespace Ac.Remix
         {
             if(s.Run==0) return;
             if(trackedRun!=s.Run) {
+                Array.Clear(trackedBossWins,0,6);
                 trackedRun=s.Run; runMaps=runFoes=runBosses=NewUnlocks=0;
             }
             if(s.Phase==Phase.Fight) {
                 runMaps|=1<<s.Map;
                 if(s.Goal==Goal.King || s.Goal==Goal.Captain) runBosses|=1<<s.Map;
+            }
+            for(int i=0;i<6;++i) {
+                int wins=s.Defeated[i]-trackedBossWins[i];
+                if(wins<=0) continue;
+                trackedBossWins[i]=s.Defeated[i];
+                Record.defeated[i]+=wins;
+                Record.bosses|=1<<i;
+                SaveCareer();
             }
             if(s.Phase!=Phase.Result || recordedRun==s.Run) return;
             recordedRun=s.Run;

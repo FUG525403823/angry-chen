@@ -128,6 +128,10 @@ namespace Ac.Remix
                 dashDir=Quaternion.Euler(0,pose.Yaw,0)*(pose.X==0&&pose.Z==0?V.forward:At(pose.X,0,pose.Z).normalized);
                 localDash=p.DashTicks/(float)Data.Hz;
             }
+            if (session.State.Carrying) {
+                if (Down(Bind.Shoot)) Press(Op.Fire);
+                return;
+            }
             if (Down(Bind.Shoot))
             {
                 Press(Op.Fire);
@@ -179,6 +183,11 @@ namespace Ac.Remix
                 supplyMessage=SupplyNames[e.Flags];
             }
             if (e.Kind==Fx.Hit && e.Slot==session.Slot) ui.Confirm(e);
+            if(e.Kind==Fx.Shatter || e.Kind==Fx.Canister) {
+                for(int i=0;i<38;i++) Particle(XZ(e.At,e.Kind==Fx.Shatter?2:.4f),
+                    UnityEngine.Random.onUnitSphere*9+V.up*2,Trail.Spark);
+                audioRig.Play(e.Kind==Fx.Shatter?7:9,XZ(e.At),false,.86f);
+            }
             if (e.Kind==Fx.Pulse || e.Kind==Fx.Crash)
             {
                 int n=e.Kind==Fx.Crash?7:e.Flags==1?35:11;
@@ -291,7 +300,7 @@ namespace Ac.Remix
             kick=Mathf.MoveTowards(kick,0,dt*8);
             float fov=(pose.Held&Held.Aim)!=0?Fov*.7324f:p.Dash>0?Fov+15:p.Fury>0?Fov+8:Fov;
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,dt*17);
-            if(page==Page.Battle) weapon.Animate(p,pose,dt,Clock);
+            if(page==Page.Battle && !s.Carrying) weapon.Animate(p,pose,dt,Clock);
             else weapon.Stow();
             DrawGoal(s);
             DrawSupplies(s);
