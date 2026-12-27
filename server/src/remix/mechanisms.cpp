@@ -9,7 +9,14 @@ void Run::hold() {
   for (const auto& p : players)
     if (p.online && p.body.hp > 0 && (p.body.at - objective).len() <= 4.8f) ++defenders;
   for (const auto& s : herd) if ((s.at - objective).len() <= 4.8f) ++intruders;
+  contested = intruders > defenders;
   if (defenders > 0) ++progress;
+  if (mode == Mode::Tour && sector < 2 && progress >= (sector+1)*(required/3)) {
+    ++sector;
+    objective=layout().nodes[sector==1?1:4];
+    resupply(90,24);
+    integrity=std::min(100,integrity+15);
+  }
   if (elapsed % kHz == 0 && intruders > defenders)
     integrity = std::max(0, integrity - std::min(5, intruders - defenders));
   if (!integrity) { finish(Result::Lost); return; }
@@ -28,6 +35,7 @@ void Run::mechanisms() {
 }
 
 void Run::evacuate() {
+  if (transporting()) return escort();
   if (picked == 15) {
     bool occupied = false;
     contested = false;
@@ -59,6 +67,11 @@ void Run::evacuate() {
       ally.body.reserve[2] += 3;
     }
     event(Fx::Pickup,i,layout().nodes[1+item],objective,item);
+    if (transporting()) {
+      progress=0;
+      required=56*kHz;
+      resupply(72,24);
+    }
     for (int j=0;j<team+1 && herd.size()<36;++j) {
       const auto pos = layout().nodes[1+(item+1+j)%4];
       spawn(j%2 == 0 ? Breed::Runner : Breed::Ram, pos);
@@ -76,11 +89,30 @@ void Run::escort() {
   if (contested && elapsed % kHz == 0) integrity = std::max(0, integrity - 3);
   if (near && !contested) ++progress;
   if (!integrity) { finish(Result::Lost); return; }
-  const float phaseT = static_cast<float>(progress) * 4 / static_cast<float>(required);
+  const bool shuttle = mode == Mode::Tour && goal == Goal::Escort;
+  float phaseT = static_cast<float>(progress) * (shuttle ? 8.f:4.f) / static_cast<float>(required);
+  if (shuttle && phaseT >= 4.f) {
+    phaseT=8.f-phaseT;
+    if (!sector) {
+      sector=1;
+      integrity=std::min(100,integrity+30);
+      resupply(108,22);
+      for(int j=0;j<team+2 && herd.size()<36;++j) {
+        spawn(j%2==0?Breed::Runner:Breed::Ram,layout().nodes[1+j%4]);
+      }
+    }
+  }
   const int i = std::min(3, static_cast<int>(phaseT));
   const auto& waypoints = layout().route;
   objective = waypoints[i] + (waypoints[i+1] - waypoints[i]) * (phaseT - static_cast<float>(i));
-  if (progress >= required) complete();
+  if (progress >= required) {
+    if (transporting()) {
+      sector=1;
+      progress=0;
+      required=36*kHz;
+      resupply(72,12);
+    } else complete();
+  }
 }
 
 void Run::volcano() {

@@ -35,6 +35,7 @@ namespace Ac.Remix
                         if(gun==1) draw.Tempest(mod);
                         else if(gun==0) draw.Comet(mod);
                         else draw.Thunder(mod);
+                        draw.Trim(gun,mod);
                         break;
                     case Part.Slide: draw.Mechanism(gun,mod); break;
                     case Part.Feed: draw.Feed(gun,mod); break;
@@ -52,6 +53,7 @@ namespace Ac.Remix
                 }
                 renderer.SetPropertyBlock(firstPerson);
             }
+            if(part==Part.Frame && gun==1) GlassPane(item,mod,held);
             return item;
         }
         static V P(float x,float y,float z)=>new V(x,y,z)*.001f;
@@ -123,7 +125,7 @@ namespace Ac.Remix
             Rib(21,-43+stub,-34,7,13,33,coat,18);
             PinAt(25,-56+stub,-29,5);
             // A continuous trigger guard and a gold control inside it.
-            Link(P(0,-25+stub,5),P(0,-64+stub,58),10,10,Dark,2);
+            Link(P(0,-32+stub,0),P(0,-66+stub,-1),12,11,Dark,2);
             Box(0,-65+stub,28,13,8,66,Quiet,3);
             Link(P(0,-65+stub,57),P(0,-17+stub,68),13,10,Steel,2);
             Link(P(0,-25+stub,24),P(0,-50+stub,16),9,9,Brass,2);

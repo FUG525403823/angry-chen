@@ -58,6 +58,7 @@ struct Shot {
   int weapon = 0;
   Vec start{}, end{};
   std::vector<Hit> hits;
+  float endHeight = -1.f;
 };
 struct Fighter {
   Vec at{}, dashDir{}, force{};

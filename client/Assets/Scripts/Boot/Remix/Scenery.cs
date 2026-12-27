@@ -28,12 +28,7 @@ namespace Ac.Remix
             key.shadowBias = .22f;
             key.shadowNormalBias = .24f;
             key.shadowNearPlane = .15f;
-            RenderSettings.sun = key;
             sky = new Material(Resources.Load<Material>("RemixSky"));
-            RenderSettings.skybox = sky;
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
             rng = new System.Random(map + 4608);
             switch (map)
             {
@@ -52,10 +47,22 @@ namespace Ac.Remix
             key.intensity = intensity;
             sky.SetColor("_Top", C(top)); sky.SetColor("_Low", C(low)); sky.SetColor("_Sun", C(sun));
             sky.SetFloat("_Stars", stars);
-            RenderSettings.ambientLight = C(ambient);
-            RenderSettings.fogColor = C(low);
-            RenderSettings.fogStartDistance = fogStart;
-            RenderSettings.fogEndDistance = fogEnd;
+            fill=C(ambient); fog=C(low); start=fogStart; end=fogEnd;
+            Activate();
+        }
+        Color fill, fog;
+        float start, end;
+        public void Activate()
+        {
+            RenderSettings.sun=key;
+            RenderSettings.skybox=sky;
+            RenderSettings.ambientMode=AmbientMode.Flat;
+            RenderSettings.fog=true;
+            RenderSettings.fogMode=FogMode.Linear;
+            RenderSettings.ambientLight=fill;
+            RenderSettings.fogColor=fog;
+            RenderSettings.fogStartDistance=start;
+            RenderSettings.fogEndDistance=end;
         }
         public void Animate(float seconds)
         {

@@ -11,50 +11,85 @@ namespace Ac.Remix
         static readonly string[] ModeNames={"牧场速战","三幕远征","自由清剿","据点防守","护送行动","收集撤离","无尽挑战"};
         static readonly string[] Goals={"清剿羊群","击倒领班","据点防守","护送行动","收集撤离","击败羊王"};
         static readonly string[] ModeHelp={
-            "疯狂牧场两战，一轮三选一，迎战铁头领班。",
-            "三幕六战、五次强化，每一幕全队投票选择地图。",
-            "限时清空羊群，利用地图机关能节省弹药。",
-            "守在光圈内累计 68 秒，圈内羊多于守军会损失耐久。",
-            "靠近运载车推进，赶走拦路的羊。",
-            "收集四份补给，再返回撤离光圈。",
-            "每 3 波精英，每 5 波首领，每 10 波事件。按 X 投票撤离，半数以上同意即离场。"
+            "清剿羊群   /   三选一强化   /   挑战铁头领班",
+            "三幕六战   /   每幕投票选一张地图",
+            "限时消灭羊群",
+            "守住据点，别让羊群占上风",
+            "跟紧运载车，击退拦路的羊",
+            "开启四箱补给，全队进入撤离圈",
+            "每 3 波精英   /   每 5 波首领   /   多数票撤离"
         };
+        static readonly string[] LocalTips={
+            "引诱冲锋撞上草垛或电网","留意旋转木马与巡游列车","蓝色喷口能压住熔岩",
+            "绕开购物车道和冰面","弹射柱与挡板可连击得分","低重力闪避，远离吸力气闸"
+        };
+        static readonly Icon[] TaskIcon={Icon.Sheep,Icon.Map,Icon.Crosshair,Icon.Shield,Icon.Truck,Icon.Crate,Icon.Bolt};
         static readonly string[] Difficulties={"休闲","普通","疯狂","地狱"};
         static string Summary(RemixGame g)
         {
-            string place=g.Mode==Mode.Tour ? "远征路线":Data.Maps[g.Mode==Mode.Ranch?0:g.Map].Name;
+            string place=g.Mode==Mode.Tour ? "八条路线":Data.Maps[g.HomeMap].Name;
             return place+"   /   "+ModeNames[(int)g.Mode]+"   ·   "+Difficulties[g.Difficulty];
+        }
+        Mode pending;
+        int chosenMap, level;
+        public void BeginSelect(RemixGame game)
+        {
+            pending=game.Mode;chosenMap=game.Map;level=game.Difficulty;
         }
         void SelectMode(RemixGame g)
         {
-            Panel(page,0,0,3800,2400,Alpha(Dark,.94f));
-            Label(page,"选择行动",0,-360,50,Paper,860,TextAnchor.MiddleCenter,false,2,true);
+            Panel(page,0,0,3800,2400,Alpha(Dark,.957f));
+            Label(page,"行动",-608,-360,52,Sun,282,TextAnchor.MiddleLeft,false,2,true);
+            Label(page,ModeHelp[(int)pending],-27,-358,24,Paper,691,TextAnchor.MiddleLeft);
             for(int i=0;i<7;i++)
             {
-                int mode=i; bool on=(int)g.Mode==i;
-                ActionButton(page,ModeNames[i],(i-3)*213,-242,188,64,on?Sun:C(0x303858),
-                    ()=>{g.Mode=(Mode)mode; g.Show(Page.Select);},on,24);
+                int n=i; bool on=(int)pending==i;
+                PictButton(page,TaskIcon[i],ModeNames[i],-578,-251+i*82,319,64,on?Sun:Slate,
+                    ()=>{pending=(Mode)n;g.Show(Page.Select);},on,24);
             }
-            Label(page,ModeHelp[(int)g.Mode],0,-138,24,Sub);
-            if (g.Mode>=Mode.Cull)
+            bool tour=pending==Mode.Tour;
+            if (pending==Mode.Ranch)
             {
-                for(int i=0;i<Data.Maps.Length;++i)
-                {
-                    int map=i; bool on=g.Map==i;
-                    ActionButton(page,Data.Maps[i].Name,(i-(Data.Maps.Length-1)*.5f)*Mathf.Min(310,1392f/Data.Maps.Length),-32,Mathf.Min(286,1320f/Data.Maps.Length),65,on?Aqua:C(0x303858),
-                        ()=>{g.Map=map;g.Show(Page.Select);},on,24);
+                Panel(page,179,-13,1104,563,Slate,22);
+                Picture(page,g,0,179,-13,1094,553,22);
+                Panel(page,-71,136,605,249,Alpha(Dark,.97f),10,0);
+                Label(page,Data.Maps[0].Name,-112,98,52,Paper,422,TextAnchor.MiddleLeft,false,2,true);
+                Mark(page,Icon.Crown,-304,183,44,Sun);
+                Label(page,Data.Maps[0].Boss,-87,183,26,Sun,340,TextAnchor.MiddleLeft);
+            } else {
+                for(int i=0;i<6;i++) {
+                    int id=i;
+                    bool on=!tour && chosenMap==id;
+                    float x=179+(i%3-1)*376, y=(i<3?-174:103)+(tour?36:0);
+                    var tile=Rect(page,Data.Maps[id].Name,x,y,348,240);
+                    Transform face=tile;
+                    if(tour) {
+                        if(i<3) {
+                            Digits(page,"0"+(i+1),x-133,-295,27,Aqua);
+                            Label(page,Goals[i*2]+"   /   "+Goals[i*2+1],x+34,-294,20,Paper);
+                        }
+                        Panel(tile,0,0,347,237,Slate,16);
+                    } else {
+                        var button=ActionButton(tile,"",0,0,347,237,on?Sun:Slate,
+                            ()=>{chosenMap=id;g.Show(Page.Select);});
+                        face=button.transform;
+                    }
+                    Picture(face,g,id,2,-26,336,175,12);
+                    Label(face,Data.Maps[id].Name,-4,88,23,on?Dark:Paper,307);
+                    if(on) {
+                        Panel(face,139,-85,48,41,Sun,9);
+                        Mark(face,Icon.Tick,139,-85,30,Dark);
+                    }
                 }
-                Label(page,Data.Maps[g.Map].Tip,0,75,21,Sub);
+                if(!tour) Label(page,LocalTips[chosenMap],179,266,21,Aqua);
             }
-            else Label(page,g.Mode==Mode.Tour?"牧场 / 卖场    →    乐园 / 弹珠台    →    火山 / 空间站":"疯狂牧场     /     清剿羊群   →   铁头领班",0,0,29,Aqua);
-            for(int i=0;i<4;i++)
-            {
-                int level=i; bool on=g.Difficulty==level;
-                ActionButton(page,Difficulties[i],(i-1.5f)*238,173,211,57,on?Sun:C(0x303858),
-                    ()=>{g.Difficulty=level;g.Show(Page.Select);},on,22);
+            for(int i=0;i<4;i++) {
+                int d=i; bool on=level==d;
+                ActionButton(page,Difficulties[i],-658+i*176,354,154,58,on?Aqua:Slate,
+                    ()=>{level=d;g.Show(Page.Select);},on,22);
             }
-            ActionButton(page,"返回", -188,300,280,69,C(0x313754),()=>g.Show(Page.Home));
-            ActionButton(page,"确认选择",188,300,280,69,Sun,()=>g.Show(Page.Home),true);
+            ActionButton(page,"返回",290,354,198,58,Slate,()=>g.Show(Page.Home),false,22);
+            ActionButton(page,"确认",576,354,298,70,Sun,()=>g.SelectAction(pending,chosenMap,level),true);
         }
         void GoalHint(RemixGame game, Camera camera,ref string hint)
         {
@@ -67,15 +102,22 @@ namespace Ac.Remix
             {
                 var nodes=Data.Maps[s.Map].Nodes;
                 bool near=Vector3.Distance(XZ(nodes[1]),game.Feet)<2.75f || Vector3.Distance(XZ(nodes[4]),game.Feet)<2.75f;
-                tipLava.text=near?"按 E 喷气冷却":s.Elapsed%850<575?"熔岩即将上涨！":"避开地面熔岩";
+                tipLava.text=near?game.Key(Bind.Use)+"  冷却":s.Elapsed%850<575?"熔岩即将上涨！":"避开地面熔岩";
             } else tipLava.text="";
-            if(s.Goal==Goal.Evac) { RecoveryHint(game,camera,ref hint); return; }
-            if(s.Goal==Goal.Escort)
+            if(s.Seals>0) {
+                if(s.Escorts==0) Beacon(camera,s.Objective,"回收能量");
+                else beacon.text="";
+                return;
+            }
+            if(s.Goal==Goal.Captain || s.Goal==Goal.King) beacon.text="";
+            if(s.Goal==Goal.Evac && !s.Transporting) { RecoveryHint(game,camera,ref hint); return; }
+            if(s.Goal==Goal.Escort || s.Transporting)
             {
                 float meters=Vector3.Distance(XZ(s.Objective),game.Feet);
                 target.text=s.Integrity+"%";
                 boss.text="";
-                hint=s.Contested?"清除路障":"";
+                hint=s.Contested?"击退拦路的羊":"";
+                if(s.Mode==Mode.Tour && meters>4.6f) hint=s.Transporting?"送出补给":s.Sector>0?"护送返程":"护送";
                 if(meters>4.6f) Beacon(camera,s.Objective,Mathf.CeilToInt(meters)+"m"); else beacon.text="";
                 return;
             }
@@ -99,12 +141,32 @@ namespace Ac.Remix
     }
     internal sealed partial class RemixGame
     {
-        Transform objective, cart;
+        Transform objective, cart, relay;
         void DrawGoal(State s)
         {
             scenery.Effects(s);
             DrawCaches(s);
-            if(s.Goal==Goal.Escort)
+            if(s.Seals>0 && !relay) {
+                relay=Put(arenaRoot,Cached("Relay",a=>{
+                    for(int j=0;j<8;++j) {
+                        var p=Radius(j*45,1.05f);
+                        a.Tube(p,p+V.up*.27f,.047f,.014f,Lit(Mint),5);
+                    }
+                    a.Ring(V.zero,2.75f,.126f,Lit(Mint));
+                    a.Ring(V.up*.013f,2.57f,.044f,Lit(Cream),24,true);
+                    a.Tube(V.up*.45f,V.up*1.21f,.04f,.62f,Lit(0x16c3b4),7);
+                    a.Tube(V.up*1.21f,V.up*2.05f,.62f,.03f,Lit(Mint),7);
+                    a.Ring(V.up*1.21f,.88f,.099f,Lit(Gold),18,true);
+                    for(int j=0;j<4;++j) a.Star(V.up*1.12f+Radius(j*90,.7f),.145f,Lit(Cream));
+                }),default,false);
+            }
+            if(relay) {
+                relay.gameObject.SetActive(s.Seals>0 && s.Escorts==0);
+                relay.position=XZ(s.Objective,.04f);
+                relay.rotation=Quaternion.Euler(0,Clock*86,0);
+            }
+            bool escorting=s.Goal==Goal.Escort || s.Transporting;
+            if(escorting)
             {
                 if(!cart) cart=Put(arenaRoot,Cached("Rescue cart",a=>{
                     a.Box(V.up*.51f,At(1.7f,.51f,2.5f),0xff973a,.12f);
@@ -125,10 +187,12 @@ namespace Ac.Remix
                 }));
                 cart.position=XZ(s.Objective);
                 var path=Data.Maps[s.Map].Route;
-                int segment=Mathf.Min(3,4*s.Progress/Mathf.Max(1,s.Required));
-                cart.rotation=Quaternion.LookRotation(XZ(path[segment+1])-XZ(path[segment]));
+                bool roundTrip=s.Mode==Mode.Tour && s.Goal==Goal.Escort;
+                float k=(roundTrip?8f:4f)*s.Progress/Mathf.Max(1,s.Required);
+                int segment=Mathf.Clamp((int)(k>=4?8-k:k),0,3);
+                cart.rotation=Quaternion.LookRotation((XZ(path[segment+1])-XZ(path[segment]))*(roundTrip && s.Sector>0?-1:1));
             }
-            if(cart) cart.gameObject.SetActive(s.Goal==Goal.Escort && (cart.position-feet).sqrMagnitude>1.75f);
+            if(cart) cart.gameObject.SetActive(escorting && (cart.position-feet).sqrMagnitude>1.75f);
             bool visible=s.Goal==Goal.Hold || s.Goal==Goal.Escort || (s.Goal==Goal.Evac && s.Picked==15);
             if(visible && !objective) {
                 objective=Put(arenaRoot,Cached("Capture zone",a=>{

@@ -50,6 +50,7 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u16(r.quota); w.u16(r.slain); w.u32(r.progress); w.u32(r.required);
   w.u8(r.incident); w.u8(r.combo); w.u16(r.cooling); w.u8(r.contested);
   w.u16(r.integrity); w.u32(r.score); w.pos(r.objective);
+  w.u8(r.seals); w.u8(r.sector);
   w.u8(r.carried); w.u8(r.picked); w.u8(r.escorts); w.u16(r.pingTime); w.u8(r.pingOwner); w.pos(r.ping);
   for (const auto& p : r.players) member(w, p);
   const auto count = static_cast<int>(std::min<std::size_t>(r.hazards.size(), 28));

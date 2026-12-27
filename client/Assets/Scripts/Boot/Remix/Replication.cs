@@ -98,6 +98,8 @@ namespace Ac.Remix
         public Outcome Result;
         public int Map, Difficulty, Host, Team, Route, Stage, Wave, Time, Elapsed, Played;
         public bool Paused, Contested;
+        public int Seals, Sector;
+        public bool Transporting => Mode==Mode.Tour && Goal==Goal.Evac && Picked==15 && Sector==0;
         public int Cooling, Combo, Incident;
         public int Quota, Slain, Progress, Required, Integrity, Score, Carried, Picked, Escorts, PingTime, PingOwner;
         public Point Objective, Ping;
@@ -114,6 +116,8 @@ namespace Ac.Remix
             Quota = r.U16(); Slain = r.U16(); Progress = (int)r.U32(); Required = (int)r.U32();
             Incident = r.Byte(); Combo = r.Byte(); Cooling = r.U16(); Contested = r.Byte()!=0;
             Integrity = r.U16(); Score = (int)r.U32(); Objective = r.Pos();
+            Seals=r.Byte(); Sector=r.Byte();
+            if(Seals>4 || Sector>3) return false;
             Carried = r.Byte(); Picked = r.Byte(); Escorts = r.Byte(); PingTime = r.U16(); PingOwner = r.Byte(); Ping = r.Pos();
             foreach (var p in Players) p.Read(r);
             Count = r.Byte();

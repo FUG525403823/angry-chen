@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/remix-content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x8d16a74au;
+    public const uint Content = 0x427eca76u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;

@@ -11,6 +11,7 @@ namespace Ac.Remix
             Icon.Rifle,Icon.Snow,Icon.Pistol,Icon.Clock,Icon.Star,Icon.Med,Icon.Crosshair,Icon.Horns,
             Icon.Flag,Icon.Heart,Icon.Reload,Icon.Bolt,Icon.Snow,Icon.Crate,Icon.Dash,Icon.Shield
         };
+        static readonly Icon[] RelicMarks={Icon.Heart,Icon.Dash,Icon.Star,Icon.Crate,Icon.Bolt,Icon.Book};
         static Color GroupColor(int id)
         {
             switch(Data.Cards[id][2]) {
@@ -58,12 +59,21 @@ namespace Ac.Remix
                     string[] words=tab<5?Data.Cards[i]:tab==5?Data.Relics[i]:tab==6?Data.Elites[i]:
                         new[]{Data.Maps[i].Boss,Data.Maps[i].Name};
                     var accent=tab<5?GroupColor(i):tab==5?Sun:tab==6?Coral:Aqua;
-                    var icon=tab<5?CardMarks[i]:tab==5?Icon.Star:tab==6?Icon.Sheep:Icon.Crown;
                     Panel(page,x,y,457,237,C(0x28324c),24);
                     Panel(page,x-1,y-115,456,6,got?accent:Slate);
-                    Mark(page,icon,x,y-55,72,got?accent:Sub);
-                    Label(page,words[0],x,y+14,28,Paper);
-                    Label(page,words[1],x,y+66,19,Sub);
+                    if(tab>=6) {
+                        Mark(page,Icon.Spark,x-116,y,206,Alpha(accent,.12f));
+                        var portrait=Picture(page,game,(tab==6?12:6)+i,x-116,y,249,166);
+                        if(!got) portrait.color=new Color(.66f,.75f,.83f);
+                        Label(page,words[0],x+78,y-14,25,got?accent:Paper,244);
+                        var desc=Label(page,words[1],x+81,y+40,18,Sub,221);
+                        desc.horizontalOverflow=UnityEngine.HorizontalWrapMode.Wrap;
+                        desc.rectTransform.sizeDelta=new Vector2(221,65);
+                    } else {
+                        Mark(page,tab<5?CardMarks[i]:RelicMarks[i],x,y-55,72,got?accent:Sub);
+                        Label(page,words[0],x,y+14,28,Paper);
+                        Label(page,words[1],x,y+66,19,Sub);
+                    }
                     if(got) Mark(page,Icon.Tick,x+179,y-65,29,Aqua);
                 }
             }

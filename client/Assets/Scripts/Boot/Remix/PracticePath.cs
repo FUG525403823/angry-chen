@@ -12,6 +12,17 @@ namespace Ac.Remix
         int start=-1, goal=-1, next, version=-1;
         static int Id(int x,int z) => (z+24)*Size+x+24;
         static V Point(int id) => new V(id%Size-24,0,id/Size-24);
+        public static bool Sight(int map,V from,V to)
+        {
+            V line=to-from;
+            var ray=new Ray(from,line);
+            float length=line.magnitude;
+            foreach(var box in Data.Maps[map].Boxes) {
+                var bounds=new Bounds(new V(box.X,.5f*box.H,box.Z),new V(2*box.W,box.H,2*box.D));
+                if(bounds.IntersectRay(ray,out float hit) && hit<length-.01f) return false;
+            }
+            return true;
+        }
         public V Waypoint(int map,V from,V to)
         {
             int a=Id(Mathf.RoundToInt(from.x),Mathf.RoundToInt(from.z));

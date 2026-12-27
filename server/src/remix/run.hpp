@@ -60,6 +60,12 @@ struct Run {
   int quota = 0, spawned = 0, slain = 0, nextSheep = 1, bossHp = 0, bossMax = 0;
   int progress = 0, required = 0, integrity = 100, carried = 0, score = 0;
   int picked = 0, formations = 0, escorts = 0;
+  int seals = 0, sector = 0;
+  bool story() const { return mode == Mode::Ranch || mode == Mode::Tour; }
+  bool transporting() const { return mode == Mode::Tour && goal == Goal::Evac && picked == 15 && sector == 0; }
+  void resupply(int rifle, int shield);
+  void guards();
+  void rally();
   void regroup();
   void endless();
   bool evacuating() const;

@@ -173,7 +173,10 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         victim = &s;
         crit = above > s.radius * .36f || s.state == Intent::Dizzy || s.mark > 0;
       }
-      if (i == 0 && penetration == 0) report.end = origin + dir * nearest;
+      if (i == 0 && penetration == 0) {
+        report.end = origin + dir * nearest;
+        if (nearest < weapon.range) report.endHeight = std::max(0.f, eye + slope * nearest);
+      }
       if (!victim) break;
       after = nearest;
       const float falloff = gun == 2 && nearest > 10 ? .68f : 1.f;

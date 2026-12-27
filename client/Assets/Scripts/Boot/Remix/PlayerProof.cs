@@ -14,6 +14,9 @@ namespace Ac.Remix
         string proof;
         readonly HashSet<string> captured=new HashSet<string>();
         float proofStart, nextAction;
+        uint pausedAt;
+        int freezeTime;
+        float resumeAt;
         void StartCapture()
         {
             proof=Arg("-remixProof");
@@ -28,7 +31,7 @@ namespace Ac.Remix
         }
         void Capture(string name)
         {
-            if(!captured.Add(name)) return;
+            if(captureName!=null || !captured.Add(name)) return;
             captureName=name;
         }
         string captureName;
@@ -68,11 +71,35 @@ namespace Ac.Remix
         {
             if(proof==null) return;
             float elapsed=Clock-proofStart;
-            if(elapsed>(Mode==Mode.Endless?7600:900) || !string.IsNullOrEmpty(error)) { Debug.LogError("[proof] failed "+error); Application.Quit(2); return; }
+            if(elapsed>(Mode==Mode.Endless?7600:1300) || !string.IsNullOrEmpty(error)) { Debug.LogError("[proof] failed "+error); Application.Quit(2); return; }
+            if(Arg("-proofMusic")=="1") {
+                if(elapsed>52) { Debug.LogError("[proof] score timeout");Application.Quit(4);return; }
+                if(elapsed<.25f) { Music=41;Muted=false;Master=1;Mix();return; }
+                if(audioRig.Playing==HomeMap) {
+                    int music=HomeMap;
+                    Music=0; Mix();
+                    if(!audioRig.MusicOff || AudioListener.volume>.010001f) {
+                        Debug.LogError("[proof] music gain");Application.Quit(4);return;
+                    }
+                    Music=41;Mix();
+                    Debug.Log("[proof] two stems started + gain zero verified "+music);
+                    if(music==5) {Application.Quit();return;}
+                    SelectAction(Mode.Cull,music+1,Difficulty);
+                }
+                return;
+            }
             if (page==Page.Home)
             {
                 if(!captured.Contains("home")) { Capture("home"); return; }
                 if(Arg("-proofMenus")=="1") {
+                    for(int t=0;t<6;t++) if(!captured.Contains("scene-"+t)) {
+                        SelectAction(Mode.Cull,t,Difficulty);
+                        Capture("scene-"+t); return;
+                    }
+                    for(int t=0;t<3;t++) if(!captured.Contains("action-"+t)) {
+                        SelectAction((Mode)t,0,Difficulty);
+                        Show(Page.Select);Capture("action-"+t);return;
+                    }
                     for(int t=0;t<6;t++) if(!captured.Contains("gear-"+t)) {
                         GearTab=t;Show(Page.Gear);Capture("gear-"+t);return;
                     }
@@ -84,13 +111,61 @@ namespace Ac.Remix
                 if(!captured.Contains("gear")) { Show(Page.Gear);Capture("gear");return; }
                 if(!captured.Contains("library")) { Show(Page.Library);Capture("library");return; }
                 if(!captured.Contains("settings")) { Settings(); Capture("settings"); return; }
+                if(Arg("-proofMenus")=="1") {
+                    for(int t=1;t<=3;t++) if(!captured.Contains("config-"+t)) {
+                        Settings(); ConfigTab=t; Show(Page.Settings);Capture("config-"+t);return;
+                    }
+                    if(!captured.Contains("binding")) {
+                        Settings(); ConfigTab=3;Listen((int)Bind.Dash);Capture("binding");return;
+                    }
+                    if(!captured.Contains("swapped")) {
+                        Settings();ConfigTab=3;
+                        bool swap=Key(Bind.Dash)=="F" && Key(Bind.Rage)=="Space";
+                        Listen((int)Bind.Use);Assign(KeyCode.Escape);
+                        bool cancel=Key(Bind.Use)=="E";
+                        Muted=true;Mix();
+                        bool quiet=AudioListener.volume==0;
+                        Master=98;Muted=false;Mix();
+                        if(!swap || !cancel || !quiet || Mathf.Abs(AudioListener.volume-.01f)>.000001f) {
+                            Debug.LogError("[proof] configuration mismatch");Application.Quit(4);return;
+                        }
+                        Debug.Log("[proof] rebind swap + cancel + mute + test gain cap verified");
+                        Capture("swapped");return;
+                    }
+                }
                 if(Arg("-proofMenus")=="1" && elapsed>2) { Debug.Log("[proof] menus complete"); Application.Quit(); return; }
                 if(elapsed>2) Enter(true);
                 return;
             }
+            if(page==Page.Pause && Arg("-proofPause")=="1") {
+                if(!session.State.Paused) return;
+                if(!captured.Contains("paused")) {
+                    pausedAt=session.State.Tick;freezeTime=session.State.Played; resumeAt=Clock+.7f;
+                    Capture("paused"); return;
+                }
+                if(!captured.Contains("paused-sound")) {
+                    Settings(); Capture("paused-sound"); return;
+                }
+                if(Clock<resumeAt) return;
+                if(session.State.Tick<pausedAt+15 || session.State.Played!=freezeTime) {
+                    Debug.LogError("[proof] pause clock drift");Application.Quit(4);return;
+                }
+                Debug.Log("[proof] settings return + pause freeze ticks="+(session.State.Tick-pausedAt));
+                Resume(); return;
+            }
             if(page==Page.Gear) { CloseGear(); return; }
+            if(page==Page.Select) { Show(Page.Home); return; }
             if(page==Page.Library) { Show(Page.Home);return; }
-            if(page==Page.Settings) { ExitSettings(); return; }
+            if(page==Page.Settings) {
+                if(Binding>=0 && captured.Contains("binding")) {
+                    Assign(KeyCode.F);
+                    if(Key(Bind.Dash)!="F" || Key(Bind.Rage)!="Space") {
+                        Debug.LogError("[proof] binding failed"); Application.Quit(4);
+                    }
+                    return;
+                }
+                ExitSettings(); return;
+            }
             if(session==null || !session.Connected) return;
             var s=session.State;
             if (page==Page.Vote)
@@ -117,6 +192,10 @@ namespace Ac.Remix
                 return;
             }
             if (page!=Page.Battle) return;
+            if(Arg("-proofPause")=="1" && s.Elapsed>134 && captured.Add("freeze")) {
+                if(!Solo) {Application.Quit(4);return;}
+                Press(Op.Pause,1);Show(Page.Pause);return;
+            }
             if (Arg("-proofArsenal")=="1") { ReviewGear(s); return; }
             if(s.Mode==Mode.Endless)
             {
@@ -124,13 +203,24 @@ namespace Ac.Remix
                 if(s.Wave>limit) Press(Op.Extract,1);
                 if(s.Elapsed>180 && (s.Wave==3 || s.Wave==5 || s.Wave%10==0)) Capture("wave-"+s.Wave);
             }
+            if(s.Elapsed>0 && s.Elapsed%1000<5 && captured.Add("at-"+s.Wave+"-"+s.Stage+"-"+s.Elapsed/1000))
+                Debug.Log("[proof] elapsed="+s.Elapsed+" seconds="+s.Played/Data.Hz+" stage="+s.Stage+" wave="+s.Wave+
+                    " hp="+session.Me.Hp+" goal="+s.Progress+"/"+s.Required+" remaining="+s.Seals+" guards="+s.Escorts+
+                    " shots="+session.Me.Shots+" kills="+session.Me.Kills+" at="+feet);
             if (s.Elapsed>55) Capture("battle-"+s.Stage);
             if (s.Escorts>0) Capture("guards-"+s.Stage);
             if (s.Elapsed>450) Capture("close-"+s.Stage);
             if (s.Elapsed>940) Capture("combat-"+s.Stage);
             if(Arg("-proofShort")=="1" && s.Elapsed>553) { Debug.Log("[proof] short complete"); Application.Quit(); return; }
             Pilot();
-            if (s.Goal==Goal.Evac)
+            if (s.Seals>0 && s.Escorts==0) {
+                Capture("relay-"+s.Stage);
+                V step=autoPath.Waypoint(s.Map,feet,XZ(s.Objective))-feet;
+                V local=Quaternion.Euler(0,-pose.Yaw,0)*step.normalized;
+                pose.X=Math.Sign(Mathf.Round(local.x)); pose.Z=Math.Sign(Mathf.Round(local.z));
+                pose.Held|=Held.Sprint;
+            }
+            if (s.Goal==Goal.Evac && !s.Transporting)
             {
                 int index=ClosestCache();
                 V dest=index<0?XZ(s.Objective):XZ(Data.Maps[s.Map].Nodes[index+1]);
@@ -140,20 +230,27 @@ namespace Ac.Remix
                 if(distance<1.85f) { pose.Held|=Held.Use; pose.X=pose.Z=0; }
                 else { pose.X=Math.Sign(Mathf.Round(local.x)); pose.Z=Math.Sign(Mathf.Round(local.z)); pose.Held|=Held.Sprint; }
             }
-            if (s.Goal==Goal.Hold || s.Goal==Goal.Escort)
+            if (s.Goal==Goal.Hold || s.Goal==Goal.Escort || s.Transporting)
             {
-                V to=XZ(s.Objective)-feet;
-                if(s.Goal==Goal.Escort) to.z-=2.6f;
+                if(s.Transporting) Capture("delivery");
+                if(s.Sector>0) Capture("sector-"+s.Stage+"-"+s.Sector);
+                V target=XZ(s.Objective);
+                if(s.Goal==Goal.Escort || s.Transporting) target.z+=s.Sector>0?2.2f:-2.2f;
+                V to=target-feet;
+                if(to.magnitude>4) to=autoPath.Waypoint(s.Map,feet,target)-feet;
                 V dir=Quaternion.Euler(0,-pose.Yaw,0)*to.normalized;
-                pose.X=to.magnitude<1.25f ? 0:Math.Sign(Mathf.Round(dir.x));
-                pose.Z=to.magnitude<1.25f ? 0:Math.Sign(Mathf.Round(dir.z));
+                pose.X=(target-feet).magnitude<1.25f ? 0:Math.Sign(Mathf.Round(dir.x));
+                pose.Z=(target-feet).magnitude<1.25f ? 0:Math.Sign(Mathf.Round(dir.z));
             }
         }
         int lastCycle=-1;
         void ReviewGear(State s)
         {
             int cycle=s.Elapsed/240;
-            if(cycle>=3) { Debug.Log("[proof] arsenal complete");Application.Quit();return; }
+            if(cycle>=3) {
+                Debug.Log("[proof] arsenal complete shells="+weapon.ShellCount);
+                Application.Quit(weapon.ShellCount==3?0:4);return;
+            }
             int gun=cycle==0?1:cycle==1?0:2;
             int t=s.Elapsed%240;
             pose.Seen=session.Seen;
@@ -165,6 +262,8 @@ namespace Ac.Remix
             if(t>=37 && t<71) pose.Held|=Held.Aim;
             if(t>=59) Capture("aim-"+gun);
             if(t>=81 && captured.Add("shoot"+gun)) Press(Op.Fire);
+            if(t>=81 && t<101 && weapon.Firing) Capture("fire-"+gun);
+            if(t>=(gun==2?94:87) && t<110 && weapon.ShellCount>cycle) Capture("case-"+gun);
             if(t>=101 && captured.Add("load"+gun)) Press(Op.Reload);
             if(t>=112) Capture("load-"+gun);
             if(t>=178 && captured.Add("inspect"+gun)) weapon.Inspect();
@@ -177,6 +276,7 @@ namespace Ac.Remix
             if(p.Hp<=0) { pose.Held=Held.Use; return; }
             float best=float.MaxValue;
             Sheep victim=default;
+            bool clear=false;
             V diff=V.zero;
             for(int i=0;i<session.Herd.Count;i++)
             {
@@ -184,21 +284,31 @@ namespace Ac.Remix
                 V d=XZ(row.At)-XZ(p.At);
                 if ((row.Flags&16)!=0) continue;
                 float cost=d.magnitude;
+                bool visible=PracticePath.Sight(session.State.Map,XZ(p.At,1.55f+p.Height),XZ(row.At,row.Radius*1.54f));
                 if ((row.Flags&32)!=0) cost*=.35f;
                 if (row.Breed==Breed.Boss && cost>6) cost+=7;
+                if(!visible) cost+=64;
+                if((session.State.Goal==Goal.Escort || session.State.Transporting) &&
+                    (XZ(session.State.Objective)-XZ(row.At)).sqrMagnitude<6.25f) cost*=.35f;
                 if (cost>=best) continue;
-                best=cost; diff=d; victim=row;
+                best=cost; diff=d; victim=row;clear=visible;
             }
             if(best>999) return;
             var steer=Mathf.Atan2(diff.x,diff.z)*Mathf.Rad2Deg;
             pose.Yaw=Mathf.MoveTowardsAngle(pose.Yaw,steer,Time.unscaledDeltaTime*390);
             pose.Yaw=Mathf.DeltaAngle(0,pose.Yaw);
-            pose.Pitch=Mathf.Atan2(victim.Radius*1.54f-1.55f,Mathf.Max(.01f,diff.magnitude))*Mathf.Rad2Deg;
+            pose.Pitch=Mathf.Atan2(victim.Radius*1.54f-1.55f-p.Height,Mathf.Max(.01f,diff.magnitude))*Mathf.Rad2Deg;
             pose.Pitch=Mathf.Clamp(pose.Pitch,-81,81);
             pose.X=Mathf.Sin(Clock*.91f)>0?1:-1;
             pose.Z=diff.magnitude<6?-1:diff.magnitude>10?1:0;
-            bool aim=Mathf.Abs(Mathf.DeltaAngle(pose.Yaw,steer))<3;
-            if(p.Gun==1 && aim) pose.Held=Held.Automatic;
+            if(!clear) {
+                V dir=autoPath.Waypoint(session.State.Map,feet,XZ(victim.At))-feet;
+                V local=Quaternion.Euler(0,-pose.Yaw,0)*dir.normalized;
+                pose.X=Math.Sign(Mathf.Round(local.x)); pose.Z=Math.Sign(Mathf.Round(local.z));
+                pose.Held|=Held.Sprint;
+            }
+            bool aim=clear && Mathf.Abs(Mathf.DeltaAngle(pose.Yaw,steer))<3;
+            if(p.Gun==1 && aim) pose.Held|=Held.Automatic;
             if (Clock<nextAction) return;
             nextAction=Clock+.12f;
             if(p.Hp<72 && p.ToolLock==0) Press(Op.Tool);

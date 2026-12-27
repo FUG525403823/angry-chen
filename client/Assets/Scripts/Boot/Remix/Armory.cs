@@ -7,17 +7,33 @@ namespace Ac.Remix
     internal sealed class Armory
     {
         readonly Transform hands,flash;
+        readonly Brass brass;
+        readonly AudioRig audio;
+        float ejectAt=-1, sprint, slideRoll;
+        int ejectedGun;
+        bool reloadClack;
+        public int ShellCount => brass.Count;
+        public bool Firing => flash.gameObject.activeSelf;
+        public float Bloom => recoil*11+spring*4;
         readonly Transform[] gun=new Transform[3], slide=new Transform[3], feed=new Transform[3],
                              support=new Transform[3];
         readonly int[] built={-1,-1,-1};
         int active=-1, reloadMax, previousReload;
         float ads,recoil,bob,lower,pump,lean,spring,sway,swaySpeed,inspect;
         public V Barrel => flash.position;
-        public Armory(Transform parent)
+        public Armory(Transform parent,Transform world,AudioRig rig)
         {
+            audio=rig;
+            brass=new Brass(world,rig);
             hands=Child(parent,"View model");
             flash=Put(hands,Cached("Flash",a=>{
                 a.Round(V.zero,.037f,Lit(0xfffacc));
+                a.Tube(V.zero,V.forward*.185f,.044f,0,Lit(0xfffce1),8);
+                for(int k=0;k<8;k++) {
+                    V dir=Quaternion.AngleAxis(45*k,V.forward)*V.up;
+                    a.Tube(V.forward*.014f,dir*(k%2==0?.067f:.046f)+V.forward*(.15f+k*.011f),.014f,0,Lit(0xff8c21),4);
+                    a.Tube(dir*.09f+V.forward*.17f,dir*.11f+V.forward*.23f,.005f,0,Lit(Gold),4);
+                }
                 for(int j=0;j<7;++j) {
                     var t=Quaternion.Euler(0,0,j*360/7)*V.up;
                     a.Tube(V.zero,t*(j%2==0?.124f:.078f)+V.forward*.04f,.022f,0,Lit(Gold),6);
@@ -40,11 +56,20 @@ namespace Ac.Remix
         public void Ready(Player p) {
             for(int g=0;g<3;g++) Rig(g,p.Skin,(p.Mods>>(g*2))&3);
         }
+        public void Stow() => hands.gameObject.SetActive(false);
         public void Reset() {
             hands.gameObject.SetActive(false);
+            brass.Clear();ejectAt=-1;sprint=slideRoll=0;
+            flash.gameObject.SetActive(false);
             active=-1;reloadMax=previousReload=0;recoil=ads=pump=spring=inspect=0;
         }
-        public void Fire() { recoil=1; pump=1; spring=Mathf.Min(spring+.6f,1.0f); inspect=0; }
+        public void Fire()
+        {
+            recoil=1;pump=1;spring=Mathf.Min(spring+.6f,1.0f);inspect=0;sprint=0;
+            if(active<0) return;
+            ejectedGun=active;ejectAt=active==2?.146f:.025f;
+            slideRoll=active==0?-2.2f:active==2?3.6f:Mathf.Sin(brass.Count*2.7f)*1.25f;
+        }
         public void Inspect() { inspect=1.8f; }
         static float Ease(float v) => Mathf.SmoothStep(0,1,Mathf.Clamp01(v));
         public void Animate(Player p, Sample pose, float dt, float time)
@@ -60,13 +85,22 @@ namespace Ac.Remix
                 lower=1; reloadMax=previousReload=0;inspect=recoil=pump=0;
             }
             if(g==2) flash.localPosition=At((p.Shots&1)==1?.026f:-.026f,.009f,mod==1?.572f:.52f);
-            if(p.Reload>previousReload) reloadMax=p.Reload;
+            if(p.Reload>previousReload) {
+                reloadMax=p.Reload;reloadClack=false;
+                audio.Play(13,hands.position,true,g==2?.41f:.54f);
+            }
             previousReload=p.Reload;
             float q=p.Reload>0?1-p.Reload/(float)Mathf.Max(1,reloadMax):0;
+            if(q>.69f && !reloadClack) {
+                reloadClack=true;audio.Play(14,hands.position,true,.42f);
+            }
             float reload=Ease(q/.24f)*Ease((1-q)/.23f);
             float outwards=Ease((q-.16f)/.25f)*Ease((.8f-q)/.22f);
             bool aiming=(pose.Held&Held.Aim)!=0 && p.Reload==0;
             if(aiming || p.Reload>0) inspect=0;
+            bool running=(pose.Held&Held.Sprint)!=0 && (pose.X!=0 || pose.Z!=0) &&
+                (pose.Held&Held.Automatic)==0 && !aiming && inspect<=0 && p.Reload==0 && spring<=0;
+            sprint=Mathf.MoveTowards(sprint,running?1:0,dt*(running?4.8f:9));
             float look=inspect<=0?0:Ease(inspect/.43f)*Ease((1.8f-inspect)/.39f);
             inspect=Mathf.Max(0,inspect-dt);
             float angle=Ease(1-inspect/1.8f);
@@ -78,24 +112,32 @@ namespace Ac.Remix
             sway=Mathf.SmoothDamp(sway,Mathf.Clamp(Input.GetAxisRaw("Mouse X"),-4,4),ref swaySpeed,.11f);
             float f=1-focus, kick=recoil*(g==2?1.5f:g==0?1.2f:1);
             float gait=Mathf.Sin(time*11)*bob*f;
+            float run=Ease(sprint);
+            float stride=run*Mathf.Sin(time*14);
             float idle=(Mathf.Sin(time*2.1f)*.0021f+Mathf.Abs(gait)*.006f)*f;
             V hip=g==0?At(.165f,-.165f,.432f):At(.222f,-.181f,.448f);
             V pos=V.Lerp(hip,At(0,g==0?-.084f:g==1?-.096f:-.071f,.367f),focus);
             pos=V.Lerp(pos,At(-.044f,-.087f,.52f),look);
             var offset=At(gait*.007f+reload*.035f-sway*.003f*f,
                 idle+kick*.009f-Ease(lower)*.24f+reload*.056f,-kick*.026f-spring*.018f);
-            hands.localPosition=pos+offset;
-            hands.localRotation=Quaternion.Euler(3.2f*f-kick*5.2f-reload*17+Ease(lower)*27+look*8,
-                (-9-sway*.77f)*f+reload*22+look*(51+angle*28),(-4-gait*1.6f-lean*2.2f)*f-reload*49+look*(39-60*angle));
+            hands.localPosition=pos+offset+At(.035f*run+.017f*stride,-.05f*run+.014f*Mathf.Abs(stride),.02f*run);
+            hands.localRotation=Quaternion.Euler(3.2f*f-kick*5.2f-reload*17+Ease(lower)*27+look*8+run*13+stride*2,
+                (-9-sway*.77f)*f+reload*22+look*(51+angle*28)-run*23,(-4-gait*1.6f-lean*2.2f)*f-reload*49+look*(39-60*angle)+run*14+slideRoll*kick*f);
+            brass.Step(dt);
+            if(ejectAt>=0 && (ejectAt-=dt)<=0) {
+                if(ejectedGun==active) brass.Eject(hands,active);
+                ejectAt=-1;
+            }
             flash.gameObject.SetActive(recoil>.64f);
             flash.localRotation=Quaternion.Euler(0,0,time*2371);
-            flash.localScale=V.one*(Mathf.Lerp(.61f,1.14f,recoil)*(g==2?1.33f:1));
+            flash.localScale=V.one*(Mathf.Lerp(.45f,1.03f,recoil)*(g==2?1.2f:g==0?.72f:1)*(1-.67f*focus));
             float stroke=g==2?Mathf.Sin(Mathf.PI*pump):g==1?recoil:Mathf.Max(recoil,p.Ammo[0]==0&&q<.84f?.9f:0);
             slide[g].localPosition=V.back*(stroke*(g==2?.078f:g==1?.039f:.046f));
             if(g==2) {
                 feed[g].gameObject.SetActive(p.Reload>0);
                 feed[g].localPosition=At(-.048f,-.088f,-.16f)*outwards;
-                support[g].localPosition=slide[g].localPosition+At(-.02f,-.066f,-.139f)*reload;
+                support[g].localPosition=slide[g].localPosition+At(.01f,-.014f,-.139f)*reload+
+                    feed[g].localPosition*.89f;
                 support[g].localRotation=Quaternion.identity;
             } else {
                 feed[g].localPosition=(g==0?At(-.069f,-.24f,-.11f):At(-.076f,-.24f,.084f))*outwards;
@@ -108,29 +150,6 @@ namespace Ac.Remix
             recoil=Mathf.MoveTowards(recoil,0,dt*(g==2?6:10));
             pump=Mathf.MoveTowards(pump,0,dt*2.56f);
             spring=Mathf.MoveTowards(spring,0,dt*6.2f);
-        }
-        public static Transform TeamMate(Transform root,int i)
-        {
-            return Put(root,Cached("Squad "+i,a=>{
-                int clr=i==0?0x258ee7:i==1?Mint:i==2?Gold:0xff6f47;
-                a.Box(At(0,1,0),At(.62f,.76f,.42f),clr,.091f);
-                a.Box(At(0,1,-.226f),At(.43f,.50f,.13f),Ink,.049f);
-                a.Box(At(0,1,-.31f),At(.31f,.07f,.034f),Lit(Mint));
-                a.Box(At(0,1,-.31f),At(.07f,.31f,.034f),Lit(Mint));
-                a.Ball(At(0,1.57f,0),At(.36f,.34f,.32f),0xffbe7d);
-                a.Ball(At(0,1.72f,-.04f),At(.404f,.281f,.382f),Ink);
-                a.Box(At(0,1.71f,.216f),At(.77f,.1f,.52f),clr,.044f);
-                for(int j=-1;j<=1;j+=2)
-                {
-                    a.Box(At(j*.15f,1.56f,.282f),At(.292f,.15f,.12f),Ink,.043f);
-                    a.Box(At(j*.15f,1.59f,.355f),At(.193f,.045f,.023f),Lit(Mint));
-                    a.Box(At(j*.17f,.42f,0),At(.27f,.69f,.324f),Steel,.05f);
-                    a.Box(At(j*.17f,.124f,.06f),At(.29f,.24f,.462f),Ink,.046f);
-                    a.Beam(At(j*.3f,1.29f,0),At(j*.12f,1.11f,.49f),.234f,.189f,clr,.04f);
-                }
-                a.Box(At(.08f,1.24f,.49f),At(.2f,.219f,.82f),Ink,.04f);
-                a.Barrel(At(.08f,1.24f,.86f),.079f,.054f,.38f,C(Red),C(Ink));
-            }));
         }
     }
 }

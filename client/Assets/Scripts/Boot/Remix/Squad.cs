@@ -1,0 +1,213 @@
+using UnityEngine;
+using static Ac.Remix.Art;
+using V = UnityEngine.Vector3;
+
+namespace Ac.Remix
+{
+    // Compact third-person rig. Upper arms and forearms solve to the same grip
+    // points used for weapon inspection. Cosmetic choices never alter hit tests.
+    internal sealed class Squad
+    {
+        public readonly Transform Root;
+        readonly Transform chest,head,gun,burst,signal,pack,shadow;
+        readonly Transform[] thigh=new Transform[2], shin=new Transform[2], boot=new Transform[2],
+            upper=new Transform[2], lower=new Transform[2], hand=new Transform[2];
+        Transform outfit, model;
+        int marks=-1,lastWeapon=-1;
+        float cycle,motion,lean,down,reviving,fire,stagger,lastWound,turn,air;
+        V last;
+        readonly int seat;
+        static readonly int[] TeamColors={0x348efd,0x19bd91,0xff9a18,0xeb4f4f};
+        const int Cloth=0x222b40, DarkRubber=0x10192e, Trim=0x607593, Hair=0x3b2130, Skin=0xfbb17c;
+        public Squad(Transform parent,int slot)
+        {
+            seat=slot;
+            Root=Child(parent,"Squad "+slot);
+            chest=Child(Root,"Jacket");
+            head=Put(chest,Cached("Chen • head",a=>{
+                a.Ball(At(0,.026f,.016f),At(.301f,.321f,.295f),Skin,14,9);
+                a.Ball(At(0,.129f,-.068f),At(.348f,.278f,.311f),Hair,13,9);
+                a.Ball(At(0,.231f,0),At(.363f,.211f,.351f),Cloth,14,8);
+                a.Box(At(0,.205f,.224f),At(.655f,.077f,.348f),Ink,.032f,-6);
+                a.Box(At(0,.218f,.318f),At(.596f,.037f,.215f),Trim,.017f,-6);
+                a.Box(At(0,.291f,.303f),At(.217f,.109f,.055f),Ink,.022f);
+                a.Star(At(0,.303f,.337f),.076f,Lit(Gold));
+                a.Box(At(0,.036f,.291f),At(.156f,.058f,.051f),DarkRubber,.016f);
+                a.Ball(At(0,-.056f,.303f),At(.053f,.04f,.038f),0xe9885c);
+                a.Box(At(0,-.136f,.26f),At(.119f,.019f,.034f),Hair,.008f);
+                for(int i=-1;i<=1;i+=2) {
+                    V p=At(i*.159f,.033f,.276f);
+                    a.Box(p,At(.296f,.178f,.099f),DarkRubber,.032f,0,15*i,9*i);
+                    a.Box(p+At(i*.01f,0,.033f),At(.249f,.136f,.068f),0x183859,.023f,0,15*i,9*i);
+                    a.Box(p+At(-i*.031f,.032f,.078f),At(.145f,.021f,.01f),Lit(Mint),.002f,0,15*i,9*i);
+                    a.Box(At(i*.159f,.146f,.287f),At(.259f,.045f,.058f),Hair,.01f,0,16*i,12*i);
+                    a.Tube(At(.274f*i,.015f,-.019f),At(.371f*i,.015f,-.019f),.122f,.102f,DarkRubber,12);
+                    a.Tube(At(.371f*i,.015f,-.019f),At(.387f*i,.015f,-.019f),.088f,.071f,Trim);
+                    a.Tube(At(.387f*i,.015f,-.019f),At(.391f*i,.015f,-.019f),.044f,.041f,Lit(Mint));
+                }
+                a.Beam(At(-.36f,-.031f,.023f),At(-.305f,-.128f,.282f),.028f,.031f,Ink);
+                a.Beam(At(-.305f,-.128f,.282f),At(-.167f,-.142f,.315f),.029f,.032f,Ink);
+                a.Box(At(-.161f,-.141f,.315f),At(.091f,.045f,.051f),DarkRubber,.022f);
+            }),At(0,.54f,.015f));
+            pack=Put(chest,Cached("Utility pack",a=>{
+                a.Box(At(0,.011f,-.238f),At(.438f,.51f,.185f),Ink,.048f);
+                a.Box(At(0,.01f,-.333f),At(.372f,.419f,.052f),Steel,.024f);
+                a.Box(At(0,.057f,-.372f),At(.22f,.061f,.033f),Lit(Mint));
+                a.Box(At(0,.057f,-.372f),At(.065f,.227f,.033f),Lit(Mint));
+                for(int i=-1;i<=1;i+=2) {
+                    a.Box(At(i*.162f,.011f,-.371f),At(.045f,.41f,.046f),Cloth,.011f);
+                    a.Box(At(i*.202f,-.186f,.193f),At(.1f,.157f,.074f),Cloth,.018f);
+                    a.Box(At(i*.202f,-.149f,.228f),At(.093f,.057f,.023f),Trim,.009f);
+                }
+                a.Tube(At(-.145f,.2f,-.29f),At(-.147f,.526f,-.296f),.014f,.009f,Ink);
+                a.Box(At(0,-.139f,-.368f),At(.249f,.055f,.039f),Ink,.01f);
+                a.Box(At(0,-.252f,0),At(.591f,.079f,.447f),DarkRubber,.021f);
+                a.Box(At(0,-.242f,.215f),At(.157f,.089f,.031f),Gold,.019f);
+            }));
+            gun=Child(chest,"Long gun");
+            gun.localScale=V.one*1.47f;
+            burst=Put(gun,Cached("Squad flash",a=>{
+                for(int k=0;k<6;k++)
+                    a.Tube(V.zero,Quaternion.AngleAxis(k*60,V.forward)*V.up*.091f+V.forward*.066f,.024f,0,Lit(Gold));
+                a.Tube(V.zero,V.forward*.19f,.054f,0,Lit(Cream));
+            }),default,false);
+            shadow=Put(Root,Cached("Ranger shadow",a=>a.Ball(V.zero,At(.516f,.016f,.422f),0x303753,12,4)),V.up*.028f,false);
+            signal=Put(Root,Cached("Rescue sign",a=>{
+                a.Box(V.zero,At(.33f,.11f,.11f),Lit(Mint),.023f);
+                a.Box(V.zero,At(.11f,.33f,.11f),Lit(Mint),.023f);
+            }),default,false);
+            for(int i=0;i<2;i++) {
+                thigh[i]=Put(Root,Cached("Trousers",a=>{
+                    a.Tube(V.zero,V.forward,.139f,.123f,Cloth,10);
+                    a.Tube(V.forward*.48f,V.forward*.62f,.142f,.145f,Steel);
+                }));
+                shin[i]=Put(Root,Cached("Greave",a=>{
+                    a.Tube(V.zero,V.forward,.119f,.094f,Ink,9);
+                    a.Round(V.zero,.128f,Trim);
+                    a.Tube(V.forward*.56f,V.forward*.72f,.121f,.128f,DarkRubber);
+                }));
+                boot[i]=Put(Root,Cached("Boot",a=>{
+                    a.Box(At(0,.011f,.038f),At(.235f,.195f,.331f),Cloth,.047f);
+                    a.Box(At(0,-.086f,.035f),At(.243f,.057f,.341f),DarkRubber,.015f);
+                    a.Box(At(0,.017f,.131f),At(.221f,.14f,.168f),Steel,.033f);
+                    a.Box(At(0,.058f,-.109f),At(.163f,.054f,.037f),Gold,.008f);
+                }));
+                upper[i]=Put(chest,Cached("Sleeve",a=>{
+                    a.Tube(V.zero,V.forward,.149f,.115f,Steel);
+                    a.Round(V.zero,.148f,Cloth,10);
+                    a.Tube(V.forward*.23f,V.forward*.41f,.147f,.142f,Cream);
+                }));
+                lower[i]=Put(chest,Cached("Bracer",a=>{
+                    a.Tube(V.zero,V.forward,.118f,.077f,Cloth);
+                    a.Tube(V.forward*.45f,V.forward*.8f,.107f,.097f,Ink,9);
+                    a.Tube(V.forward*.66f,V.forward*.756f,.109f,.108f,Lit(Mint),9);
+                }));
+                hand[i]=Put(chest,Cached("Gauntlet",a=>{
+                    a.Ball(V.zero,At(.081f,.093f,.104f),DarkRubber);
+                    for(int k=0;k<3;k++) a.Box(At(0,-.024f+k*.031f,.076f),At(.128f,.026f,.065f),Cloth,.012f);
+                }));
+            }
+            Root.gameObject.SetActive(false);
+        }
+        void Dress(int skin,int weapon,int mod) {
+            if(marks!=skin) {
+                marks=skin;
+                if(outfit) {outfit.gameObject.SetActive(false);Object.Destroy(outfit.gameObject);}
+                int dye=skin==0?TeamColors[seat]:GearMesh.Paint[skin];
+                outfit=Put(chest,Cached("Jacket "+dye,a=>{
+                    a.Box(V.zero,At(.535f,.602f,.408f),dye,.081f);
+                    a.Tube(V.up*.214f,V.up*.329f,.29f,.261f,Red,12);
+                    a.Box(At(0,.071f,.187f),At(.426f,.334f,.114f),Cloth,.041f);
+                    for(int s=-1;s<=1;s+=2) {
+                        a.Box(At(s*.194f,.104f,.173f),At(.066f,.301f,.12f),Trim,.025f,0,0,-s*14);
+                        a.Box(At(s*.181f,.171f,.234f),At(.069f,.056f,.04f),Gold,.013f);
+                    }
+                    a.Star(At(0,.081f,.25f),.099f,Lit(Gold));
+                    a.Box(At(-.15f,.178f,-.162f),At(.147f,.243f,.16f),Red,.045f,22,0,25);
+                }));
+                lastWeapon=-1;
+            }
+            int code=weapon*4+mod;
+            if(lastWeapon==code) return;
+            lastWeapon=code;
+            if(model) {model.gameObject.SetActive(false);Object.Destroy(model.gameObject);}
+            model=Child(gun,"Equipment");
+            for(int i=0;i<(weapon==2?2:3);i++) GearMesh.Mount(model,weapon,skin,mod,(Part)i,false);
+            burst.localPosition=weapon==0?At(0,.031f,mod==1?.236f:.207f):
+                weapon==1?At(0,.007f,mod==2?.557f:.516f):At(0,.009f,mod==1?.56f:.51f);
+        }
+        static void Limb(Transform piece,V a,V b)
+        {
+            V axis=b-a;
+            piece.localPosition=a;piece.localScale=At(1,1,axis.magnitude);
+            piece.localRotation=Quaternion.LookRotation(axis,Mathf.Abs(axis.normalized.y)>.97f?V.forward:V.up);
+        }
+        public void Hide() {Root.gameObject.SetActive(false);fire=stagger=motion=down=reviving=air=0;lastWound=0;}
+        public V Fire() {fire=1;return burst.position;}
+        public void Pose(Player p,float dt,float t,bool display=false)
+        {
+            bool fresh=!Root.gameObject.activeSelf;
+            Root.gameObject.SetActive(true);
+            int g=p.Gun;
+            Dress(p.Skin,g,(p.Mods>>(2*g))&3);
+            V pos=display?V.zero:XZ(p.At,p.Height);
+            float rate=fresh?1:1-Mathf.Exp(-dt*27);
+            V from=fresh?pos:Root.localPosition;
+            Root.localPosition=V.Lerp(from,pos,rate);
+            if(fresh) {last=pos;turn=p.Yaw;}
+            float speed=(Root.localPosition-last).magnitude/Mathf.Max(dt,.001f);
+            last=Root.localPosition;
+            motion=Mathf.Lerp(motion,Mathf.Clamp01(speed*.28f),dt*11);
+            lean=Mathf.Lerp(lean,p.Dash>0?1:0,dt*17);
+            turn=Mathf.LerpAngle(turn,p.Yaw,rate);
+            Root.localRotation=Quaternion.Euler(0,turn,0);
+            if(lastWound<p.LastHit) stagger=1;
+            lastWound=p.LastHit;
+            stagger=Mathf.MoveTowards(stagger,0,dt*6);
+            down=Mathf.MoveTowards(down,p.Hp<=0?1:0,dt*5);
+            reviving=Mathf.MoveTowards(reviving,p.Revive>0 && p.Hp>0?1:0,dt*6);
+            air=Mathf.Lerp(air,p.Height>.13f?1:0,dt*9);
+            cycle+=dt*(7+Mathf.Clamp(speed,0,11));
+            float pace=Mathf.Sin(cycle)*motion*(1-down-reviving);
+            float breath=.012f*Mathf.Sin(3.4f*t+seat);
+            float kneel=Mathf.Max(down,reviving*.74f);
+            float height=1.097f+breath+.059f*Mathf.Abs(pace)-.18f*lean-.56f*kneel;
+            chest.localPosition=At(0,height,0);
+            chest.localRotation=Quaternion.Euler(5+lean*18+down*49+reviving*17-stagger*16,
+                2*pace,-pace*3-stagger*7);
+            head.localRotation=Quaternion.Euler(-p.Pitch*.65f-5+down*11,display?17:0,-2+stagger*8);
+            float load=p.Reload>0?1:0;
+            gun.localPosition=At(.156f,.142f+fire*.039f+load*.014f,.508f-.073f*fire);
+            gun.localRotation=Quaternion.Euler(-p.Pitch*.72f+8-fire*11+load*18+reviving*26-(display?17:0),
+                -7-load*34+(display?-31:0),-6-load*28);
+            model.gameObject.SetActive(p.Hp>0 && reviving<.83f);
+            burst.gameObject.SetActive(fire>.47f && model.gameObject.activeSelf);
+            fire=Mathf.MoveTowards(fire,0,dt*11);
+            for(int i=0;i<2;++i) {
+                int side=2*i-1;
+                float walk=side*pace;
+                V foot=At(side*(.169f+.119f*kneel),.13f+Mathf.Max(0,side*Mathf.Cos(cycle))*.146f*motion+
+                    air*(i==1?.261f:.06f),walk*.286f+side*.07f-.344f*kneel);
+                V hip=At(.163f*side,height-.206f,0);
+                V knee=V.Lerp(foot,hip,.55f)+At(side*.02f,-.08f*kneel,.093f+.221f*kneel+Mathf.Abs(walk)*.093f);
+                if(kneel>0) knee.y=Mathf.Lerp(knee.y,.139f,kneel);
+                Limb(thigh[i],hip,knee);Limb(shin[i],knee,foot);
+                boot[i].localPosition=foot;
+                boot[i].localRotation=Quaternion.Euler(walk*16+58*kneel,side*7,0);
+                V shoulder=At(side*.285f,.16f,0);
+                V grip=i==1?At(.018f,-.066f,-.038f):g==0?At(-.037f,-.084f,-.01f):At(-.033f,-.043f,.217f);
+                V wrist=gun.localPosition+gun.localRotation*(grip*1.47f);
+                if(i==0) wrist+=At(-.049f,-.13f,-.11f)*load;
+                wrist=V.Lerp(wrist,At(side*.245f,-.327f,.432f),kneel);
+                V elbow=V.Lerp(shoulder,wrist,.49f)+At(side*.122f,-.228f,-.054f);
+                Limb(upper[i],shoulder,elbow);Limb(lower[i],elbow,wrist);
+                hand[i].localPosition=wrist;hand[i].localRotation=gun.localRotation;
+            }
+            shadow.localPosition=V.up*(.024f-Root.localPosition.y);
+            shadow.gameObject.SetActive(!display);
+            signal.gameObject.SetActive(p.Hp<=0);
+            signal.localPosition=V.up*(1.57f+breath*4);
+            signal.localRotation=Quaternion.Euler(0,t*70,0);
+        }
+    }
+}

@@ -125,7 +125,7 @@ void Run::fight() {
   constexpr int duration[] = {75,105,100,105,125,150};
   change(Phase::Fight, duration[static_cast<int>(goal)] * kHz);
   spawned = slain = bossHp = bossMax = picked = progress = carried = 0;
-  formations = escorts = cooling = combo = chainClock = 0;
+  formations = escorts = cooling = combo = chainClock = seals = sector = 0;
   for (auto& member : players) member.bounce = 0;
   contested = false;
   quota = (bossRound() ? 16 : 32) + (team - 1) * 17;
@@ -145,6 +145,16 @@ void Run::fight() {
     objective = layout().route[0];
     quota = 65 + 21 * (team - 1);
     required = 22 * kHz;
+  }
+  if (story()) {
+    constexpr int deadlines[] = {165,188,185,186,211,247};
+    timer = deadlines[static_cast<int>(goal)] * kHz;
+    if (goal == Goal::Cull) quota = required = 72 + (team - 1) * 30;
+    if (goal == Goal::Captain) quota = 32 + (team - 1) * 15;
+    if (goal == Goal::Hold) { required = 117 * kHz; quota = 84 + (team - 1) * 33; }
+    if (goal == Goal::Escort) { required = 112 * kHz; quota = 81 + (team - 1) * 34; }
+    if (goal == Goal::Evac) { required = 36 * kHz; quota = 94 + (team - 1) * 33; }
+    if (goal == Goal::King) quota = 53 + (team - 1) * 19;
   }
   if (mode == Mode::Endless) {
     timer = (bossRound() ? 118 : 65)*kHz;
@@ -304,7 +314,11 @@ void Run::playerStep(int slot) {
   auto shot = f.step(now, p.input.controls, arena(), herd, frozen(f.at) ? .46f : 1.f);
   if (dashing) ram(slot);
   if (!shot) return;
-  event(Fx::Shot, slot, shot->start, shot->end, shot->weapon);
+  // Zero means the shot ran out of range. The impact uses the firing
+  // sample, so a later view change cannot drag the tracer across the sky.
+  const int height = shot->endHeight < 0.f ? 0 :
+      1 + std::clamp(static_cast<int>(shot->endHeight * 32.f + .5f), 0, 254);
+  event(Fx::Shot, slot, shot->start, shot->end, shot->weapon, height);
   for (const auto& h : shot->hits) {
     event(Fx::Hit, slot, h.at, {}, h.amount, (h.critical ? 1 : 0) | (h.killed ? 2 : 0));
     for (auto& s : herd) if (s.id == h.id) s.killer = slot;
@@ -405,6 +419,10 @@ void Run::objectiveStep() {
     if (bossHp <= 0) complete();
   } else {
     progress = slain;
+    if (story() && sector < 2 && slain >= (sector + 1) * (quota / 3)) {
+      ++sector;
+      resupply(90, 18);
+    }
     if (spawned >= quota && herd.empty()) complete();
   }
 }

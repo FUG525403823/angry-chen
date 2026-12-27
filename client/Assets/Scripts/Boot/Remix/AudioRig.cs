@@ -31,6 +31,7 @@ namespace Ac.Remix
                 voices[i]=source;
             }
             for(int i=0;i<clips.Length;++i) clips[i]=Make(i);
+            for(int i=0;i<decks.Length;++i) decks[i]=new Deck(root);
         }
         static double Wave(double phase) => Math.Sin(Math.PI*2*phase);
         AudioClip Make(int id)
@@ -63,6 +64,12 @@ namespace Ac.Remix
                     case 9: v=(low*1.63+Wave(79*t))*Math.Exp(-8*t); break;
                     case 10: v=(hiss+Wave(1970*t))*.54*Math.Exp(-52*t); break;
                     case 11: v=(Wave(1030*t-800*t*t)+.36*Wave(611*t))*Math.Exp(-9*t); break;
+                    case 13: case 14:
+                        double contact=id==13?.089:.048;
+                        double tail=Math.Max(0,t-contact);
+                        v=(low+Wave((id==13?290:196)*t)*.48+hiss*.28)*Math.Exp(-44*t);
+                        if(t>contact) v+=(Wave(1670*tail)*.22+hiss*.59+low)*Math.Exp(-68*tail);
+                        break;
                     default: v=(Wave(345*t+600*t*t)+low*.46)*Math.Exp(-6*t); break;
                 }
                 samples[i]=(float)(Math.Tanh(v)*.71*Math.Min(1,t*1300)*Math.Min(1,(length-t)*100));
@@ -98,6 +105,6 @@ namespace Ac.Remix
                 case Fx.Hazard: Play(12,at,false,.35f); break;
             }
         }
-        public void Dispose() { foreach(var clip in clips) if(clip) UnityEngine.Object.Destroy(clip); }
+        public void Dispose() { foreach(var deck in decks) deck.Stop(); foreach(var clip in clips) if(clip) UnityEngine.Object.Destroy(clip); }
     }
 }

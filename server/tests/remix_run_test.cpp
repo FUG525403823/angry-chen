@@ -74,7 +74,19 @@ AC_TEST(remix_draft_distinct_cards_stale_choice_cannot_modify_next_fight) {
   AC_CHECK(r.escorts == 5 && r.herd[0].shielded);
   for (auto& s : r.herd) if (s.escort) s.hp = 0;
   r.step();
-  AC_CHECK(r.escorts == 0 && !r.herd[0].shielded && r.players[1].body.shield == 10);
+  AC_CHECK(r.escorts == 0 && r.herd[0].shielded && r.seals == 3);
+  for (int left=3; left>0; --left) {
+    AC_CHECK(r.arena().free(r.objective,.38f));
+    r.players[0].body.at=r.objective;
+    r.step();
+    AC_CHECK_EQ(r.seals,left-1);
+    if (left>1) {
+      AC_CHECK(r.escorts==5 && r.herd[0].shielded);
+      for (auto& s : r.herd) if (s.escort) s.hp=0;
+      r.step();
+    }
+  }
+  AC_CHECK(r.escorts == 0 && !r.herd[0].shielded && r.players[1].body.shield == 34);
 }
 
 AC_TEST(remix_revive_requires_three_seconds_solo_has_one_save) {
@@ -162,7 +174,7 @@ AC_TEST(remix_two_players_wait_for_the_new_map_after_captain) {
   AC_CHECK(r.phase == Phase::Loading);
   r.action(1,{2,0,r.epoch,Op::Loaded});
   r.step();
-  AC_CHECK(r.phase == Phase::Fight && r.timer == 100*kHz);
+  AC_CHECK(r.phase == Phase::Fight && r.timer == 185*kHz && r.required == 117*kHz);
   AC_CHECK(r.players[1].cards);
 }
 
@@ -457,4 +469,76 @@ AC_TEST(remix_difficulty_increases_pressure_without_changing_loadout) {
     AC_CHECK(r.herd[0].hp>hp && r.herd[0].speed>speed && 100-p.hp>damage);
     hp=r.herd[0].hp;speed=r.herd[0].speed;damage=100-p.hp;
   }
+}
+
+AC_TEST(remix_tour_splits_defense_and_never_awards_an_empty_zone) {
+  for (int map : {1,4}) {
+    auto r=team(1);
+    r.mode=Mode::Tour; r.stage=2; r.route=map==4?2:0;
+    r.load(); r.fight();
+    AC_CHECK_EQ(r.map,map);
+    for(int sector=0;sector<3;sector++) {
+      AC_CHECK_EQ(r.sector,sector);
+      AC_CHECK(r.arena().free(r.objective,.38f));
+      r.progress=(sector+1)*r.required/3-1;
+      const int before=r.progress;
+      r.players[0].body.at={0,-19};
+      r.hold();
+      AC_CHECK_EQ(r.progress,before);
+      r.players[0].body.at=r.objective;
+      r.hold();
+    }
+    AC_CHECK(r.phase==Phase::Draft);
+  }
+}
+
+AC_TEST(remix_convoy_turns_around_once_with_cargo_then_requires_team_extraction) {
+  auto r=team(2);
+  r.mode=Mode::Tour;
+  r.stage=3;
+  r.load(); r.fight();
+  r.progress=r.required/2-1;
+  r.objective=r.layout().route.back();
+  r.players[0].body.at=r.objective;
+  r.escort();
+  AC_CHECK_EQ(r.sector,1);
+  AC_CHECK_EQ(r.herd.size(),4u);
+  r.escort();
+  AC_CHECK_EQ(r.herd.size(),4u);
+  r.progress=r.required-1;
+  r.objective=r.layout().route.front();
+  r.players[0].body.at=r.objective;
+  r.escort();
+  AC_CHECK((r.objective-r.layout().route.front()).len()<.001f);
+  AC_CHECK(r.phase==Phase::Draft);
+  r.stage=4;
+  r.load();r.fight();
+  r.picked=7; r.carried=3;
+  auto& p=r.players[0];
+  p.body.at=r.layout().nodes[4];
+  p.input.controls.held=Use;
+  for(int t=0;t<kHz;t++) r.evacuate();
+  AC_CHECK(r.transporting() && r.progress==0 && r.required==56*kHz);
+  r.progress=r.required-1;
+  p.body.at=r.objective=r.layout().route.back();
+  r.evacuate();
+  AC_CHECK(!r.transporting() && r.progress==0 && r.required==36*kHz);
+  r.evacuate();
+  AC_CHECK(r.contested && r.progress==0);
+  r.players[1].body.at=r.objective;
+  r.progress=r.required-1;
+  r.evacuate();
+  AC_CHECK(r.phase==Phase::Draft);
+}
+
+AC_TEST(remix_infinite_waves_keep_quick_boss_break_without_relays) {
+  auto r=team(1);
+  r.mode=Mode::Endless; r.wave=5;
+  r.load(); r.fight();
+  r.bossHp=r.bossMax/2; r.regroup();
+  AC_CHECK_EQ(r.seals,0);
+  AC_CHECK_EQ(r.escorts,4);
+  std::erase_if(r.herd,[](const Sheep& s){return s.escort;});
+  r.regroup();
+  AC_CHECK(!r.herd.front().shielded && !r.escorts);
 }

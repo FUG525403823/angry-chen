@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace Ac.Editor
@@ -36,8 +35,7 @@ namespace Ac.Editor
         private const string Windows64 = "Windows64";
         private const string DefaultOutput = "Build/Windows64";
         private const string ExecutableName = "angry-chen.exe";
-        private const string BootSceneFolder = "Assets/__BuildEntryTemp";
-        private const string BootScenePath = BootSceneFolder + "/Boot.unity";
+        private const string BootScenePath = "Assets/Scenes/Remix.unity";
 
         public static void BuildWindows64()
         {
@@ -59,15 +57,14 @@ namespace Ac.Editor
             Debug.Log("[build] urp=" + AssetDatabase.GetAssetPath(pipeline));
 
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
-            var generatedBootScene = scenes.Length == 0;
             var result = BuildResult.Unknown;
             var errors = 0;
             var originalProductName = PlayerSettings.productName;
             try
             {
                 PlayerSettings.productName = "陈sir Vs 羊问界";
-                // C01 尚未交付场景资产，首次构建用一个临时空场景充当引导场景，构建结束即从工程删除。
-                if (generatedBootScene) scenes = new[] { CreateBootScene() };
+                if (scenes.Length==0 || scenes[0]!=BootScenePath || !File.Exists(BootScenePath))
+                    throw new InvalidOperationException("The first enabled scene must be "+BootScenePath);
                 Directory.CreateDirectory(Path.GetDirectoryName(exePath));
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
@@ -82,7 +79,6 @@ namespace Ac.Editor
             finally
             {
                 PlayerSettings.productName = originalProductName;
-                if (generatedBootScene) AssetDatabase.DeleteAsset(BootSceneFolder);
             }
 
             if (result == BuildResult.Succeeded && File.Exists(exePath))
@@ -95,16 +91,6 @@ namespace Ac.Editor
 
             Debug.LogError("[build] Build failed result=" + result + " errors=" + errors + " exeExists=" + File.Exists(exePath));
             EditorApplication.Exit(1);
-        }
-
-        private static string CreateBootScene()
-        {
-            // 上一次构建被打断时可能残留同一个临时目录，先清掉再重建。
-            if (AssetDatabase.IsValidFolder(BootSceneFolder)) AssetDatabase.DeleteAsset(BootSceneFolder);
-            AssetDatabase.CreateFolder("Assets", "__BuildEntryTemp");
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            EditorSceneManager.SaveScene(scene, BootScenePath);
-            return BootScenePath;
         }
 
         private static string ResolveExecutablePath(string projectRoot, string output)

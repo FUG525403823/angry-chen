@@ -13,26 +13,24 @@ namespace Ac.Remix
             var s=session.State;
             int act=s.Stage/2;
             Panel(page,0,0,3600,2400,Alpha(Dark,.94f));
-            Label(page,"第 "+(act+1)+" 幕    /    选择路线",0,-348,51,Paper,1000,TextAnchor.MiddleCenter,false,2,true);
-            Label(page,Goals[act*2]+"     →     "+Goals[act*2+1],0,-271,25,Sub);
+            Label(page,"第 "+(act+1)+" 幕    /    选择路线",0,-361,48,Paper,990,TextAnchor.MiddleCenter,false,2,true);
+            Label(page,Goals[act*2]+"    →    "+Goals[act*2+1],0,-292,24,Sub);
             for (int i=0;i<2;++i) {
-                int side=i;
-                var map=Data.Maps[act+i*3];
+                int side=i,id=act+i*3;
+                var map=Data.Maps[id];
                 var fg=i==0?Sun:Aqua;
-                var card=Rect(page,map.Name,(2*i-1)*352,11,660,448);
-                Panel(card,0,8,666,464,Dark,26);
-                Panel(card,0,0,653,448,C(0x2d3552),26);
-                Panel(card,12,-216,653,14,fg,3);
-                Label(card,map.Name,0,-133,43,fg,640,TextAnchor.MiddleCenter,false,1,true);
-                var desc=Label(card,map.Tip,0,-43,21,Paper,553);
-                desc.horizontalOverflow=HorizontalWrapMode.Wrap;
-                desc.rectTransform.sizeDelta=new Vector2(553,87);
-                Label(card,"首领   /   "+map.Boss,0,30,21,Sub);
-                tallies[i]=Label(card,"",0,82,21,fg);
-                ActionButton(card,"选择   "+(i+1),0,154,302,61,fg,()=>g.Press(Op.Vote,side),true);
+                var card=ActionButton(page,"",(2*i-1)*354,19,655,524,C(0x2b3651),()=>g.Press(Op.Vote,side)).transform;
+                Picture(card,g,id,3,-96,641,317,10);
+                Panel(card,-129,1,395,121,Alpha(Dark,.92f),4,0);
+                Label(card,map.Name,-76,13,36,Paper,442,TextAnchor.MiddleLeft,false,2,true);
+                Label(card,LocalTips[id],-7,112,22,Sub,553,TextAnchor.MiddleLeft);
+                Mark(card,Icon.Crown,-265,198,37,fg);
+                Label(card,map.Boss,-132,198,22,fg,190,TextAnchor.MiddleLeft);
+                tallies[i]=Label(card,"",76,198,21,Paper);
+                Panel(card,229,198,95,51,fg,12);
+                Digits(card,(i+1).ToString(),229,195,32,Dark,80,TextAnchor.MiddleCenter,0);
             }
-            countdown=Label(page,"",0,314,26,Paper);
-            Label(page,"每人一票   ·   全员投票后出发   ·   平票或无人投票时走左侧路线",0,375,20,Sub);
+            countdown=Label(page,"",0,351,26,Sun);
         }
         void ShowVotes(RemixGame g)
         {
@@ -40,10 +38,10 @@ namespace Ac.Remix
             for (int i=0;i<2;i++) {
                 int count=0;
                 foreach(var p in s.Players) if(p.Online && p.Vote==i) ++count;
-                tallies[i].text=count+" 票"+(g.Link.Me.Vote==i?"    /    我的选择":"");
-                if(Input.GetKeyDown(KeyCode.Alpha1+i)) g.Press(Op.Vote,i);
+                tallies[i].text=count+" 票"+(g.Link.Me.Vote==i?"   已选":"");
+                if(!g.Testing && Input.GetKeyDown(KeyCode.Alpha1+i)) g.Press(Op.Vote,i);
             }
-            countdown.text="投票倒计时    "+TimeText(s.Time);
+            countdown.text=TimeText(s.Time)+"     /     平票时走左侧";
         }
     }
 }

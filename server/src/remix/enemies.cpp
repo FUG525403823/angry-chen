@@ -28,7 +28,7 @@ void Run::spawn(Breed breed, Vec position) {
     case Breed::Tank: hp = 212; s.radius = .93f; s.speed = 1.95f; break;
     case Breed::Spitter: hp = 90; s.speed = 2.5f; break;
     case Breed::Boss:
-      hp = (goal == Goal::King ? 10400 : 6750) * (3 * team + 1) / 4;
+      hp = (goal == Goal::King ? 14100 : story() ? 8780 : 6750) * (3 * team + 1) / 4;
       s.radius = 1.55f;
       s.speed = 3.35f;
       break;
@@ -40,7 +40,8 @@ void Run::spawn(Breed breed, Vec position) {
   hp=static_cast<int>(std::lround(static_cast<float>(hp)*(vitality[difficulty]+waveBonus)));
   const bool waveElite = mode == Mode::Endless && wave%3 == 0 && spawned%7 == 0;
   const bool fieldElite = mode != Mode::Endless &&
-      ((difficulty >= 2 && spawned % (difficulty == 2 ? 10 : 6) == 4) ||
+      ((story() && goal == Goal::Cull && (spawned + 1) % (quota / 3) == 0) ||
+       (difficulty >= 2 && spawned % (difficulty == 2 ? 10 : 6) == 4) ||
        (mode == Mode::Tour && stage >= 2 && spawned % 17 == 7));
   if (!s.boss() && (waveElite || fieldElite)) {
     s.elite = 1 + ((waveElite ? wave / 3 - 1 + spawned / 7 : map + stage + s.id) % kElites);
@@ -158,9 +159,20 @@ void Run::attack(Sheep& s, int slot) {
 
 void Run::enemies() {
   int seconds = goal == Goal::Evac ? 109 : bossRound() ? 90 : (goal == Goal::Hold || goal == Goal::Escort) ? 82 : 60;
+  if (story()) {
+    constexpr int span[] = {119,126,128,119,137,167};
+    seconds=span[static_cast<int>(goal)];
+  }
   if (mode==Mode::Endless && !bossRound()) seconds=std::min(38,20+wave);
   const int spacing = seconds*kHz/std::max(1,quota-3);
-  if (spawned < quota && elapsed >= std::max(0, spawned - 3) * spacing &&
+  int due = std::max(0, spawned - 3) * spacing;
+  if (story() && goal==Goal::Cull) {
+    // Bursts overlap slightly. The last member of each flight is an elite.
+    const int batch=quota/3, offset=spawned%batch;
+    const int tempo=spawned/batch;
+    due = tempo*40*kHz + (offset/3)*3*38*kHz/batch + (offset%3)*12;
+  }
+  if (spawned < quota && elapsed >= due &&
       herd.size() < 36 && elapsed % 4 == 0) {
     for (int tries = 0; tries < 12; ++tries) {
       Vec at = forward(static_cast<float>(random(360))) * 21.f;
@@ -221,31 +233,20 @@ void Run::enemies() {
   std::erase_if(herd, [](const Sheep& s) { return s.hp <= 0; });
 }
 
-void Run::regroup() {
-  if (bossHp <= 0) return;
-  if (escorts > 0) {
-    escorts = static_cast<int>(std::count_if(herd.begin(), herd.end(), [](const Sheep& s) { return s.escort; }));
-    if (escorts == 0) {
-      for (auto& s : herd) if (s.boss()) {
-        s.shielded = false;
-        s.state = Intent::Dizzy;
-        s.timer = 115;
-        event(Fx::Crash, host, s.at);
-      }
-      for (auto& p : players) if (p.present) {
-        p.stock(60,12);
-        if (p.body.hp > 0) p.body.hp = std::min(p.body.maxHp, p.body.hp + 15);
-        p.body.shield = std::min(100, p.body.shield + 10);
-      }
-    }
-    return;
+void Run::resupply(int rifle, int shield) {
+  for (auto& p : players) if (p.present) {
+    p.stock(rifle,12);
+    if (p.body.hp > 0) p.body.hp = std::min(p.body.maxHp, p.body.hp + 15);
+    p.body.shield = std::min(100, p.body.shield + shield);
   }
-  if (formations == 2 || bossHp * 3 > bossMax * (2 - formations)) return;
-  ++formations;
-  for (auto& s : herd) if (s.boss()) s.shielded = true;
+  event(Fx::Pickup,host,objective);
+}
+
+void Run::guards() {
   for (int i = 0; i < 3 + team && herd.size() < 36; ++i) {
-    const auto pos = layout().nodes[1 + (i + formations) % 4];
-    const Vec spare = pos + Vec{2, -2};
+    const auto pos = layout().nodes[1 + (i + formations + sector) % 4];
+    Vec spare = pos + Vec{2, -2};
+    if (i >= 4 && !arena().free(spare, 1)) spare = pos + Vec{-2, 2};
     spawn(i % 3 == 0 ? Breed::Tank : i % 3 == 1 ? Breed::Spitter : Breed::Ram,
           i < 4 || !arena().free(spare, 1) ? pos : spare);
     auto& guard = herd.back();
@@ -253,7 +254,48 @@ void Run::regroup() {
     guard.hp = guard.maxHp = guard.maxHp * 3 / 2;
     ++escorts;
   }
-  if (!escorts) for (auto& s : herd) s.shielded = false;
+}
+
+void Run::rally() {
+  if (seals == 0) return;
+  const int target = nearest(objective);
+  if (target < 0 || (players[target].body.at - objective).len() > 2.75f) return;
+  score += 140;
+  resupply(42,8);
+  --seals;
+  if (seals == 0) return;
+  // Cross the arena instead of circling an inactive boss. Touching each
+  // relay releases one new squad. There is never a mandatory wait timer.
+  objective=layout().nodes[1+(formations+seals*3)%4];
+  guards();
+}
+
+void Run::regroup() {
+  if (bossHp <= 0) return;
+  if (escorts > 0 || seals > 0) {
+    escorts = static_cast<int>(std::count_if(herd.begin(), herd.end(), [](const Sheep& s) { return s.escort; }));
+    if (escorts == 0 && seals > 0) rally();
+    if (escorts == 0 && seals == 0) {
+      for (auto& s : herd) if (s.boss()) {
+        s.shielded = false;
+        s.state = Intent::Dizzy;
+        s.timer = 115;
+        event(Fx::Crash, host, s.at);
+      }
+      resupply(60,10);
+    }
+    return;
+  }
+  const int rounds = goal == Goal::King ? 3 : 2;
+  if (formations >= rounds || bossHp * (rounds+1) > bossMax * (rounds-formations)) return;
+  ++formations;
+  if (story()) {
+    seals = goal == Goal::King ? 4 : 3;
+    objective = layout().nodes[1+(formations+seals*3)%4];
+  }
+  for (auto& s : herd) if (s.boss()) s.shielded = true;
+  guards();
+  if (!escorts && !seals) for (auto& s : herd) s.shielded = false;
 }
 
 void Run::hazardsStep() {

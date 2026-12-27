@@ -121,6 +121,23 @@ AC_TEST(remix_rewinds_moving_sheep_to_200ms_and_respects_solid_cover) {
   AC_CHECK_EQ(sheep.hp, hp);
 }
 
+AC_TEST(remix_first_trace_retains_ground_cover_and_empty_sky_height) {
+  Fighter p;
+  p.gun = 0;
+  AC_CHECK(p.press({1, 0, 1, Op::Fire, 0, 0, -45}));
+  const auto ground = p.step(1, {}, {}, {});
+  AC_CHECK(ground && std::abs(ground->endHeight) < .01f && std::abs(ground->end.z-1.55f) < .01f);
+  p.cooldown = 0;
+  const Box wall{{0, 5}, {4, .5f}, 2, 1};
+  AC_CHECK(p.press({2, 0, 1, Op::Fire, 0, 0, 0}));
+  const auto cover = p.step(2, {}, {24, {&wall, 1}}, {});
+  AC_CHECK(cover && std::abs(cover->endHeight - 1.55f) < .01f && std::abs(cover->end.z - 4.5f) < .01f);
+  p.cooldown = 0;
+  AC_CHECK(p.press({3, 0, 1, Op::Fire, 0, 0, 40}));
+  const auto sky = p.step(3, {}, {}, {});
+  AC_CHECK(sky && sky->endHeight < 0.f);
+}
+
 AC_TEST(remix_fury_chains_and_auto_held_has_bounded_rate) {
   Fighter p;
   p.rage = 100;

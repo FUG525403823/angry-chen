@@ -17,7 +17,7 @@ namespace Ac.Remix
                 var node=Data.Maps[s.Map].Nodes[k+1];
                 float d=V.Distance(g.Feet,XZ(node));
                 int channel=g.Link.Me.Channel;
-                hint=d<2.5f?"长按 E   "+(channel*100/Data.Hz)+"%":"";
+                hint=d<2.5f?"长按 "+g.Key(Bind.Use)+"   "+(channel*100/Data.Hz)+"%":"";
                 if(d>2.5f) Beacon(camera,node,Mathf.CeilToInt(d)+"m"); else beacon.text="";
                 progressBar.Set(s.Carried/4f);
                 boss.text="";

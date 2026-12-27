@@ -72,16 +72,16 @@ struct Trial {
       else walk=off.unit() * (d<4 ? -1.f : d>13 ? .7f : 0.f)
               +off.unit().right()*(((r.elapsed/142+slot)%2==0) ? .84f : -.84f);
     }
-    if(r.goal==Goal::Hold || r.goal==Goal::Escort || r.goal==Goal::Evac) {
+    if((r.seals>0 && r.escorts==0) || r.goal==Goal::Hold || r.goal==Goal::Escort || r.goal==Goal::Evac) {
       Vec dest=r.objective;
-      if (r.goal==Goal::Escort) dest.z-=1.75f;
+      if (r.goal==Goal::Escort || r.transporting()) dest.z+=r.goal==Goal::Escort && r.sector ? 1.75f:-1.75f;
       if (r.goal==Goal::Evac && r.picked!=15) {
         for (int j=0;j<4;++j) {
           int cache=(slot+j)%4;
           if (!(r.picked&(1<<cache))) { dest=r.layout().nodes[cache+1];break; }
         }
         c.held|=Use;
-      } else dest=dest+forward(static_cast<float>(slot*90))*1.16f;
+      } else if(!r.seals) dest=dest+forward(static_cast<float>(slot*90))*1.16f;
       walk=(dest-f.at).len()>.93f ? (r.paths[0].next(f.at,dest)-f.at).unit() : Vec{};
     }
     for(const auto& mate : r.players) if(mate.present && mate.body.hp==0) {
@@ -108,7 +108,7 @@ struct Trial {
   bool play(Mode mode,int map,int team,int difficulty,int seed) {
     run.mode=mode;run.map=map;run.difficulty=difficulty;run.seed=static_cast<unsigned>(seed)|1u;
     for(int i=0;i<team;++i) run.add("Squad");
-    int cap=(mode==Mode::Endless ? 200*exitAfter+90 : mode==Mode::Tour ? 950 : 240)*kHz;
+    int cap=(mode==Mode::Endless ? 200*exitAfter+90 : mode==Mode::Tour ? 1300 : mode==Mode::Ranch ? 400 : 250)*kHz;
     while (run.phase!=Phase::Result && cap-->0) {
       for (int i=0;i<team;++i) pilot(i);
       const auto start=std::chrono::steady_clock::now();

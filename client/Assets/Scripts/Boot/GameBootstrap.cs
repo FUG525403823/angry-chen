@@ -396,6 +396,7 @@ namespace Ac.Boot
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureStarted()
         {
+            if (Ac.Remix.RemixGame.ActivateScene()) return;
             // 残留的呈现层指向的是上一局已经销毁的 Unity 对象（Root 是 Unity 的"假 null"），必须重造
             if (Presentation != null && Presentation.Root == null)
             {

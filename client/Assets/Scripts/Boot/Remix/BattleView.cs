@@ -10,7 +10,8 @@ namespace Ac.Remix
     {
         Sample pose;
         Armory weapon;
-        readonly Transform[] allies = new Transform[4], danger = new Transform[28];
+        readonly Squad[] allies = new Squad[4];
+        readonly Transform[] danger = new Transform[28];
         readonly Dictionary<int,Flock> sheep = new Dictionary<int,Flock>();
         readonly Stack<Flock>[] pool = new Stack<Flock>[6];
         readonly List<int> gone = new List<int>();
@@ -23,6 +24,7 @@ namespace Ac.Remix
         V delta;
         int shotsPredicted;
         public V Feet => feet;
+        public float AimSpread => weapon.Bloom;
         public Sample Pose => pose;
         public bool TryPoint(int id, out V p)
         {
@@ -35,8 +37,8 @@ namespace Ac.Remix
             arenaRoot=Child(transform,"Field");
             actors=Child(arenaRoot,"Flock");
             for(int i=0;i<6;i++) pool[i]=new Stack<Flock>();
-            for(int i=0;i<4;i++) allies[i]=Armory.TeamMate(arenaRoot,i);
-            weapon=new Armory(view.transform);
+            for(int i=0;i<4;i++) allies[i]=new Squad(arenaRoot,i);
+            weapon=new Armory(view.transform,arenaRoot,audioRig);
             ping=Put(arenaRoot,Cached("Ping",a=>{
                 a.Ring(V.up*.05f,1,.11f,Lit(Mint),24,true);
                 a.Tube(V.up*1.83f,V.up*1.27f,.25f,0,Lit(Mint),4);
@@ -53,7 +55,8 @@ namespace Ac.Remix
             foreach(var q in pool) q.Clear();
             if (actors) Destroy(actors.gameObject);
             actors=Child(arenaRoot,"Flock");
-            foreach (var t in allies) t.gameObject.SetActive(false);
+            foreach (var t in allies) t.Hide();
+            foreach (var p in pops) if(p.Mesh) p.Mesh.gameObject.SetActive(false);
             foreach (var t in danger) if (t) t.gameObject.SetActive(false);
             ping.gameObject.SetActive(false);
             resetOn=0;
@@ -86,11 +89,10 @@ namespace Ac.Remix
             weapon.Fire(); shotTime=Clock;
             kick=Mathf.Min(2.8f,kick+(session.Me.Gun==2?2.17f:.71f));
         }
-        static bool Down(KeyCode key) => Input.GetKeyDown(key);
-        static int HeldKey(KeyCode key) => Input.GetKey(key) ? 1:0;
         void InputStep()
         {
-            if (Down(KeyCode.Escape))
+            if(Testing) return;
+            if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if(Solo) Press(Op.Pause,1);
                 Show(Page.Pause);
@@ -98,39 +100,39 @@ namespace Ac.Remix
             }
             if (!Application.isFocused || session.Resuming || proof!=null) return;
             pose.Seen=session.Seen;
-            pose.X=HeldKey(KeyCode.D)-HeldKey(KeyCode.A);
-            pose.Z=HeldKey(KeyCode.W)-HeldKey(KeyCode.S);
-            if (Down(KeyCode.X) && session.State.Mode==Mode.Endless)
+            pose.X=HeldKey(Bind.Right)-HeldKey(Bind.Left);
+            pose.Z=HeldKey(Bind.Forward)-HeldKey(Bind.Back);
+            if (Down(Bind.Extract) && session.State.Mode==Mode.Endless)
                 Press(Op.Extract,session.Me.WantsOut?0:1);
-            if (HeldKey(KeyCode.LeftShift)>0) pose.Held|=Held.Sprint;
-            if (HeldKey(KeyCode.E)>0) pose.Held|=Held.Use;
-            if (Input.GetMouseButton(1)) pose.Held|=Held.Aim;
-            float sens=(pose.Held&Held.Aim)!=0?1.24f:2.37f;
+            if (HeldKey(Bind.Sprint)>0) pose.Held|=Held.Sprint;
+            if (HeldKey(Bind.Use)>0) pose.Held|=Held.Use;
+            if (HeldKey(Bind.Aim)>0) pose.Held|=Held.Aim;
+            float sens=MouseSpeed*.01f*((pose.Held&Held.Aim)!=0?1.24f*AimSpeed*.01f:2.37f);
             pose.Yaw=Mathf.DeltaAngle(0,pose.Yaw+Input.GetAxisRaw("Mouse X")*sens);
-            pose.Pitch=Mathf.Clamp(pose.Pitch+Input.GetAxisRaw("Mouse Y")*sens,-82,82);
+            pose.Pitch=Mathf.Clamp(pose.Pitch+Input.GetAxisRaw("Mouse Y")*sens*(Invert?-1:1),-82,82);
             var p=session.Me;
             if (p.Hp<=0) return;
-            if (Down(KeyCode.Space) && p.DashLock==0 && localDash<=0)
+            if (Down(Bind.Dash) && p.DashLock==0 && localDash<=0)
             {
                 Press(Op.Dash);
                 dashDir=Quaternion.Euler(0,pose.Yaw,0)*(pose.X==0&&pose.Z==0?V.forward:At(pose.X,0,pose.Z).normalized);
                 localDash=p.DashTicks/(float)Data.Hz;
             }
-            if (Input.GetMouseButtonDown(0))
+            if (Down(Bind.Shoot))
             {
                 Press(Op.Fire);
                 if (p.Ammo[p.Gun]>0 && (p.Reload==0 || p.Gun==2) && p.Cooldown<=1)
                 { PredictShot(); ++shotsPredicted; }
             }
-            if (Input.GetMouseButton(0)) pose.Held|=Held.Automatic;
-            if (Input.GetMouseButtonDown(2)) Press(Op.Ping);
-            if (Down(KeyCode.V)) weapon.Inspect();
-            if (Down(KeyCode.R)) Press(Op.Reload);
-            if (Down(KeyCode.F)) Press(Op.Rage);
-            if (Down(KeyCode.G)) Press(Op.Tool);
-            if (Down(KeyCode.Q) || Input.mouseScrollDelta.y!=0)
+            if (HeldKey(Bind.Shoot)>0) pose.Held|=Held.Automatic;
+            if (Down(Bind.Ping)) Press(Op.Ping);
+            if (Down(Bind.Inspect)) weapon.Inspect();
+            if (Down(Bind.Reload)) Press(Op.Reload);
+            if (Down(Bind.Rage)) Press(Op.Rage);
+            if (Down(Bind.Tool)) Press(Op.Tool);
+            if (Down(Bind.Next) || Input.mouseScrollDelta.y!=0)
                 Press(Op.Switch,(p.Gun+(Input.mouseScrollDelta.y<0?2:1))%3);
-            for(int i=0;i<3;i++) if (Down(KeyCode.Alpha1+i)) Press(Op.Switch,i);
+            for(int i=0;i<3;i++) if (Down(Bind.Pistol+i)) Press(Op.Switch,i);
         }
         void Predict(float dt)
         {
@@ -169,41 +171,68 @@ namespace Ac.Remix
                 for(int i=0;i<n;++i) {
                     var v=UnityEngine.Random.insideUnitSphere*4.6f;
                     v.y=Mathf.Abs(v.y)+1;
-                    Particle(XZ(e.At,.8f),v,false);
+                    Particle(XZ(e.At,.8f),v,Trail.Wool);
                 }
             }
             if (e.Kind==Fx.Shot)
             {
-                V start=e.Slot==session.Slot ? weapon.Barrel:XZ(e.At,1.32f);
-                V end=XZ(e.Dest,1.55f+Mathf.Tan(session.State.Players[e.Slot].Pitch*Mathf.Deg2Rad)*
-                    (XZ(e.At)-XZ(e.Dest)).magnitude);
-                Particle(start,end-start,true);
+                var owner=session.State.Players[e.Slot];
+                V start=e.Slot==session.Slot ? weapon.Barrel:allies[e.Slot].Root.gameObject.activeSelf?
+                    allies[e.Slot].Fire():XZ(e.At,1.32f+owner.Height);
+                float height=e.Flags>0?(e.Flags-1)/32f:1.55f+owner.Height+
+                    Mathf.Tan(owner.Pitch*Mathf.Deg2Rad)*(XZ(e.At)-XZ(e.Dest)).magnitude;
+                V end=XZ(e.Dest,height);
+                V line=end-start;
+                if(line.sqrMagnitude<.004f) return;
+                Particle(start,line,Trail.Line);
+                if(e.Flags>0) {
+                    var recoil=-line.normalized;
+                    for(int i=0;i<5;i++) {
+                        V dir=UnityEngine.Random.insideUnitSphere*3.2f+recoil*2.1f;
+                        if(height<.16f) dir.y=Mathf.Abs(dir.y);
+                        Particle(end+recoil*.04f,dir,Trail.Spark);
+                    }
+                }
             }
         }
+
+        enum Trail { Line, Wool, Spark }
         struct Pop
         {
             public Transform Mesh;
             public V Motion;
             public float Life;
-            public bool Line;
+            public Trail Kind;
         }
-        readonly Pop[] pops=new Pop[120];
-        int head;
-        void Particle(V at,V motion,bool line)
+        readonly Pop[] pops=new Pop[216];
+        readonly int[] trailCursor=new int[3];
+        void Particle(V at,V motion,Trail kind)
         {
-            ref Pop p=ref pops[head++%pops.Length];
-            if (!p.Mesh || p.Line!=line)
-            {
-                if (p.Mesh) Destroy(p.Mesh.gameObject);
-                p.Mesh=Put(actors,line?Cached("Tracer",a=>a.Box(V.forward*.5f,At(.017f,.017f,1),Lit(0xffeba5))):
-                    Cached("Tuft",a=>a.Round(V.zero,.145f,0xfff5df,6)),default,false);
+            int group=(int)kind;
+            int begin=group==0?0:group==1?12:100;
+            int count=group==0?12:group==1?88:116;
+            ref Pop p=ref pops[begin+trailCursor[group]++%count];
+            if (!p.Mesh) {
+                Mesh mesh=kind==Trail.Line
+                    ?Cached("Tracer",a=>a.Box(V.forward*.5f,At(.011f,.011f,1),Lit(0xffeba5)))
+                    :kind==Trail.Spark
+                    ?Cached("Spark",a=>{
+                        a.Tube(V.zero,V.forward*.055f,.002f,.022f,Lit(Gold),5);
+                        a.Tube(V.forward*.055f,V.forward*.183f,.021f,0,Lit(Cream),5);
+                    })
+                    :Cached("Tuft",a=>{
+                        a.Round(V.zero,.135f,0xfff5df,6);
+                        a.Round(V.right*.092f,.093f,Cream,6);
+                        a.Round(V.up*.096f,.082f,Cream,6);
+                    });
+                p.Mesh=Put(arenaRoot,mesh,default,false);
             }
             p.Mesh.gameObject.SetActive(true); p.Mesh.position=at;
-            p.Motion=motion; p.Life=line?.064f:.54f; p.Line=line;
-            if (line && motion.sqrMagnitude>.01f) {
-                p.Mesh.rotation=Quaternion.LookRotation(motion);
-                p.Mesh.localScale=At(1,1,motion.magnitude);
-            }
+            p.Motion=motion;
+            p.Kind=kind;
+            p.Life=kind==Trail.Line?.046f:kind==Trail.Spark?.165f:.53f;
+            p.Mesh.localScale=kind==Trail.Line?At(1,1,motion.magnitude):V.one;
+            if(motion.sqrMagnitude>.0001f) p.Mesh.rotation=Quaternion.LookRotation(motion);
         }
         void Flocks(float dt)
         {
@@ -246,18 +275,17 @@ namespace Ac.Remix
             view.transform.position=feet+V.up*((p.Hp<=0?.64f:1.55f+p.Height)+Mathf.Sin(swayClock)*(moving?.019f:.005f));
             view.transform.rotation=Quaternion.Euler(-pose.Pitch-kick,pose.Yaw,-pose.X*(p.Dash>0?4:.77f));
             kick=Mathf.MoveTowards(kick,0,dt*8);
-            float fov=(pose.Held&Held.Aim)!=0?52:p.Dash>0?86:p.Fury>0?79:71;
+            float fov=(pose.Held&Held.Aim)!=0?Fov*.7324f:p.Dash>0?Fov+15:p.Fury>0?Fov+8:Fov;
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,dt*17);
-            weapon.Animate(p,pose,dt,Clock);
+            if(page==Page.Battle) weapon.Animate(p,pose,dt,Clock);
+            else weapon.Stow();
             DrawGoal(s);
             Flocks(dt);
             for(int i=0;i<4;++i)
             {
                 var other=s.Players[i]; var buddy=allies[i];
-                buddy.gameObject.SetActive(other.Present && session.Slot!=i);
-                if(!buddy.gameObject.activeSelf) continue;
-                buddy.position=V.Lerp(buddy.position,XZ(other.At,other.Height),dt*27);
-                buddy.rotation=Quaternion.Euler(0,other.Yaw,other.Hp<=0?78:0);
+                if(!other.Present || session.Slot==i) {buddy.Hide();continue;}
+                buddy.Pose(other,dt,Clock);
             }
             for (int i=0;i<danger.Length;++i)
             {
@@ -276,13 +304,15 @@ namespace Ac.Remix
             for(int i=0;i<pops.Length;i++)
             {
                 ref Pop fx=ref pops[i];
-                if(!fx.Mesh || fx.Life<=0) continue;
+                if(!fx.Mesh || !fx.Mesh.gameObject.activeSelf || fx.Life<=0) continue;
                 fx.Life-=dt;
                 if(fx.Life<=0) { fx.Mesh.gameObject.SetActive(false); continue; }
-                if(fx.Line) continue;
+                if(fx.Kind==Trail.Line) continue;
                 fx.Motion+=V.down*(dt*12);
                 fx.Mesh.position+=fx.Motion*dt;
-                fx.Mesh.localScale=V.one*Mathf.Min(1,fx.Life*5);
+                bool spark=fx.Kind==Trail.Spark;
+                if(!spark) fx.Mesh.Rotate(0,dt*180,dt*160);
+                fx.Mesh.localScale=V.one*Mathf.Min(1,fx.Life*(spark?8:4));
             }
             scenery.Animate(s.Elapsed/(float)Data.Hz);
         }

@@ -28,7 +28,7 @@ namespace Ac.Remix
                 case Page.Lobby: Lobby(game); break;
                 case Page.Load:
                     var map = Data.Maps[game.Link.State.Map];
-                    Curtain(map.Name, map.Tip); break;
+                    Curtain(map.Name, map.Tip.Replace("按 E","按 "+game.Key(Bind.Use))); break;
                 case Page.Battle: HeadsUp(game); break;
                 case Page.Cards: Draft(game); break;
                 case Page.Vote: RouteVote(game); break;
@@ -157,30 +157,85 @@ namespace Ac.Remix
         void Results(RemixGame game)
         {
             var s=game.Link.State;
-            bool won=s.Result==Outcome.Victory || s.Result==Outcome.Evacuated;
-            var reason=s.Result==Outcome.Evacuated?"成功撤离！":won?"行动成功！":s.Result==Outcome.Time?"时间耗尽":s.Result==Outcome.Lost?"未能完成目标":"全员倒下";
-            Panel(page,0,0,3400,2300,Alpha(Dark,.9f));
-            Label(page,reason,0,-326,65,won?Sun:Coral,1100,TextAnchor.MiddleCenter,false,3,true);
-            Label(page,Data.Maps[s.Map].Name+(s.Mode==Mode.Endless?"   第 "+s.Wave+" 波":"")+"    /    "+TimeText(s.Played)+"    /    总分 "+s.Score,0,-236,23,Sub);
-            string[] titles={"队员","击杀","伤害","命中率","救援"};
-            for (int k=0;k<5;k++) Label(page,titles[k],(k-2)*216,-160,22,Sub);
-            for (int i=0;i<4;i++)
-            {
-                var p=s.Players[i]; if (!p.Present) continue;
-                Panel(page,0,-94+i*66,1115,57,i==game.Link.Slot?C(0x244f56):C(0x292e49),12);
-                string[] values={p.Name,p.Kills.ToString(),p.Damage.ToString(),(100*p.Hits/Math.Max(1,p.Shots))+"%",p.Rescues.ToString()};
-                for (int k=0;k<5;k++) Label(page,values[k],(k-2)*216,-94+i*66,23,Paper);
-            }
             var me=game.Link.Me;
+            bool won=s.Result==Outcome.Victory || s.Result==Outcome.Evacuated;
+            var reason=s.Result==Outcome.Evacuated?"成功撤离":won?"行动成功":s.Result==Outcome.Time?"时间耗尽":
+                s.Result==Outcome.Lost?"目标丢失":"全员倒下";
+            var ink=won?Sun:Coral;
+            Panel(page,0,0,3400,2300,Alpha(Dark,.955f));
+            Mark(page,won?Icon.Crown:Icon.ShieldBreak,-663,-355,78,ink);
+            Label(page,reason,-374,-358,59,ink,451,TextAnchor.MiddleLeft,false,3,true);
+            Mark(page,Icon.Clock,140,-348,41,Sub);
+            Digits(page,TimeText(s.Played),269,-354,37,Paper,211);
+            Mark(page,Icon.Star,492,-355,53,Sun);
+            Digits(page,s.Score.ToString(),627,-360,46,Sun,233);
+            Picture(page,game,s.Map,-421,-114,598,303,19);
+            Panel(page,-423,62,601,82,Slate,9);
+            string name=Data.Maps[s.Map].Name;
+            if(s.Mode==Mode.Tour) {
+                name="";
+                for(int i=0;i<=s.Stage/2 && i<3;i++) {
+                    if(i>0) name+="  /  ";
+                    name+=Data.Maps[i+3*((s.Route>>i)&1)].Name;
+                }
+            }
+            Label(page,name,-425,62,21,Paper,558);
+            Panel(page,-581,-228,244,47,Alpha(Dark,.9f),9);
+            Label(page,s.Mode==Mode.Endless?"已完成  "+Math.Max(0,s.Wave-1)+" 波":ModeNames[(int)s.Mode]+
+                "  ·  "+Difficulties[s.Difficulty],-581,-228,20,Paper,227);
+            Icon[] marks={Icon.Skull,Icon.Bolt,Icon.Crosshair,Icon.Med};
+            string[] titles={"击杀","伤害","命中率","救援"};
+            string[] Numbers(Player p) => new[] {p.Kills.ToString(),p.Damage.ToString(),
+                100L*p.Hits/Math.Max(1,p.Shots)+"%",p.Rescues.ToString()};
+            if(s.Team==1) {
+                var values=Numbers(me);
+                for(int i=0;i<4;i++) {
+                    int x=141+i%2*394, y=-185+i/2*198;
+                    Panel(page,x,y,368,171,C(0x283553),14);
+                    Mark(page,marks[i],x-124,y-39,37,Aqua);
+                    Label(page,titles[i],x+23,y-37,21,Sub);
+                    Digits(page,values[i],x,y+23,54,Paper,313);
+                }
+            } else {
+                for(int k=0;k<4;++k) {
+                    Mark(page,marks[k],211+k*139,-239,28,Aqua);
+                    Label(page,titles[k],272+k*139,-239,18,Paper);
+                }
+                for(int i=0;i<4;i++) {
+                    var p=s.Players[i];if(!p.Present) continue;
+                    int y=-160+i*75;
+                    Panel(page,332,y,775,64,i==game.Link.Slot?C(0x245568):Slate,11);
+                    var nickname=Label(page,p.Name,64,y,20,Paper,204);
+                    nickname.horizontalOverflow=HorizontalWrapMode.Wrap;
+                    nickname.resizeTextForBestFit=true;nickname.resizeTextMinSize=13;nickname.resizeTextMaxSize=20;
+                    var values=Numbers(p);
+                    for(int k=0;k<4;k++) Digits(page,values[k],243+k*139,y-3,24,Paper,134);
+                }
+            }
+            Panel(page,0,197,1442,102,C(0x232d47),10);
+            int n=0,total=1+Career.Count((int)me.Cards)+Career.Count(me.Relics);
+            float itemWidth=Mathf.Min(154,1400f/total);
+            void Item(string title,Icon shape,Color accent) {
+                float x=(n++-(total-1)*.5f)*itemWidth;
+                Mark(page,shape,x,174,38,accent);
+                Label(page,title,x,221,17,Paper,itemWidth);
+            }
+            Item(Data.Tools[me.Tool][0],me.Tool==0?Icon.Med:me.Tool==1?Icon.Snow:Icon.Crate,Aqua);
+            for(int i=0;i<Data.Cards.Length;++i)
+                if((me.Cards&(1u<<i))!=0) Item(Data.Cards[i][0],CardMarks[i],GroupColor(i));
+            for(int i=0;i<Data.Relics.Length;++i)
+                if((me.Relics&(1<<i))!=0) Item(Data.Relics[i][0],RelicMarks[i],Sun);
+            string reward=me.Bonus>0?Data.Contracts[me.Contract][0]+"   +"+me.Bonus:"";
             if(game.NewUnlocks!=0) {
                 string names="";
                 for(int j=1;j<6;j++) if((game.NewUnlocks&(1<<j))!=0) names+="   "+Career.Coats[j];
-                Label(page,"解锁涂装"+names,0,169,23,Aqua);
-            } else if(me.Bonus>0) Label(page,"契约奖励  +"+me.Bonus,0,169,22,Sun);
-            if (game.SaveWarning) Label(page,"档案保存失败",0,372,20,Coral);
-            var button=ActionButton(page,"再来一局",-190,264,335,78,Sun,()=>game.Press(Op.Again,game.Link.Me.Ready?0:1),true);
+                Label(page,"解锁涂装"+names,-397,329,21,Aqua,616,TextAnchor.MiddleLeft);
+            }
+            if(game.SaveWarning) reward="档案保存失败";
+            Label(page,reward,-395,game.NewUnlocks!=0?366:349,22,game.SaveWarning?Coral:Sun,620,TextAnchor.MiddleLeft);
+            var button=ActionButton(page,"再来一局",537,349,366,78,Sun,()=>game.Press(Op.Again,game.Link.Me.Ready?0:1),true);
             readyText=button.GetComponentInChildren<Text>();
-            ActionButton(page,"返回主界面",190,264,335,78,C(0x343b5a),()=>game.Leave());
+            ActionButton(page,"返回",165,349,279,62,Slate,()=>game.Leave(),false,23);
         }
         static string TimeText(int ticks)
         {
@@ -209,7 +264,7 @@ namespace Ac.Remix
                 countdown.text=(link.Me.Choice>=0?"等待队友    ":"")+TimeText(s.Time);
                 for(int i=0;i<3;++i) {
                     chosen[i].gameObject.SetActive(link.Me.Choice==i);
-                    if(Input.GetKeyDown(KeyCode.Alpha1+i)) game.Press(Op.Pick,i);
+                    if(!game.Testing && Input.GetKeyDown(KeyCode.Alpha1+i)) game.Press(Op.Pick,i);
                 }
             }
             if (type==Page.End) readyText.text=link.Me.Ready?"等待队友  ·  取消":"再来一局";

@@ -9,24 +9,37 @@ namespace Ac.Remix
     internal enum Page { Home, Network, Connect, Lobby, Load, Battle, Cards, Vote, End, Pause, Settings, Library, Select, Gear }
     internal sealed partial class RemixGame : MonoBehaviour
     {
+        static readonly string[] args=Environment.GetCommandLineArgs();
         public static string Arg(string name)
         {
-            var args=Environment.GetCommandLineArgs();
             int i=Array.IndexOf(args,name);
             return i>=0 && i+1<args.Length ? args[i+1] : null;
         }
+        static bool useRemix;
+        static string requestedAddress;
         public static bool Install(string address)
         {
-            var args = Environment.GetCommandLineArgs();
-            if (Application.isBatchMode || Array.Exists(args,a => a=="-classic" ||
+            requestedAddress=address;
+            useRemix=!Application.isBatchMode && !Array.Exists(args,a => a=="-classic" ||
                 a.StartsWith("-frameBench", StringComparison.OrdinalIgnoreCase) ||
                 a.StartsWith("-selftest", StringComparison.OrdinalIgnoreCase) ||
-                a.StartsWith("-expeditionAcceptance", StringComparison.OrdinalIgnoreCase))) return false;
-            if (GameObject.Find("Ac.Remix")) return true;
-            var root = new GameObject("Ac.Remix");
-            DontDestroyOnLoad(root);
-            var game = root.AddComponent<RemixGame>();
-            game.Address=address;
+                a.StartsWith("-expeditionAcceptance", StringComparison.OrdinalIgnoreCase));
+            return useRemix;
+        }
+        // The scene owns an inactive camera rig. Classic and batch entry points
+        // never activate its camera, input or audio listener.
+        public static bool ActivateScene()
+        {
+            if(!useRemix) return false;
+            var game=FindObjectOfType<RemixGame>(true);
+            if(!game) {
+                // Allows Play from a designer's scene without a second bootstrap.
+                var prefab=Resources.Load<GameObject>("RemixPlayer");
+                game=Instantiate(prefab).GetComponent<RemixGame>();
+            }
+            game.Address=requestedAddress;
+            DontDestroyOnLoad(game.gameObject);
+            game.gameObject.SetActive(true);
             return true;
         }
 
@@ -55,17 +68,9 @@ namespace Ac.Remix
             LoadSound();
             ReadCareer();
             Application.runInBackground = true;
-            QualitySettings.vSyncCount = 0;
-            var pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as
-                UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
-            if (pipeline && !Application.isEditor) pipeline.msaaSampleCount = 4;
-            Application.targetFrameRate = 144;
-            view = Child(transform,"First Person").gameObject.AddComponent<Camera>();
-            view.tag = "MainCamera";
-            view.nearClipPlane = .035f;
-            view.farClipPlane = 150;
-            view.clearFlags = CameraClearFlags.Skybox;
-            view.gameObject.AddComponent<AudioListener>();
+            LoadControls();
+            view=GetComponentInChildren<Camera>();
+            Debug.Log("[remix] rig="+gameObject.name+" scene="+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
             Nick=PlayerPrefs.GetString("ac4.nick","陈sir");
             if (string.IsNullOrEmpty(Address)) Address="127.0.0.1:8788";
             if (Address=="127.0.0.1:8788") Address=PlayerPrefs.GetString("ac4.addr",Address);
@@ -76,17 +81,24 @@ namespace Ac.Remix
             scenery = new Scenery(transform,0);
             hero = new Flock(transform,Breed.Boss,0);
             SetupView();
-            Show(Page.Home);
             StartCapture();
+            Show(Page.Home);
         }
         public void Show(Page next)
         {
+            if(next!=Page.Settings) Binding=-1;
+            if(next==Page.Select && page!=Page.Select) ui.BeginSelect(this);
             page=next;
             bool play=page==Page.Battle;
-            Cursor.lockState=play?CursorLockMode.Locked:CursorLockMode.None;
-            Cursor.visible=!play;
+            if(!Testing) {
+                Cursor.lockState=play?CursorLockMode.Locked:CursorLockMode.None;
+                Cursor.visible=!play;
+            }
+            if(!play) weapon?.Stow();
             bool home = session==null || !session.Connected || session.State.Phase==Phase.Lobby;
+            if(home) DecorateHome(session!=null && session.Connected?session.State.Map:HomeMap);
             hero.Root.gameObject.SetActive(home);
+            if(home) Compose(view,hero,heroMap,Clock,false);
             ui.Show(this,next);
         }
         public void Enter(bool local,int code=0)
@@ -116,7 +128,6 @@ namespace Ac.Remix
             Close();
             error=reason;
             ResetView();
-            if (scenery.Map!=0) { scenery.Dispose(); scenery=new Scenery(transform,0); }
             Show(Page.Home);
         }
         public void Press(Op op,int value=0) => session?.Press(op,pose,value);
@@ -143,16 +154,13 @@ namespace Ac.Remix
                 Transition(session.State);
             if (session==null || !session.Connected || session.State.Phase==Phase.Lobby)
             {
-                view.fieldOfView=46;
-                view.transform.position=At(0,1.14f,-7.3f);
-                view.transform.rotation=Quaternion.Euler(-4,0,0);
-                hero.Place(new Sheep { Id=301, Radius=1.01f, At=new Point(1.59f,-2.42f),
-                    Yaw=206+Mathf.Sin(Clock*.7f)*6 },Time.unscaledDeltaTime,Clock,true);
+                Compose(view,hero,heroMap,Clock,false);
                 scenery.Animate(Clock);
             }
             pose.Held=0; pose.X=pose.Z=0;
             if (page==Page.Battle) InputStep();
-            else if (Input.GetKeyDown(KeyCode.Escape))
+            else if(page==Page.Settings && Binding>=0) CaptureBinding();
+            else if (!Testing && Input.GetKeyDown(KeyCode.Escape))
             {
                 if (page==Page.Pause) Resume();
                 else if (page==Page.Settings) ExitSettings();
@@ -165,6 +173,10 @@ namespace Ac.Remix
             session?.Send(now,pose);
             if (session!=null && session.Connected && session.State.Phase==Phase.Fight)
                 Draw(Time.unscaledDeltaTime);
+            float activity=page==Page.Battle?
+                (session.State.Goal==Goal.King || session.State.Goal==Goal.Captain || session.Me.Fury>0?1f:.63f):
+                page==Page.Pause || page==Page.Settings ? 0:.16f;
+            audioRig.UpdateMusic(scenery.Map,activity,Mathf.Min(Time.unscaledDeltaTime,.08f));
             ui.Refresh(this,page,view);
         }
         void Transition(State s)
@@ -204,6 +216,6 @@ namespace Ac.Remix
         }
         public void Resume() { if (Solo) Press(Op.Pause,0); Show(Page.Battle); }
         void OnApplicationQuit() { Close(); }
-        void OnDestroy() { Close(); audioRig?.Dispose(); scenery?.Dispose(); Art.ClearCache(); }
+        void OnDestroy() { Close(); audioRig?.Dispose(); scenery?.Dispose(); DropPhotos(); Art.ClearCache(); }
     }
 }

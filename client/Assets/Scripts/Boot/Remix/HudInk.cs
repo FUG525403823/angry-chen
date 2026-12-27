@@ -110,10 +110,11 @@ namespace Ac.Remix
                 icon=Mark(pivot,shape,0,-1,size*.55f,tint);
                 remaining=Digits(pivot,"",0,-2,23,Paper,105,TextAnchor.MiddleCenter,0);
                 float y=size*.5f+3;
-                Panel(pivot,0,y,36,24,Dark,4);
-                Panel(pivot,0,y,30,19,Paper,3);
+                float w=key=="Space"?30:Mathf.Clamp(key.Length*10+8,30,89);
+                Panel(pivot,0,y,w+6,24,Dark,4);
+                Panel(pivot,0,y,w,19,Paper,3);
                 if(key=="Space") Mark(pivot,Icon.Space,0,y,21,Dark);
-                else Digits(pivot,key,0,y-1,15,Dark,70,TextAnchor.MiddleCenter,0);
+                else Digits(pivot,key,0,y-1,key.Length>8?11:15,Dark,87,TextAnchor.MiddleCenter,0);
             }
             public void Set(float ratio,int left=0,bool glow=false)
             {

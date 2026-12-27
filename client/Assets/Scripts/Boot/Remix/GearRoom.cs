@@ -13,7 +13,9 @@ namespace Ac.Remix
         RenderTexture canvas;
         Transform holder;
         float yaw=72, pitch, released;
-        public void Display(int gun,int skin,int mod)
+        Squad actor;
+        Player dressed;
+        public void Display(int gun,int skin,int mod,bool outfit)
         {
             var root=Child(transform,"Studio");
             root.localScale=V.one;
@@ -22,13 +24,24 @@ namespace Ac.Remix
             holder=pivot;
             var weapon=Child(pivot,"Exhibit");
             var bounds=new Bounds();
-            for(int i=0;i<3;++i) {
+            if(outfit) {
+                yaw=154;
+                weapon.localPosition=V.down*.99f;
+                actor=new Squad(weapon,0);
+                dressed=new Player {Hp=100,Skin=skin,Gun=gun,Mods=mod<<(gun*2)};
+                actor.Pose(dressed,0,0,true);
+            } else for(int i=0;i<3;++i) {
                 if(gun==2 && i==2) continue;
                 var piece=GearMesh.Mount(weapon,gun,skin,mod,(Part)i,false);
                 var local=piece.GetComponent<MeshFilter>().sharedMesh.bounds;
                 if(i==0) bounds=local; else bounds.Encapsulate(local);
             }
-            weapon.localPosition=-bounds.center;
+            if(!outfit) weapon.localPosition=-bounds.center;
+            else Put(weapon,Cached("Fitting dais",a=>{
+                a.Tube(V.down*.13f,V.up*.012f,.91f,.88f,0x26354d,22);
+                a.Ring(V.up*.018f,.87f,.033f,Lit(Mint),30,true);
+                a.Ring(V.up*.017f,.69f,.014f,0x6687aa);
+            }),default,false);
             // Detach the model from canvas scaling in both the game and the capture camera.
             root.SetParent(null,false);
             root.position=At(0,-700,0);
@@ -37,8 +50,8 @@ namespace Ac.Remix
             lens.transform.LookAt(root);
             lens.enabled=false;
             lens.orthographic=true;
-            lens.orthographicSize=Mathf.Max(.177f,bounds.size.z*.306f);
-            lens.nearClipPlane=.1f;lens.farClipPlane=3;
+            lens.orthographicSize=outfit?1.12f:Mathf.Max(.177f,bounds.size.z*.306f);
+            lens.nearClipPlane=.1f;lens.farClipPlane=4;
             lens.clearFlags=CameraClearFlags.SolidColor;
             lens.backgroundColor=Overlay.Alpha(Overlay.Dark,0);
             lens.allowHDR=false;lens.allowMSAA=true;
@@ -59,7 +72,8 @@ namespace Ac.Remix
             if(!lens) return;
             float t=Time.unscaledTime;
             float rock=Mathf.Clamp01(t-released-2)*Mathf.Sin(t*.75f)*9;
-            holder.localRotation=Quaternion.Euler(pitch+6,yaw+rock,-4);
+            if(actor!=null) actor.Pose(dressed,Time.unscaledDeltaTime,t,true);
+            holder.localRotation=Quaternion.Euler(pitch+(actor==null?6:0),yaw+rock,actor==null?-4:0);
             lens.Render();
         }
         void Update() { Draw(); }
@@ -95,12 +109,12 @@ namespace Ac.Remix
             label.rectTransform.anchoredPosition=new Vector2(h*.23f,1);
             Mark(btn.transform,icon,-w*.5f+h*.62f,0,h*.52f,primary?Dark:Aqua);
         }
-        static void Studio(Transform root,float x,float y,float width,int gun,int skin,int mod)
+        static void Studio(Transform root,float x,float y,float width,int gun,int skin,int mod,bool outfit=false)
         {
             var holder=Rect(root,"Model",x,y,width,width*620/1280);
             var preview=holder.gameObject.AddComponent<RawImage>();
             preview.raycastTarget=true;
-            holder.gameObject.AddComponent<Turntable>().Display(gun,skin,mod);
+            holder.gameObject.AddComponent<Turntable>().Display(gun,skin,mod,outfit);
         }
         void Gear(RemixGame g)
         {
@@ -131,7 +145,7 @@ namespace Ac.Remix
                 Label(page,name,-455,-209,35,Paper,442,TextAnchor.MiddleLeft,false,0,true);
                 Label(page,tab==5?Career.Titles[profile.title]:mod==0?"标准":Data.Mods[gun*3+mod-1][0],
                     66,-207,22,Sun,180);
-                Studio(page,-268,0,811,gun,profile.skin,mod);
+                Studio(page,-268,0,811,gun,profile.skin,mod,tab==5);
                 Label(page,"拖动旋转",-287,213,18,Sub);
                 int n=tab==5?6:4;
                 for(int i=0;i<n;i++) {
@@ -143,7 +157,7 @@ namespace Ac.Remix
                         ()=>Pick(choice));
                     Transform line=btn.transform;
                     if(dye) Panel(line,-165,0,47,38,C(i==0?0xf0502f:GearMesh.Paint[i]),7);
-                    else Mark(line,i==0?Icon.Tick:Icon.Stack,-177,0,39,on?Dark:Aqua);
+                    else Mark(line,i==0?Icon.Tick:i==1?Icon.Bolt:i==2?Icon.Target:Icon.Stack,-177,0,39,on?Dark:Aqua);
                     string title=dye?Career.Coats[i]:i==0?"标准":Data.Mods[gun*3+i-1][0];
                     string desc=dye?owned?Career.Titles[i]:Career.Unlocks[i]:
                         i==0?"原厂配置":Data.Mods[gun*3+i-1][1];
@@ -163,7 +177,7 @@ namespace Ac.Remix
                 Mark(page,risk?Icon.Bolt:pick==0?Icon.Med:pick==1?Icon.Snow:Icon.Crate,0,-168,109,Sun);
                 Label(page,items[pick][0],0,-59,39,Paper);
                 Label(page,items[pick][1],0,6,24,Aqua);
-                Label(page,risk?(pick==0?"标准积分":"每胜一场   +350 分"):"G    /    冷却 18 秒",0,63,20,Sub);
+                Label(page,risk?(pick==0?"标准积分":"每胜一场   +350 分"):g.Key(Bind.Tool)+"    /    冷却 18 秒",0,63,20,Sub);
                 for(int i=0;i<items.Length;i++) {
                     int v=i;bool on=i==pick;
                     ActionButton(page,items[i][0],(i-(items.Length-1)*.5f)*(risk?207:315),185,

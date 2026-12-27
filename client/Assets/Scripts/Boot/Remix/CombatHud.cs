@@ -39,8 +39,9 @@ namespace Ac.Remix
             target=Digits(page,"",-640,-390,28,Paper,142);
             if(s.Mode==Mode.Endless) {
                 Digits(page,"W"+s.Wave.ToString("00"),-516,-391,28,Aqua);
-                Panel(page,607,-329,33,25,Dark,5);
-                Digits(page,"X",607,-330,18,Paper);
+                string key=g.Key(Bind.Extract);
+                Panel(page,586,-329,Mathf.Clamp(16+key.Length*11,33,99),25,Dark,5);
+                Digits(page,key,586,-330,key.Length>7?12:17,Paper);
                 Mark(page,Icon.Exit,650,-329,30,Paper);
             }
             exitVotes=Digits(page,"",713,-331,21,Paper);
@@ -87,9 +88,9 @@ namespace Ac.Remix
             reserve=Digits(page,"",751,353,27,Paper,87,TextAnchor.MiddleLeft,3);
             clipBar=Rail(page,611,397,274,13,Sun);
             reloadIcon=Mark(page,Icon.Reload,517,354,45,Sun);
-            dash=new Ability(page,Icon.Dash,-109,"Space",Aqua,63);
-            rage=new Ability(page,Icon.Rage,0,"F",Sun,81);
-            tool=new Ability(page,p.Tool==0?Icon.Med:p.Tool==1?Icon.Snow:Icon.Crate,109,"G",Aqua,63);
+            dash=new Ability(page,Icon.Dash,-109,g.Key(Bind.Dash),Aqua,63);
+            rage=new Ability(page,Icon.Rage,0,g.Key(Bind.Rage),Sun,81);
+            tool=new Ability(page,p.Tool==0?Icon.Med:p.Tool==1?Icon.Snow:Icon.Crate,109,g.Key(Bind.Tool),Aqua,63);
             for(int i=0;i<threats.Length;++i) {
                 threats[i]=Label(page,"",0,0,18,Coral,200,TextAnchor.MiddleCenter,false,2);
                 arrows[i]=Mark(page,Icon.Down,0,0,23,Coral);
@@ -117,13 +118,16 @@ namespace Ac.Remix
             bool isBoss=s.Goal==Goal.Captain || s.Goal==Goal.King;
             boss.text=isBoss?Data.Maps[s.Map].Boss:"";
             float ratio=s.Progress/(float)Math.Max(1,s.Required);
-            progressBar.Set(isBoss?1-ratio:ratio,isBoss?3:1);
+            int parts=s.Goal==Goal.King?4:isBoss?3:
+                s.Mode==Mode.Tour && s.Goal==Goal.Escort?2:
+                s.Mode==Mode.Tour && s.Goal==Goal.Hold || s.Mode<=Mode.Tour && s.Goal==Goal.Cull?3:1;
+            progressBar.Set(isBoss?1-ratio:ratio,parts);
             clock.text=TimeText(s.Time);
             clock.color=s.Time<500?Coral:Paper;
-            targetIcon.Shape=s.Escorts>0?Icon.ShieldBreak:isBoss?Icon.Crown:
-                s.Goal==Goal.Escort?Icon.Truck:s.Goal==Goal.Hold?Icon.Shield:
+            targetIcon.Shape=s.Escorts>0?Icon.ShieldBreak:s.Seals>0?Icon.Bolt:isBoss?Icon.Crown:
+                s.Goal==Goal.Escort||s.Transporting?Icon.Truck:s.Goal==Goal.Hold?Icon.Shield:
                 s.Goal==Goal.Evac?(s.Picked==15?Icon.Exit:Icon.Crate):Icon.Sheep;
-            target.text=s.Escorts>0?"× "+s.Escorts:isBoss?Mathf.CeilToInt((1-ratio)*100)+"%":s.Slain+" / "+s.Quota;
+            target.text=s.Escorts>0?"× "+s.Escorts:s.Seals>0?"× "+s.Seals:isBoss?Mathf.CeilToInt((1-ratio)*100)+"%":s.Slain+" / "+s.Quota;
             bool low=p.Hp<=p.MaxHp*.3f;
             health.text=p.Hp.ToString();
             health.color=low?Coral:Paper;
@@ -154,8 +158,8 @@ namespace Ac.Remix
             combo.text=s.Combo>1?"×"+s.Combo:"";
             string hint="";
             GoalHint(game,view,ref hint);
-            if (p.Ammo[p.Gun]==0 && p.Reload==0) hint=p.Reserve[p.Gun]==0?"1   切换手枪":"R   装填";
-            if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 E 自救":"等待救援";
+            if (p.Ammo[p.Gun]==0 && p.Reload==0) hint=p.Reserve[p.Gun]==0?game.Key(Bind.Pistol)+"   切换手枪":game.Key(Bind.Reload)+"   装填";
+            if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 "+game.Key(Bind.Use)+" 自救":"等待救援";
             flash.color=Alpha(Coral,Mathf.Clamp01(p.LastHit/18f)*.22f);
             for(int i=0;i<4;++i)
             {
@@ -163,9 +167,11 @@ namespace Ac.Remix
                 bool show=ally.Present && i!=link.Slot;
                 tags[i].text=show?ally.Name+"    "+(!ally.Online?"重连中":ally.Hp==0?"倒下":ally.Hp.ToString()):"";
                 tags[i].color=ally.Hp>0?Paper:Coral;
-                if(show && ally.Hp==0 && V.Distance(XZ(ally.At),game.Feet)<3 && p.Hp>0) hint="长按 E 救援";
+                if(show && ally.Hp==0 && V.Distance(XZ(ally.At),game.Feet)<3 && p.Hp>0) hint="长按 "+game.Key(Bind.Use)+" 救援";
                 marker[i].gameObject.SetActive(since<.14f);
-                reticle[i].anchoredPosition=new Vector2(0,(game.Pose.Held&Held.Aim)!=0?10:16);
+                bool aiming=(game.Pose.Held&Held.Aim)!=0 && p.Reload==0;
+                reticle[i].gameObject.SetActive(!aiming && p.Hp>0);
+                reticle[i].anchoredPosition=new Vector2(0,(p.Gun==2?24:16)+game.AimSpread);
             }
             if(p.Revive>0) hint="救援   "+(p.Revive*100/p.RescueTicks)+"%";
             if(s.Mode==Mode.Endless) {
