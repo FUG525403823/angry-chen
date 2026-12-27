@@ -125,7 +125,7 @@ internal static class NetworkTrial
             var state = game.State;
             var me = game.Me;
             Require(game.Error == null && now-start < 55 && !game.Resuming && state.Phase != Phase.Result,
-                $"RTT {rtt} loss {loss} {game.Error} phase {state.Phase} hp {me.Hp} pressed {pressed} shots {me.Shots}");
+                $"RTT {rtt} loss {loss} {game.Error} phase {state.Phase} hp {me.Hp} pressed {pressed} shots {me.Shots} fx {shotEffects} ammo {me.Ammo[0]}");
             var sample = new Sample();
             if (game.Connected) {
                 switch (state.Phase) {
@@ -223,7 +223,12 @@ internal static class NetworkTrial
         {
             double end=Now+timeout;
             while(!done()) {
-                Require(Now<end,"timeout: "+name);
+                if(Now>=end) {
+                    string Describe(Session s) => s==null ? "-" :
+                        $"{s.Slot}/{s.State.Phase}/tick{s.State.Tick}/run{s.State.Run}/host{s.State.Host}/reconnects{s.Reconnections}";
+                    throw new TimeoutException(name+" match="+string.Join(", ",Array.ConvertAll(match,Describe))+
+                        " lobby="+string.Join(", ",Array.ConvertAll(lobby,Describe)));
+                }
                 if(lostAt>0 && !resumed && Now-lostAt>=28.5) {
                     sleeping.Remove(lobby[2]);
                     lobby[2].Poll(Now);
@@ -316,6 +321,10 @@ internal static class NetworkTrial
             Matrix(endpoint,args[1]);
             Lifecycle(endpoint);
         } catch(Exception e) {
+            if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true") {
+                string message=e.Message.Replace("%","%25").Replace("\r","%0D").Replace("\n","%0A");
+                Console.WriteLine("::error title=Network playback::"+message);
+            }
             Console.Error.WriteLine(e);
             Environment.ExitCode=1;
         } finally {

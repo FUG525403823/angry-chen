@@ -51,6 +51,30 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -Run prev
 
 [客户端入口](client/README.md) · [服务端入口](server/README.md) · [双端内容源](content/remix.json) · [打包脚本](tools/v3/build.ps1)
 
+## 生成和验证安装包
+
+安装工具位于 [tools/v3/installer](tools/v3/installer)。需要 Windows 64 位、Python 3.10 以上、Pillow、微软雅黑和 Inno Setup 6.7。示例使用本机的 ISCC.exe 路径。可修改 `$compiler` 指向其他安装路径。打包采用已提交的播放器、启动画面和该次联机回归的截图。在线回归会创建临时房间，结束后自动退出。
+
+```powershell
+$run = 'build/v3/packages/preview'
+$screens = 'build/v3/checks/preview'
+$compiler = 'build/v3/installer-tools/inno673/tools/ISCC.exe'
+$setup = 'build/v3/installer/preview'
+./tools/v3/tests/player.ps1 -Player "$run/player" -Output "$screens/menus" -Case Menus -Silent
+./tools/v3/tests/party.ps1 -Player "$run/player" -Output "$screens/duo" -Online -Players 2 -Mode Endless -Map 5
+python -X utf8 -B tools/v3/installer/build.py --package $run --screens $screens --compiler $compiler --output $setup
+```
+
+从生成目录中打开安装包，选一个空目录实际安装。以安装目录为 `$installed`，先跑联机和房主退出测试，再验证游戏文件、快捷方式、依赖与校验值。发布脚本仅向本地「发布」目录复制一个安装包，遇到不同文件会停止。更新前先归档上一份。
+
+```powershell
+$installed = Join-Path $env:LOCALAPPDATA 'Programs/陈sir Vs 羊问界'
+./tools/v3/tests/party.ps1 -Player $installed -Output "$screens/change" -Online -Players 3 -Mode Endless -HostLeaves
+./tools/v3/installer/verify.ps1 -Build $setup -Installation $installed -Publish
+```
+
+桌面和开始菜单快捷方式按当前用户创建。受限环境如果不能注册应用，可从安装目录的游戏图标进入，卸载入口在「游戏说明」中。安装包未进行代码签名，服务器证书仅用于联机连接。
+
 ## 验证
 
 下面的示例沿用上一步的构建编号。播放器测试使用独立档案，单人音量最高 1%，四端测试静音。每轮选择未使用的输出目录。

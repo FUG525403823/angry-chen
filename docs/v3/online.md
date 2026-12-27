@@ -43,6 +43,12 @@ journalctl -u angry-chen-online.service --no-pager -n 10
 
 生成器输出证书指纹，服务私钥留在服务器，由 systemd 提供给动态用户。查看证书过期时间使用 `openssl x509 -in /opt/angry-chen-remix/server.crt -noout -dates`。证书有三年有效期，换证时需要同步更新随包指纹。
 
+客户端配置放在构建机的 `build/v3/config/online.cfg`，使用 ASCII 或 UTF-8 编码。通过已验证的 SSH 连接从服务器取指纹，命令只读取公开证书。勿复制 server.key。
+
+```sh
+openssl x509 -in /opt/angry-chen-remix/server.crt -outform DER | openssl dgst -sha256 -binary | openssl base64 -A
+```
+
 ## 联机验证与维护
 
 启动日志应有 `Online ready TCP+UDP 8789`，内容标识与游戏文件中的 version.json 一致。验证命令中的 game 为含游戏程序和 online.cfg 的目录。每次测试使用新的输出路径。
