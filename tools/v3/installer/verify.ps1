@@ -52,7 +52,7 @@ if($Prepare -or $Publish){
 $installed=(Resolve-Path -LiteralPath $Installation).Path
 $game=Join-Path $installed '游戏文件'
 $version=Get-Content -LiteralPath "$game/version.json" -Encoding utf8 -Raw|ConvertFrom-Json
-if($version.game -cne $title -or $version.commit -ne $manifest.commit -or $version.channel -ne 'preview'){
+if($version.game -cne $title -or $version.commit -ne $manifest.commit -or $version.channel -notin @('preview','release')){
     throw 'Installed player version differs from installer'
 }
 $top=@(Get-ChildItem -LiteralPath $installed -Force)

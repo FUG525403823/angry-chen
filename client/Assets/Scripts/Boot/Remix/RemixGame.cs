@@ -80,6 +80,7 @@ namespace Ac.Remix
             Application.runInBackground = true;
             LoadControls();
             view=GetComponentInChildren<Camera>();
+            if(Testing) Debug.Log("[proof] engine version="+Application.version+" edition="+Edition.Version);
             Debug.Log("[remix] rig="+gameObject.name+" scene="+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
             Nick=PlayerPrefs.GetString("ac4.nick","陈sir");
             Online=string.IsNullOrEmpty(requestedAddress);

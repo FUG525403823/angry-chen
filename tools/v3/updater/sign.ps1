@@ -36,7 +36,7 @@ try {
     $meta=Get-Content "$dir/installed.json" -Encoding UTF8 -Raw|ConvertFrom-Json
     $version=Get-Content "$dir/游戏文件/version.json" -Encoding UTF8 -Raw|ConvertFrom-Json
     $setup=Get-Item -LiteralPath (Join-Path $dir '陈sir Vs 羊问界-安装包.exe')
-    if($version.game -cne '陈sir Vs 羊问界' -or $version.version -notmatch '^\d+\.\d+\.\d+$' -or
+    if($version.game -cne '陈sir Vs 羊问界' -or $version.channel -cne 'release' -or $version.version -notmatch '^\d+\.\d+\.\d+$' -or
        $version.commit -cne $meta.commit -or $meta.commit -cnotmatch '^[0-9a-f]{40}$' -or
        $meta.name -cne $setup.Name -or $meta.sha256 -ne (Get-FileHash -LiteralPath $setup.FullName).Hash){
         throw 'Unverified installer'

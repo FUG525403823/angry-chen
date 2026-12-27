@@ -31,20 +31,25 @@ namespace Ac.Remix
                 k!=KeyCode.SysReq && k!=KeyCode.Pause && k!=KeyCode.Menu &&
                 Array.IndexOf(Candidates,k)>=0;
         }
+        static void LoadBindings(KeyCode[] target,Func<string,int,int> read)
+        {
+            for(int i=0;i<target.Length;++i) {
+                var k=(KeyCode)read("ac4.key."+i,(int)DefaultKeys[i]);
+                if(!ValidKey(k) || Array.IndexOf(target,k,0,i)>=0) {
+                    Array.Copy(DefaultKeys,target,target.Length);return;
+                }
+                target[i]=k;
+            }
+            // Preserve stored action indices and intentional choices in newer saves.
+            int slot=(int)Bind.Pistol;
+            if(read("ac4.slotOrder",0)==0 && target[slot]==KeyCode.Alpha1 &&
+               target[slot+1]==KeyCode.Alpha2 && target[slot+2]==KeyCode.Alpha3)
+                Array.Copy(DefaultKeys,slot,target,slot,3);
+        }
         void LoadControls()
         {
             if(!Testing) {
-                for(int i=0;i<keys.Length;++i) {
-                    var k=(KeyCode)PlayerPrefs.GetInt("ac4.key."+i,(int)DefaultKeys[i]);
-                    if(!ValidKey(k) || Array.IndexOf(keys,k,0,i)>=0) {
-                        Array.Copy(DefaultKeys,keys,keys.Length);break;
-                    }
-                    keys[i]=k;
-                }
-                // Keep the stored action indices. Only rewrite the complete 3.0 default trio.
-                if(PlayerPrefs.GetInt("ac4.slotOrder",0)==0 && keys[12]==KeyCode.Alpha1 &&
-                   keys[13]==KeyCode.Alpha2 && keys[14]==KeyCode.Alpha3)
-                    Array.Copy(DefaultKeys,12,keys,12,3);
+                LoadBindings(keys,PlayerPrefs.GetInt);
                 MouseSpeed=PlayerPrefs.GetInt("ac4.speed",100);
                 AimSpeed=PlayerPrefs.GetInt("ac4.aim",100);
                 Invert=PlayerPrefs.GetInt("ac4.invert",0)!=0;

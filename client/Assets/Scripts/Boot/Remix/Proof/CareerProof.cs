@@ -6,8 +6,40 @@ namespace Ac.Remix
 {
     internal sealed partial class RemixGame
     {
+        static void VerifyBindings()
+        {
+            var restored=new KeyCode[DefaultKeys.Length];
+            // Exercise the real reader without touching the player's registry.
+            void Check(int revision,KeyCode pistol,KeyCode primary,KeyCode secondary,
+                       KeyCode expectedPistol,KeyCode expectedPrimary,KeyCode expectedSecondary)
+            {
+                LoadBindings(restored,(key,fallback)=>{
+                    switch(key) {
+                        case "ac4.slotOrder":return revision;
+                        case "ac4.key.5":return (int)KeyCode.C;
+                        case "ac4.key.12":return (int)pistol;
+                        case "ac4.key.13":return (int)primary;
+                        case "ac4.key.14":return (int)secondary;
+                        default:return fallback;
+                    }
+                });
+                if(restored[(int)Bind.Pistol]!=expectedPistol || restored[(int)Bind.Primary]!=expectedPrimary ||
+                   restored[(int)Bind.Secondary]!=expectedSecondary || restored[(int)Bind.Dash]!=KeyCode.C)
+                    throw new InvalidOperationException("slot migration");
+            }
+            const KeyCode a=KeyCode.Alpha1,b=KeyCode.Alpha2,d=KeyCode.Alpha3;
+            Check(0,a,b,d,d,a,b);
+            Check(0,KeyCode.Mouse4,b,d,KeyCode.Mouse4,b,d);
+            Check(0,b,a,d,b,a,d);
+            Check(1,a,b,d,a,b,d);
+            LoadBindings(restored,(key,fallback)=>fallback);
+            for(int i=0;i<restored.Length;++i)
+                if(restored[i]!=DefaultKeys[i]) throw new InvalidOperationException("new bindings");
+            Debug.Log("[proof] default slots, legacy upgrade and custom bindings verified");
+        }
         void VerifyCareer()
         {
+            VerifyBindings();
             string file=Path.Combine(proof,"legacy-check.json");
             void Require(bool valid) { if(!valid) throw new InvalidOperationException("career migration"); }
             File.WriteAllText(file,@"{""format"":1,""kills"":49,""runs"":8,""wins"":0,""mods"":13,

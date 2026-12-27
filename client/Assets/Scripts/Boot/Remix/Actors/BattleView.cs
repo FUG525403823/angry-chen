@@ -316,7 +316,9 @@ namespace Ac.Remix
                     model=q.Count==0 ? new Flock(actors,row.Breed,scenery.Map) : q.Pop();
                     sheep.Add(row.Id,model);
                 }
-                model.Place(row,dt,Clock);
+                model.Place(row,dt,Clock,eye:view.transform.position);
+                if(Testing && report==null && row.Breed==Breed.Boss && model.CloseToCamera)
+                    Capture("boss-contact");
             }
         }
         void Draw(float dt)

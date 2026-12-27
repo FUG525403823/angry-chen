@@ -234,6 +234,11 @@ namespace Ac.Remix
                     pausedAt=session.State.Tick;freezeTime=session.State.Played; resumeAt=Clock+.7f;
                     Capture("paused"); return;
                 }
+                if(!captured.Contains("paused-guide")) {
+                    if(!ui.ClickForProof("本图首领攻略") || page!=Page.Library ||
+                       LibraryTab!=7 || GuideMap!=session.State.Map) {Application.Quit(4);return;}
+                    Capture("paused-guide");return;
+                }
                 if(!captured.Contains("paused-feedback")) {
                     if(!ui.ClickForProof("意见反馈")) {Application.Quit(4);return;}
                     Capture("paused-feedback");return;
@@ -260,7 +265,15 @@ namespace Ac.Remix
                 }
                 return;
             }
-            if(page==Page.Library) { Show(Page.Home);return; }
+            if(page==Page.Library) {
+                if(session!=null && Arg("-proofPause")=="1") {
+                    if(!session.State.Paused || !ui.ClickForProof("返回") || page!=Page.Pause) {
+                        Application.Quit(4);return;
+                    }
+                    Debug.Log("[proof] current boss guide returned to pause map="+GuideMap);
+                } else CloseLibrary();
+                return;
+            }
             if(page==Page.Settings) {
                 if(Binding>=0 && captured.Contains("binding")) {
                     Assign(KeyCode.F);

@@ -25,7 +25,8 @@ Linux x86-64 需要 systemd、Python 3、系统包 python3-cryptography、CMake 
 cmake -S server -B out -G Ninja -DCMAKE_BUILD_TYPE=Release -DAC_WERROR=ON
 cmake --build out --parallel 2 --target ac_server ac_tests ac_test_harness ac_remix_trial
 ctest --test-dir out --output-on-failure
-/usr/bin/python3 -B -m unittest discover -s deploy/online -p 'test_gateway.py'
+/usr/bin/python3 -B -m unittest discover -s deploy/online -p 'test_*.py'
+/usr/bin/python3 -B deploy/online/probe.py --server out/ac_server
 ```
 
 ## 首次部署
@@ -75,3 +76,25 @@ $game = 'build/v3/packages/preview/player'
 `-HostTimeout` 在这些检查后另开一个双人房。开战后房主停止收发，队友继续射击、投票撤离并请求再开。测试检查超时后队友接管原房间，无需重连即可开始第二局并再次撤离。省略 `-OnlineConfig` 时使用本机回环服。
 
 重启服务会中断所有房间。更新前确认没有正在进行的游戏，先在回环地址验证，再备份当前程序和单元，替换对应文件，重启 angry-chen-online.service。更新失败时恢复备份并重启同一单元。服务端协议或内容更新后，也要让玩家统一更新客户端。
+
+## 现有服务升级
+
+在发布机运行 `python -B tools/v3/server-stage.py`。脚本向 mygo 的独立临时目录传送 HEAD 中的服务端、测试资料和运维脚本，复核压缩包摘要，编译并跑 CTest、网关与部署测试，再让两个本机客户端通过 TLS 和加密 UDP 加入同一房间。此步骤不会修改线上服务。记录输出的 40 位提交号和临时目录。
+
+登录 mygo，在该目录下运行以下命令。预检会核对候选文件摘要、版本、服务单元和网关，再用临时身份完成入房探测。先核对 `revision` 与发布提交一致。确认连接数为零后才执行第二条。
+
+```sh
+/usr/bin/python3 -B deploy/online/rollout.py --commit "$(cat revision)"
+/usr/bin/python3 -B deploy/online/rollout.py --commit "$(cat revision)" --apply
+```
+
+切换时独占部署锁，识别网关的 TCP 和 UDP 监听，统计握手与会话套接字。连续检查四次空闲后备份旧程序、单元、网关和公开证书，逐个比对摘要。临时程序写入完成后在替换前再查一次。发现新连接、监听缺失或进程变化时停止。私钥、线上地址和原始配置保持原位。记录本次备份目录及新旧文件 SHA-256。
+
+重启后检查双监听和双人入房，失败即恢复旧二进制并重启。成功后还要从 Windows 安装副本按上节进行公网验证，另加 `-Online -Players 4 -MixedRoles -Mode Endless -Map 0 -Waves 5` 覆盖四角色连续两局首领战。若公网验证失败，先让测试客户端退出，等待会话自然释放。在相同临时目录运行下列命令，`$backup` 取切换时输出的确切备份目录。
+
+```sh
+/usr/bin/python3 -B deploy/online/rollout.py --restore "$backup"
+/usr/bin/python3 -B deploy/online/rollout.py --restore "$backup" --apply
+```
+
+恢复也会核对摘要、检查空闲并再次备份。若还有其他玩家在线，等待他们结束后再操作。

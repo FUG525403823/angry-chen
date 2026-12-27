@@ -1,5 +1,6 @@
 #include "tiny_test.hpp"
 #include "remix/service.hpp"
+#include <algorithm>
 #include <cmath>
 
 using namespace ac::remix;
@@ -199,6 +200,45 @@ AC_TEST(remix_delayed_retransmitted_parries_have_one_server_result_across_links)
       AC_CHECK(deflected==(contact<12) && failed==(contact==12));
       AC_CHECK(f.hp==(contact<12 ? 100:85));
     }
+  }
+}
+
+AC_TEST(remix_six_leaders_fixed_contact_on_twenty_links_and_delayed_counterattack) {
+  // Launch every charge at the same distance, independent of the link.
+  // The first possible physical contact is always update ten. Neither the
+  // boss nor the guard window is rescheduled to compensate for a lost edge.
+  for(int map=0;map<6;++map) for(int ms:{0,80,100,150,200}) for(int loss:{0,3,5,10}) {
+    auto r=duel();
+    r.map=map; r.mode=Mode::Endless; r.wave=5; r.load(); r.fight();
+    r.spawned=r.quota;
+    r.bossHp=r.leader()->hp=r.bossMax*2/3;
+    r.regroup();
+    auto& boss=*r.leader();
+    auto& p=r.players[0];
+    auto& f=p.body;
+    f.immune=0;
+    boss.at={0,-9.54f}; boss.heading={0,-1}; boss.state=Intent::Rush; boss.timer=45;
+    const int transit=(ms+39)/40;
+    const int half=boss.barrier.maximum/2;
+    const Action guard{1,r.now,r.epoch,Op::Parry};
+    int feedback=-1, successes=0;
+    for(int tick=0;tick<35;++tick) {
+      const int sent=tick-transit;
+      if(sent>=0 && (sent*37)%100>=loss) {
+        // Repeated copies, including stale presses after a successful guard.
+        p.input.receive(guard);
+        if(feedback>=0 && sent>=feedback) p.input.receive({2,0,r.epoch,Op::Fire});
+      }
+      r.step();
+      if(tick<9) AC_CHECK(!f.riposte && boss.barrier.hp==half*2);
+      if(tick==9) AC_CHECK(f.riposte && boss.barrier.hp==half && boss.state==Intent::Dizzy);
+      if(f.riposte && feedback<0 && ((tick-9)*53)%100>=loss) feedback=tick+1+transit;
+      AC_CHECK(f.hp==100 && !f.stagger && f.gun==1);
+    }
+    for(const auto& e:r.events) if(e.kind==Fx::Deflect) ++successes;
+    AC_CHECK(successes==1 && p.input.ack==2 && f.shots==1 && f.hits==1 && !f.riposte);
+    AC_CHECK(boss.barrier.hp<half || std::any_of(boss.barrier.parts.begin(),boss.barrier.parts.end(),
+      [&](const auto& node){return node.hp>0 && node.hp<boss.barrier.durability;}));
   }
 }
 

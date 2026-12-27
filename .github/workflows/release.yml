@@ -1,0 +1,46 @@
+name: publish signed Windows release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: windows-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'FUG525403823/angry-chen' && github.ref_type == 'tag' && github.event.deleted != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Read only the two release assets without checking out a second source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin "refs/heads/release-assets/$GITHUB_REF_NAME"
+          test "$(git ls-tree --name-only FETCH_HEAD | wc -l)" = 2
+          mkdir -p "$RUNNER_TEMP/release"
+          for file in AngryChen-Setup.exe angry-chen.manifest; do
+            git cat-file blob "FETCH_HEAD:$file" > "$RUNNER_TEMP/release/$file"
+          done
+          node tools/v3/release.mjs check "$RUNNER_TEMP/release"
+      - name: Verify main CI, create a draft, compare both downloads and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/v3/release.mjs publish "$RUNNER_TEMP/release"

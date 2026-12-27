@@ -6,24 +6,33 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 
 ## 开战
 
-所有玩家安装同一个「陈sir Vs 羊问界-安装包.exe」。从桌面或安装目录启动游戏，选「联机组队」。房主创建房间并复制四位房码，其他人粘贴加入。房主在房间左上角点「关卡与难度」，确认后全队重新准备。结算后可直接再开，或一起返回原房换关。房主退出后，其他人可以继续。点「单人开战」可离线选关。
+在 [GitHub 正式版](https://github.com/FUG525403823/angry-chen/releases/latest) 下载 **AngryChen-Setup.exe**。3.0.3 玩家请先退出游戏，再选择原目录覆盖安装一次。3.1.0 起可在主菜单查看更新内容和大小，确认后自动安装并重启。断网时仍可玩单人。
+
+主菜单、暂停和结算的「意见反馈」会打开浏览器。请先确认草稿中的版本、地图、角色和难度，登录 GitHub 后提交。请勿在[公开反馈区](https://github.com/FUG525403823/angry-chen/issues)填写昵称、房码、IP、个人路径或完整日志。
+
+从桌面或安装目录启动游戏，选「联机组队」。房主创建房间并复制四位房码，其他人粘贴加入。房主在房间左上角点「关卡与难度」，确认后全队重新准备。结算后可直接再开，或一起返回原房换关。房主退出后，其他人可以继续。点「单人开战」可离线选关。
 
 玩家不用手动开服或配置网络。部署、更新与回滚见[联机服务维护](docs/v3/online.md)。
 
-- **牧场速战** 先清三批羊，挑一张强化，再对付铁头领班。
+- **牧场速战** 先清三批羊，挑一张强化，再对付羊春问界。
+- **角色** 初始角色陈sir擅长快速切枪与战术换弹。累计击杀 50 只羊解锁梨桑，首次参与破盾解锁宿三，首次胜利解锁莉掩邱。四人能在同一局使用相同角色。
 - **三幕远征** 三次地图投票组成八条路线，六战之间有五次强化选择。
 - **自由作战** 六图各有清剿、防守、护送、收集撤离和无尽。可选休闲、普通、疯狂、地狱四档难度。
-- **整备** 手枪、步枪和霰弹枪各有原厂配置和三种改装。拖动旋转，滚轮缩放，放大后按住右键平移。左键试射，右键单击复位。战斗中按 V 检视。
+- **武器** 1 主武器，2 第二武器，3 无限备弹手枪。Q 或滚轮循环切换。宿三用武士刀时，面对冲撞按右键弹反，判定持续 0.24 秒，失败僵直 0.4 秒。
+- **弹药** 每 6 只普通羊掉小包，精英掉大包，队员可分别拾取。每图两座补给站，靠近按 E。弱点击杀、破盾与阶段奖励也可补充弹药。
+- **整备** 每个角色独立保存武器改装、工具、契约、涂装和称号。拖动旋转，滚轮缩放，放大后按住右键平移。左键试射，右键单击复位。战斗中按 V 检视。
 - **设置** 新档总音量为 1%。主菜单或 ESC 菜单可以静音、分轨调音、调整视野和灵敏度、重新绑定按键。「画面」可切换全屏、窗口和分辨率，默认全屏使用显示器原生分辨率。
 
-| 地图 | 需要留意 |
-|---|---|
-| 疯狂牧场 | 草垛掩体和领班的护卫 |
-| 咩叫游乐园 | 旋转木马与巡游列车 |
-| 烤全羊火山 | 熔岩上涨与降温喷口 |
-| 午夜大卖场 | 购物车道与冷冻区 |
-| 巨型弹珠台 | 弹射柱、活动挡板和连击 |
-| 月背咩咩空间站 | 低重力、气闸与激光 |
+首领的蓝条是护盾，射击和近战可以直接削盾，也能组合使用下表中的两种方法。破盾后有 3 秒全身弱点时间。可提前翻阅「档案」中的首领攻略，或在战斗中按 ESC 查看。
+
+| 地图 | 首领 | 破盾方法 |
+|---|---|---|
+| 疯狂牧场 | 羊春问界 | 打碎羊角，诱导冲撞草垛或电网 |
+| 咩叫游乐园 | 彩帽问界 | 击碎旋转盾星，消灭鼓手护卫 |
+| 烤全羊火山 | 熔岩问界 | 投掷冷却罐，破坏熔岩装甲 |
+| 午夜大卖场 | 抢购问界 | 消灭能源护卫，投掷冷冻罐 |
+| 巨型弹珠台 | 弹星问界 | 引撞弹射柱，击碎弹跳盾星 |
+| 月背咩咩空间站 | 月蚀问界 | 破坏机械肩甲，击碎轨道盾星 |
 
 ## 目录
 
@@ -53,7 +62,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -Run prev
 
 ## 生成和验证安装包
 
-安装工具位于 [tools/v3/installer](tools/v3/installer)。需要 Windows 64 位、Python 3.10 以上、Pillow、微软雅黑和 Inno Setup 6.7。示例使用本机的 ISCC.exe 路径。可修改 `$compiler` 指向其他安装路径。打包采用已提交的播放器、启动画面和该次联机回归的截图。在线回归会创建临时房间，结束后自动退出。
+正式构建使用 `-Release`，完整的安装、签名、回滚和 GitHub 发布步骤见[发行维护](docs/v3/distribution.md)。以下示例用于本地预览。
+
+安装工具位于 [tools/v3/installer](tools/v3/installer)。需要 Windows 64 位、Python 3.10 以上、Pillow、微软雅黑和 Inno Setup 6.7。示例使用本机的 ISCC.exe 路径。可修改 `$compiler` 指向其他安装路径。打包采用已提交的播放器、启动画面和该次联机回归的截图。下例使用 Python cryptography 和临时证书在本机运行加密双人联测，保留正式连接配置。
 
 ```powershell
 $run = 'build/v3/packages/preview'
@@ -61,7 +72,7 @@ $screens = 'build/v3/checks/preview'
 $compiler = 'build/v3/installer-tools/inno673/tools/ISCC.exe'
 $setup = 'build/v3/installer/preview'
 ./tools/v3/tests/player.ps1 -Player "$run/player" -Output "$screens/menus" -Case Menus -Silent
-./tools/v3/tests/party.ps1 -Player "$run/player" -Output "$screens/duo" -Online -Players 2 -Mode Endless -Map 5 -Circuit
+python -X utf8 -B tools/v3/tests/loopback.py "$run/player" "$screens/duo" --players 2 --map 5 --circuit
 python -X utf8 -B tools/v3/installer/build.py --package $run --screens $screens --compiler $compiler --output $setup
 ```
 
@@ -80,7 +91,7 @@ $installed = 'F:\游戏\陈sir Vs 羊问界'
 ./tools/v3/installer/verify.ps1 -Build $setup -Installation $installed -Publish -OutputDirectory $release
 ```
 
-桌面和开始菜单快捷方式按当前用户创建。受限环境如果不能注册应用，可从安装目录的游戏图标进入，卸载入口在「游戏说明」中。安装包未进行代码签名，服务器证书仅用于联机连接。详见 [Windows 安装与联机验证](docs/evidence/v3-windows.md)。
+桌面和开始菜单快捷方式按当前用户创建。受限环境如果不能注册应用，可从安装目录的游戏图标进入，卸载入口在「游戏说明」中。游戏内通过签名清单和 SHA-256 验证更新。安装包没有 Windows Authenticode 签名，联机证书只用于验证服务器身份。详见 [Windows 安装与联机验证](docs/evidence/v3-windows.md)。
 
 ## 验证
 
@@ -90,6 +101,8 @@ $installed = 'F:\游戏\陈sir Vs 羊问界'
 $run = 'build/v3/packages/preview'
 $player = "$run/player"
 & "$run/native/Release/ac_remix_trial.exe" --coverage
+& "$run/native/Release/ac_remix_trial.exe" --roles
+& "$run/native/Release/ac_remix_trial.exe" --campaign
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/smoke.ps1 -Server "$player/ac_server.exe" -NetworkReport "$run/network.csv"
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -Player $player -Output "$run/display" -Case Display -Silent
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -Player $player -Output "$run/showroom" -Case Showroom
@@ -101,7 +114,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -P
 
 `Clip` 仅在显式选择时以 30 Hz 写入游戏内的静音画面序列。`Soak` 不采集截图。`Menus` 可搭配 `-Career` 和 `-RecoverBackup`，在新的输出目录里模拟主档损坏并校验备份恢复。
 
-`--coverage` 按难度记录 624 局的胜利、撤离、战败和异常。只有异常会使覆盖检查失败。CTest 中的 `--routes` 和 `--matrix` 要求普通难度下全部胜利或撤离。真人反馈独立记录在[试玩表](docs/evidence/v3-playtest.md)。
+`--campaign` 要求四人各自以单人和四人队通关速战和八条远征路线，共 72 局。`--roles` 检查四名角色在六张地图各自完成单人、四人首领战，共 48 个场景，另查宿三全程不切出手枪。`--coverage` 按难度记录 624 局的胜利、撤离、战败和异常。只有异常会使覆盖检查失败。CTest 中的 `--routes` 和 `--matrix` 要求普通难度下全部胜利或撤离。真人反馈独立记录在[试玩表](docs/evidence/v3-playtest.md)。
 
 更改 `content/remix.json` 后运行 `node tools/v3/content.mjs`，同步生成两端代码。提交前运行以下检查。
 

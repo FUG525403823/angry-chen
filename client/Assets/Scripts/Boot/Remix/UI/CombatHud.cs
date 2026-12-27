@@ -22,6 +22,10 @@ namespace Ac.Remix
         readonly Emblem[] tagIcons=new Emblem[4];
         readonly RectTransform[] reticle=new RectTransform[4];
         GameObject centerDot;
+        RectTransform bossContact;
+        Emblem contactCrown, contactArrow;
+        Text contactMeters;
+        int contactTenths;
         readonly RectTransform[] marker=new RectTransform[4];
         readonly Text[] threats=new Text[8];
         readonly Emblem[] arrows=new Emblem[8];
@@ -86,6 +90,15 @@ namespace Ac.Remix
             }
             centerDot=Panel(page,0,0,7,7,Dark).gameObject;
             Panel(centerDot.transform,0,0,4,4,Paper);
+            bossContact=null;
+            if(bossFight) {
+                bossContact=Panel(page,0,-108,92,33,Alpha(Dark,.87f),8).rectTransform;
+                contactCrown=Mark(bossContact,Icon.Crown,-28,0,25,Sun);
+                contactMeters=Digits(bossContact,"",13,-1,18,Paper,57);
+                contactArrow=Mark(bossContact,Icon.Down,0,0,23,Sun);
+                contactTenths=-1;
+                bossContact.gameObject.SetActive(false);
+            }
             damage=Digits(page,"",68,-47,30,Sun,340,TextAnchor.MiddleCenter,3);
             heroNotice=Label(page,"",0,155,26,Sun,940,TextAnchor.MiddleCenter,false,3);
             heroWeapon=Label(page,"",611,290,19,Aqua,362,TextAnchor.MiddleCenter,false,2);
@@ -130,6 +143,55 @@ namespace Ac.Remix
             damage.color=(e.Flags&1)!=0?Sun:Paper;
             for(int i=0;i<marker.Length;++i)
                 marker[i].GetComponent<PanelInk>().color=(e.Flags&2)!=0?Coral:Sun;
+        }
+        // If the camera overlaps a fading boss, even its overhead marker can
+        // be off screen. Show the bearing relative to the player's current yaw.
+        bool ContactBearing(RemixGame game,Sheep row,bool charging)
+        {
+            if(!bossContact || game.Link.Me.Hp<=0) return false;
+            V gap=XZ(row.At)-game.Feet;
+            float range=bossContact.gameObject.activeSelf?4.1f:3.65f;
+            if(gap.sqrMagnitude>range*range) return false;
+            float angle=Mathf.Atan2(gap.x,gap.z)-game.Pose.Yaw*Mathf.Deg2Rad;
+            float x=Mathf.Sin(angle),y=Mathf.Cos(angle);
+            bossContact.anchoredPosition=new Vector2(193*x,107*y);
+            contactArrow.rectTransform.anchoredPosition=new Vector2(55*x,26*y);
+            contactArrow.rectTransform.localRotation=Quaternion.Euler(0,0,180-angle*Mathf.Rad2Deg);
+            int tenths=Mathf.RoundToInt(gap.magnitude*10);
+            if(contactTenths!=tenths) {
+                contactTenths=tenths;
+                contactMeters.text=(tenths*.1f).ToString("0.0")+"m";
+            }
+            contactCrown.color=contactArrow.color=charging || row.Intent==Intent.Rush?Coral:
+                game.Link.State.Barrier>0?C(0x6acce9):row.Intent==Intent.Dizzy?Aqua:Sun;
+            return true;
+        }
+        // The ground stripe can be below the field of view in a sword fight.
+        // Use only replicated windups, and only if the charge lane meets us.
+        static string CloseRush(RemixGame game)
+        {
+            var link=game.Link;
+            var herd=link.Herd;
+            int nearest=-1;
+            float closest=8f;
+            for(int i=0;i<herd.Count;i++) {
+                var row=herd.Rows[i];
+                if((row.Breed!=Breed.Boss && row.Breed!=Breed.Ram) || (row.Flags&64)!=0 ||
+                   (row.Intent!=Intent.Windup && row.Intent!=Intent.Rush)) continue;
+                V gap=game.Feet-XZ(row.At);
+                V local=Quaternion.Euler(0,-row.Yaw,0)*gap;
+                if(local.z<=0 || Mathf.Abs(local.x)>=row.Radius+.73f || gap.sqrMagnitude>=closest*closest) continue;
+                nearest=i;
+                closest=gap.magnitude;
+            }
+            if(nearest<0) return "";
+            var danger=herd.Rows[nearest];
+            var toward=XZ(danger.At)-game.Feet;
+            if(V.Dot(Quaternion.Euler(0,game.Pose.Yaw,0)*V.forward,toward)<closest*.5f)
+                return "冲撞来袭   ·   转身面向目标";
+            if(danger.Intent==Intent.Windup)
+                return "冲撞蓄力   "+(danger.Timer/(float)Data.Hz).ToString("0.0")+" 秒";
+            return link.Me.ParryLock>0 || link.Me.Dash>0 ? "冲撞来袭" : "冲撞来袭   ·   "+game.Key(Bind.Aim)+" 弹反";
         }
         void RefreshBattle(RemixGame game, Camera view)
         {
@@ -235,19 +297,29 @@ namespace Ac.Remix
                 flash.color=Alpha(Coral,.235f);
             } else if(p.Parry>0) { hint="架刀迎击";tip.color=Sun; }
             else if(p.Riposte>0 && p.Weapon==5) { hint="弹反成功   ·   "+game.Key(Bind.Shoot)+" 反击";tip.color=Aqua; }
-            else if(p.Weapon==5 && hint.Length==0 && p.Hp>0 && !s.Carrying)
-                hint=p.Combo>0?"连斩   "+p.Combo+" / 3":game.Key(Bind.Shoot)+"  连斩     "+game.Key(Bind.Aim)+"  弹反";
+            else if(p.Weapon==5 && p.Hp>0 && !s.Carrying && p.Revive==0) {
+                string incoming=CloseRush(game);
+                if(incoming.Length>0) { hint=incoming;tip.color=Coral; }
+                else if(hint.Length==0)
+                    hint=p.Combo>0?"连斩   "+p.Combo+" / 3":game.Key(Bind.Shoot)+"  连斩     "+game.Key(Bind.Aim)+"  弹反";
+            }
             tip.text=hint;
             damage.gameObject.SetActive(since<.38f);
             damage.rectTransform.anchoredPosition=new Vector2(72,37+Mathf.Min(.4f,since)*127);
             int n=0;
-            for(int i=0;i<link.Herd.Count && n<threats.Length;++i)
+            bool touching=false;
+            for(int i=0;i<link.Herd.Count;++i)
             {
                 var row=link.Herd.Rows[i];
+                bool charging=row.Intent==Intent.Windup && (row.Flags&64)==0;
+                if(row.Breed==Breed.Boss && ContactBearing(game,row,charging)) {
+                    touching=true;
+                    continue;
+                }
+                if(n==threats.Length) continue;
                 var point=XZ(row.At,row.Radius*2+.32f);
                 var projected=view.WorldToViewportPoint(point);
                 bool guard=(row.Flags&32)!=0;
-                bool charging=row.Intent==Intent.Windup && (row.Flags&64)==0;
                 if (projected.z>0 && projected.x>.03f && projected.x<.97f && projected.y>.08f && projected.y<.94f)
                 {
                     if(!charging && row.Intent!=Intent.Dizzy && !guard && row.Elite==0 && (row.Flags&8)==0) continue;
@@ -273,6 +345,7 @@ namespace Ac.Remix
                     glyph.color=guard||row.Breed==Breed.Boss?Sun:Coral;
                 }
             }
+            if(bossContact && bossContact.gameObject.activeSelf!=touching) bossContact.gameObject.SetActive(touching);
             while(n<threats.Length) {threats[n].text="";arrows[n++].gameObject.SetActive(false);}
         }
     }

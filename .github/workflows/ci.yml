@@ -21,6 +21,7 @@ jobs:
       - run: node tools/p0-ci-test-project.mjs
       - run: node client/tools/test-frame-bench-pair.mjs
       - run: node tools/test-codely-fetch.mjs
+      - run: node tools/v3/test-release.mjs
       - name: Detect optional development tool manifest declarations
         id: codely
         run: node -e "const fs=require('node:fs');const d=JSON.parse(fs.readFileSync('client/Packages/manifest.json')).dependencies;fs.appendFileSync(process.env.GITHUB_OUTPUT,'present='+['cn.tuanjie.codely.bridge','cn.tuanjie.ai.generators'].some(k=>Object.hasOwn(d,k))+'\n')"
@@ -75,7 +76,7 @@ jobs:
       - name: Install toolchain
         run: sudo apt-get update && sudo apt-get install -y cmake ninja-build python3-cryptography
       - name: Check online sessions, packet order and relay
-        run: /usr/bin/python3 -B -m unittest discover -s deploy/online -p 'test_gateway.py'
+        run: /usr/bin/python3 -B -m unittest discover -s deploy/online -p 'test_*.py'
       - name: Require cmake >= 3.28
         run: |
           cmake --version
@@ -99,6 +100,8 @@ jobs:
           "$prefix/bin/angry-chen-server" --version
       - name: Test
         run: ctest --test-dir server/build --output-on-failure
+      - name: Verify two encrypted loopback clients with the production gateway
+        run: /usr/bin/python3 -B deploy/online/probe.py --server server/build/ac_server
 
   server-windows:
     name: server Windows (MSVC + ctest)

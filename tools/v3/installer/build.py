@@ -133,7 +133,7 @@ def main():
     check_messages(opt.compiler, script.with_name('zh-cn.isl'))
     meta = json.loads((opt.package / 'manifest.json').read_text(encoding='utf-8-sig'))
     commit = meta['build']['commit']
-    require(re.fullmatch('[0-9a-f]{40}', commit) and meta['build']['channel'] == 'preview'
+    require(re.fullmatch('[0-9a-f]{40}', commit) and meta['build']['channel'] in ('preview', 'release')
             and meta['build']['game'] == GAME, 'Use a committed Windows player')
     version = meta['build']['version']
     require(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version), 'Missing version')

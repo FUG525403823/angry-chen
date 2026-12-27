@@ -69,7 +69,7 @@ $extra=switch($Case) {
         @('-proofDisplay','1')
     }
     'Pause' {
-        $expected=@('paused','paused-sound','paused-feedback','result','result-feedback')
+        $expected=@('paused','paused-guide','paused-sound','paused-feedback','result','result-feedback')
         @('-proofMode','6','-proofPause','1','-proofWaves','1')
     }
     'Music' { @('-proofMusic','1') }
@@ -136,6 +136,12 @@ try {
         $lines | Where-Object {$_ -match '\[remix\]|\[proof\]'} | Select-Object -Last 8
         throw "Player proof failed with $($p.ExitCode)"
     }
+    if(Test-Path -LiteralPath "$folder/version.json") {
+        $meta=Get-Content "$folder/version.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        if($meta.channel -eq 'release' -and !($lines -contains "[proof] engine version=$($meta.version) edition=$($meta.version)")) {
+            throw 'Engine, compiled game and package versions must match'
+        }
+    }
     if($Silent -and !($lines -match '\[remix\] audio gain=0 ')){throw 'Player is not muted'}
     foreach($item in $expected) {
         if(!(Test-Path -LiteralPath "$target/$item.png" -PathType Leaf)){throw "Missing frame $item"}
@@ -174,6 +180,8 @@ try {
             !($lines -match 'arsenal complete shells=(\d+) shots=\1$')){throw 'Clip capture incomplete'}
         Write-Output "Captured $($captured.Count) frames at 30 Hz in $target"
     }
+    if($Case -eq 'Menus' -and !($lines -match 'default slots, legacy upgrade and custom bindings verified')){throw 'Legacy keybindings'}
+    if($Case -eq 'Pause' -and !($lines -match "current boss guide returned to pause map=$Map")){throw 'Pause guide'}
     if($Case -eq 'Pause' -and !($lines -match 'pause freeze ticks=')){throw 'Pause clock'}
     if($Case -eq 'Soak') {
         $frames=Import-Csv -LiteralPath "$target/playback.csv"

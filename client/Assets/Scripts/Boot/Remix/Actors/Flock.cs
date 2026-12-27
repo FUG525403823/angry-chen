@@ -11,7 +11,8 @@ namespace Ac.Remix
         readonly MeshRenderer[] renderers;
         readonly MaterialPropertyBlock tint = new MaterialPropertyBlock();
         readonly Breed kind;
-        int lastTone;
+        int lastTone, lastCoverage=16;
+        public bool CloseToCamera => lastCoverage<8;
         public int Id { get; private set; }
         public Breed Kind => kind;
         public V AimPoint => Root.position + V.up * (Root.localScale.x * .91f);
@@ -176,7 +177,7 @@ namespace Ac.Remix
                 a.Box(At(0,.411f,.596f),At(.95f,.048f,.063f),Ink,.012f);
             }
         }
-        public void Place(Sheep s, float dt, float t, bool hero = false)
+        public void Place(Sheep s, float dt, float t, bool hero = false, V? eye = null)
         {
             bool fresh = Id != s.Id || !Root.gameObject.activeSelf;
             Id = s.Id;
@@ -204,11 +205,23 @@ namespace Ac.Remix
             if (wind) cue.localScale=At(1,1,Mathf.Min(27,kind==Breed.Boss?26:15)/scale);
             dizzy.gameObject.SetActive(dazed);
             if (dazed) dizzy.localRotation=Quaternion.Euler(0,t*127,0);
-            int tone=(s.Flags&16)!=0?4:(s.Flags&1)!=0 ? 1 : wind ? 2 : (s.Flags&66)!=0 ? 3 : (s.Flags&4)!=0?2:s.Elite>0?5:0;
-            if (tone!=lastTone) {
+            // Rush and dash paths can overlap a player. Fade the *whole*
+            // puppet at contact, including the forward-projecting face.
+            // Guide and menu cameras always render solid models.
+            int coverage=16;
+            if(eye.HasValue && (Root.position-eye.Value).sqrMagnitude<25) {
+                float clearance=Mathf.Min(V.Distance(body.position,eye.Value)-.79f*scale,
+                    V.Distance(head.position,eye.Value)-.57f*scale);
+                coverage=Mathf.RoundToInt(Mathf.SmoothStep(3,16,(clearance+.08f)/.96f));
+            }
+            int tone=wind?2:(s.Flags&16)!=0?4:(s.Flags&1)!=0?1:(s.Flags&66)!=0?3:(s.Flags&4)!=0?2:s.Elite>0?5:0;
+            if (tone!=lastTone || coverage!=lastCoverage) {
                 lastTone=tone;
-                tint.SetColor("_BaseColor",tone==1?new Color(1.9f,1.51f,1.4f):tone==2?new Color(1.45f,.62f,.48f):
-                    tone==3?new Color(.47f,1.2f,1.5f):tone==4?new Color(.28f,.66f,1.64f):tone==5?new Color(1.52f,.92f,.49f):Color.white);
+                lastCoverage=coverage;
+                var color=tone==1?new Color(1.9f,1.51f,1.4f):tone==2?new Color(1.45f,.62f,.48f):
+                    tone==3?new Color(.47f,1.2f,1.5f):tone==4?new Color(.53f,.83f,1.5f):tone==5?new Color(1.52f,.92f,.49f):Color.white;
+                color.a=coverage/16f;
+                tint.SetColor("_BaseColor",color);
                 foreach(var mr in renderers) mr.SetPropertyBlock(tint);
             }
         }

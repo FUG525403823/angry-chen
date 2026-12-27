@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory=$true)][string]$Server,
     [Parameter(Mandatory=$true)][string]$Commit,
     [Parameter(Mandatory=$true)][string]$BuildTime,
-    [switch]$Development
+    [switch]$Development,
+    [switch]$Release
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
@@ -19,7 +20,8 @@ $id=([regex]'Content = 0x([0-9a-f]{8})u').Match($contents).Groups[1].Value
 $protocol=([regex]'Protocol = (\d+)').Match($contents).Groups[1].Value
 $engine=([regex]'m_EditorVersion:\s*(\S+)').Match((Get-Content "$source/ProjectSettings/ProjectVersion.txt" -Raw)).Groups[1].Value
 if(!$id -or $protocol -ne '4' -or !$engine -or $Commit -notmatch '^[0-9a-f]{40}(-local)?$') {throw 'Bad build metadata'}
-$kind=if($Development){'dev'}else{'preview'}
+if($Release -and ($Development -or $Commit.EndsWith('-local'))){throw 'Release snapshot required'}
+$kind=if($Release){'release'}elseif($Development){'dev'}else{'preview'}
 if($Commit.EndsWith('-local')){$kind+='-local'}
 if(Test-Path -LiteralPath $player){throw 'Refusing to overwrite an earlier build'}
 $title=[IO.File]::ReadAllLines("$data/app.info",[Text.Encoding]::UTF8)[1].Trim()

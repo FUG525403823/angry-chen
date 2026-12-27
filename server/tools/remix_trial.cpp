@@ -200,6 +200,23 @@ int main(int argc,char** argv) {
     std::printf("HEROES cases=48 failed=%d\n",failed);
     return failed==0?0:1;
   }
+  if (argc==2 && std::string_view(argv[1])=="--campaign") {
+    int failed=0;
+    for(int hero=0;hero<4;++hero) for(int n:{1,4}) {
+      for(int route=-1;route<8;++route) {
+        Trial t;
+        t.hero=hero;
+        t.route=std::max(0,route);
+        const bool ranch=route<0;
+        const int seed=ranch ? 15007+n : 23001+route*80+n;
+        if(!t.play(ranch?Mode::Ranch:Mode::Tour,0,n,1,seed) ||
+           t.run.stage!=(ranch?1:5) || t.run.result!=Result::Victory ||
+           (!ranch && t.run.route!=route) || (hero==2 && t.pistolShots)) ++failed;
+      }
+    }
+    std::printf("CAMPAIGN cases=72 failed=%d\n",failed);
+    return failed==0?0:1;
+  }
   if (argc==2 && std::string_view(argv[1])=="--coverage") {
     int failed=0;
     for (int level=0;level<4;++level) {
@@ -247,7 +264,7 @@ int main(int argc,char** argv) {
     return failed==0?0:1;
   }
   if(argc!=8 && argc!=9) {
-    std::puts("ac_remix_trial --routes | --matrix | --coverage | --roles | mode map team difficulty seed route waves [hero]");
+    std::puts("ac_remix_trial --routes | --matrix | --coverage | --roles | --campaign | mode map team difficulty seed route waves [hero]");
     return 2;
   }
   const int mode=std::atoi(argv[1]),map=std::atoi(argv[2]),team=std::atoi(argv[3]),level=std::atoi(argv[4]);

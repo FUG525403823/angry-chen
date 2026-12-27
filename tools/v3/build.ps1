@@ -5,9 +5,13 @@ param(
     [ValidateSet('Release','RelWithDebInfo','Debug')][string]$Configuration = 'Release',
     [string]$Run = (Get-Date -Format 'yyyyMMdd-HHmmss'),
     [switch]$Development,
-    [switch]$WorkingTree
+    [switch]$WorkingTree,
+    [switch]$Release
 )
 $ErrorActionPreference = 'Stop'
+if($Release -and ($WorkingTree -or $Development -or $Configuration -ne 'Release')) {
+    throw 'A release requires a committed non-development Release build'
+}
 if ($Run -notmatch '^[A-Za-z0-9_-]+$') { throw 'Run must be a simple identifier' }
 $repo=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $oldTemp=$env:TEMP
@@ -75,6 +79,15 @@ try {
     $lines=@(Get-Content -LiteralPath $suiteLog -Encoding utf8)
     $lines | Where-Object { $_ -match '^SELFTEST |^FAIL ' } | Write-Output
     if($suiteExit -ne 0 -or !(Test-SelfTestResult $lines)) { throw "Editor tests failed. See $suiteLog" }
+    # The editor contract verifies the unchanged base project (0.1.0).
+    # Stamp the isolated player projection after that assertion, before BuildPlayer.
+    $edition=Get-Content "$project/Assets/Scripts/Boot/Remix/Profile/Edition.cs" -Raw -Encoding UTF8
+    $version=[regex]::Match($edition,'Version = "([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
+    $settingsFile=Join-Path $project 'ProjectSettings/ProjectSettings.asset'
+    $settings=[IO.File]::ReadAllText($settingsFile)
+    $field=[regex]'(?m)^  bundleVersion: [^\r\n]+'
+    if(!$version -or $field.Matches($settings).Count -ne 1){throw 'Missing engine version field'}
+    [IO.File]::WriteAllText($settingsFile,$field.Replace($settings,"  bundleVersion: $version"),[Text.UTF8Encoding]::new($false))
     $buildTime=[DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
     $stamp='namespace Ac.Core { internal static class BuildInfo { internal const string Commit="'+$head.Substring(0,8)+'"; internal const string BuildTimeUtc="'+$buildTime+'"; } }'
     [IO.File]::WriteAllText("$project/Assets/Scripts/Core/BuildInfo.g.cs",$stamp)
@@ -83,13 +96,14 @@ try {
     if ($Development) { $options += '-Development' }
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/p0-engine-local.ps1 @options
     if ($LASTEXITCODE) { throw "Player failed. See $folder/build.log" }
-    & ./tools/v3/stage.ps1 -Folder $folder -OnlineConfig $OnlineConfig -Server $server -Commit $head -BuildTime $buildTime -Development:$Development
+    & ./tools/v3/stage.ps1 -Folder $folder -OnlineConfig $OnlineConfig -Server $server -Commit $head -BuildTime $buildTime -Development:$Development -Release:$Release
     $admission=Get-Content -LiteralPath "$repo/tools/codely-admission.json" -Raw -Encoding utf8|ConvertFrom-Json
     $absent=@($admission.packages | Where-Object {!(Test-Path -LiteralPath (Join-Path $repo $_.path))})
     if($absent.Count -eq 0) {
         node tools/codely-dependencies.mjs audit-release $repo "$folder/player"
         if($LASTEXITCODE){throw 'Development package audit failed'}
     } else {
+        if($Release){throw 'Release requires an independent runtime dependency audit'}
         Write-Warning 'Local preview only. Optional editor package sources unavailable for the separate release audit.'
     }
 } finally {
