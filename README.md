@@ -14,7 +14,7 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 - **三幕远征** 三次地图投票组成八条路线，六战之间有五次强化选择。
 - **自由作战** 六图各有清剿、防守、护送、收集撤离和无尽。可选休闲、普通、疯狂、地狱四档难度。
 - **整备** 手枪、步枪和霰弹枪各有原厂配置和三种改装。拖动旋转，滚轮缩放，放大后按住右键平移。左键试射，右键单击复位。战斗中按 V 检视。
-- **设置** 新档总音量为 1%。主菜单或 ESC 菜单可以静音、分轨调音、调整视野和灵敏度、重新绑定按键。
+- **设置** 新档总音量为 1%。主菜单或 ESC 菜单可以静音、分轨调音、调整视野和灵敏度、重新绑定按键。「画面」可切换全屏、窗口和分辨率，默认全屏使用显示器原生分辨率。
 
 | 地图 | 需要留意 |
 |---|---|
@@ -84,13 +84,14 @@ $installed = 'F:\游戏\陈sir Vs 羊问界'
 
 ## 验证
 
-下面的示例沿用上一步的构建编号。播放器测试使用独立档案，单人音量最高 1%，四端测试静音。每轮选择未使用的输出目录。
+下面的示例沿用上一步的构建编号。播放器测试使用独立档案，单人音量最高 1%，四端测试静音。每轮选择未使用的输出目录。请使用脚本启动测试，脚本在所有测试窗口退出后恢复并核对引擎保存的显示参数。
 
 ```powershell
 $run = 'build/v3/packages/preview'
 $player = "$run/player"
 & "$run/native/Release/ac_remix_trial.exe" --coverage
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/smoke.ps1 -Server "$player/ac_server.exe" -NetworkReport "$run/network.csv"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -Player $player -Output "$run/display" -Case Display -Silent
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -Player $player -Output "$run/showroom" -Case Showroom
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -Player $player -Output "$run/weapons" -Case Arsenal
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -Player $player -Output "$run/frames" -Case Clip

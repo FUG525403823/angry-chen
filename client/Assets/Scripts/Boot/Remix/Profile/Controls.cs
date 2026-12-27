@@ -23,7 +23,7 @@ namespace Ac.Remix
         public int ConfigTab, Binding=-1;
         int listenAfter;
         public int MouseSpeed=100, AimSpeed=100, Fov=71, FrameLimit=144, Quality=2;
-        public bool Fullscreen, Invert;
+        public bool Invert;
         static bool ValidKey(KeyCode k)
         {
             return k!=KeyCode.None && k!=KeyCode.Escape && k!=KeyCode.Print &&
@@ -33,7 +33,6 @@ namespace Ac.Remix
         }
         void LoadControls()
         {
-            Fullscreen=Screen.fullScreen;
             if(!Testing) {
                 for(int i=0;i<keys.Length;++i) {
                     var k=(KeyCode)PlayerPrefs.GetInt("ac4.key."+i,(int)DefaultKeys[i]);
@@ -48,9 +47,9 @@ namespace Ac.Remix
                 Fov=PlayerPrefs.GetInt("ac4.fov",71);
                 Quality=PlayerPrefs.GetInt("ac4.quality",2);
                 FrameLimit=PlayerPrefs.GetInt("ac4.fps",144);
-                if(Arg("-screen-fullscreen")==null) Fullscreen=PlayerPrefs.GetInt("ac4.fullscreen",Fullscreen?1:0)!=0;
             }
             ApplyVideo();
+            LoadDisplay();
         }
         public void ApplyVideo()
         {
@@ -67,7 +66,6 @@ namespace Ac.Remix
                 pipeline.shadowDistance=Quality==0?0:Quality==1?24:49;
                 pipeline.renderScale=Quality==0?.8f:1;
             }
-            if(!Testing && Screen.fullScreen!=Fullscreen) Screen.fullScreen=Fullscreen;
         }
         void SaveControls()
         {
@@ -76,7 +74,6 @@ namespace Ac.Remix
             PlayerPrefs.SetInt("ac4.speed",MouseSpeed); PlayerPrefs.SetInt("ac4.aim",AimSpeed);
             PlayerPrefs.SetInt("ac4.invert",Invert?1:0);PlayerPrefs.SetInt("ac4.fov",Fov);
             PlayerPrefs.SetInt("ac4.quality",Quality);PlayerPrefs.SetInt("ac4.fps",FrameLimit);
-            PlayerPrefs.SetInt("ac4.fullscreen",Fullscreen?1:0);
         }
         public string Key(Bind bind)
         {
@@ -138,6 +135,7 @@ namespace Ac.Remix
         {
             int tab=game.ConfigTab;
             Panel(page,0,0,3600,2200,Alpha(Dark,.954f));
+            if(game.PreviewingDisplay) { ConfirmDisplay(game);return; }
             Label(page,"设置",-619,-360,51,Sun,259,TextAnchor.MiddleLeft,false,2,true);
             for(int i=0;i<4;i++) {
                 int k=i;bool on=tab==i;
@@ -153,22 +151,21 @@ namespace Ac.Remix
                     ()=>{game.Muted=!game.Muted;game.Mix();game.Show(Page.Settings);},game.Muted);
                 if(game.Testing) Label(page,"测试音量上限 1%",0,228,19,Sub);
             } else if(tab==1) {
-                Range(page,"视野",0,-196,58,94,game.Fov,"°",v=>game.Fov=v);
-                Label(page,"画质",-311,-80,24,Paper,216,TextAnchor.MiddleLeft);
+                DisplayControls(game);
+                Label(page,"画质",-311,-15,24,Paper,216,TextAnchor.MiddleLeft);
                 for(int i=0;i<3;i++) {
                     int q=i; bool on=game.Quality==q;
-                    ActionButton(page,i==0?"流畅":i==1?"均衡":"清晰",-109+i*203,-80,177,54,
+                    ActionButton(page,i==0?"流畅":i==1?"均衡":"清晰",-109+i*203,-15,177,54,
                         on?Aqua:Slate,()=>{game.Quality=q;Repaint();},on,21);
                 }
-                Label(page,"帧率",-311,34,24,Paper,216,TextAnchor.MiddleLeft);
+                Label(page,"帧率",-311,85,24,Paper,216,TextAnchor.MiddleLeft);
                 int[] rates={60,90,120,144,240};
                 for(int i=0;i<rates.Length;i++) {
                     int rate=rates[i];bool on=game.FrameLimit==rate;
-                    ActionButton(page,rate.ToString(),-146+i*121,34,99,54,on?Aqua:Slate,
+                    ActionButton(page,rate.ToString(),-146+i*121,85,99,54,on?Aqua:Slate,
                         ()=>{game.FrameLimit=rate;Repaint();},on,21);
                 }
-                ActionButton(page,game.Fullscreen?"全屏  /  开":"全屏  /  关",0,155,289,58,Slate,
-                    ()=>{game.Fullscreen=!game.Fullscreen;Repaint();},false,23);
+                Range(page,"视野",0,185,58,94,game.Fov,"°",v=>game.Fov=v);
             } else if(tab==2) {
                 Range(page,"灵敏度",0,-151,15,250,game.MouseSpeed,"%",v=>game.MouseSpeed=v);
                 Range(page,"瞄准",0,-37,15,200,game.AimSpeed,"%",v=>game.AimSpeed=v);
@@ -186,7 +183,9 @@ namespace Ac.Remix
                 ActionButton(page,"还原按键",-557,350,283,58,Slate,game.ResetKeys,false,22);
                 Label(page,"重复按键自动交换",0,350,19,Sub);
             }
-            ActionButton(page,"完成",577,355,273,65,Sun,game.ExitSettings,true);
+            if(game.DisplayChanged)
+                ActionButton(page,"应用画面",577,355,273,65,Sun,game.PreviewDisplay,true);
+            else ActionButton(page,"完成",577,355,273,65,Sun,game.ExitSettings,true);
             if(game.Binding<0) return;
             Panel(page,0,0,3600,2300,Alpha(Dark,.91f)).raycastTarget=true;
             Label(page,BindNames[game.Binding],0,-104,44,Sun);

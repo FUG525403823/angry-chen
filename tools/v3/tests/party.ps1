@@ -32,7 +32,6 @@ $again=if($Mode -eq 'Endless' -or $Circuit){1}else{0}
 $cut=if($Mode -eq 'Tour'){1}else{0}
 $limit=if($Mode -eq 'Endless'){265}elseif($Mode -eq 'Ranch'){485}else{1350}
 if($Circuit){$limit=4*$limit}
-$until=[datetime]::UtcNow.AddSeconds($limit)
 function Wait-RoomFile([string]$Path, [Diagnostics.Process]$Owner) {
     $timeout=[datetime]::UtcNow.AddSeconds(32)
     do {
@@ -44,6 +43,9 @@ function Wait-RoomFile([string]$Path, [Diagnostics.Process]$Owner) {
         }
     } while($true)
 }
+. (Join-Path $PSScriptRoot 'display.ps1')
+$screenTest=Enter-RemixScreenTest
+$until=[datetime]::UtcNow.AddSeconds($limit)
 try {
     if($Online) {
         if(!(Test-Path -LiteralPath "$folder/online.cfg" -PathType Leaf)){throw 'Missing public server configuration'}
@@ -123,10 +125,12 @@ try {
     }
     Write-Output "REMIX party PASS $Mode, $Players players, high score $score. Evidence $root"
 } finally {
-    foreach($p in $processes + @($service)) {
-        if($null -ne $p) {
-            if(!$p.HasExited){$p.Kill();$null=$p.WaitForExit(5000)}
-            $p.Dispose()
+    try {
+        foreach($p in $processes + @($service)) {
+            if($null -ne $p) {
+                if(!$p.HasExited){$p.Kill();$null=$p.WaitForExit(5000)}
+                $p.Dispose()
+            }
         }
-    }
+    } finally { Exit-RemixScreenTest $screenTest }
 }

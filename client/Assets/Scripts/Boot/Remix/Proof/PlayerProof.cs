@@ -99,6 +99,7 @@ namespace Ac.Remix
             if(AudioListener.volume>.010001f) {Debug.LogError("[proof] gain exceeded");Application.Quit(3);return;}
             if(elapsed>(Mode==Mode.Endless?7600:1300) || !string.IsNullOrEmpty(error)) { Debug.LogError("[proof] failed "+error); Application.Quit(2); return; }
             if(partyProof && DriveParty()) return;
+            if(Arg("-proofDisplay")=="1") { DriveDisplayProof(elapsed);return; }
             if(Arg("-proofMusic")=="1") {
                 if(elapsed>52) { Debug.LogError("[proof] score timeout");Application.Quit(4);return; }
                 if(elapsed<.25f) { Music=41;Muted=false;Master=1;Mix();return; }

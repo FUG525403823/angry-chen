@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Arsenal','Clip','Showroom','Menus','Pause','Music','Ranch','Tour','Endless','Soak')][string]$Case='Arsenal',
+    [ValidateSet('Arsenal','Clip','Showroom','Menus','Display','Pause','Music','Ranch','Tour','Endless','Soak')][string]$Case='Arsenal',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,7)][int]$Route=7,
     [ValidateRange(0,3)][int]$Difficulty=0,
@@ -55,6 +55,10 @@ $extra=switch($Case) {
         $expected=@('gear-5','book-6','scene-5','config-3','swapped')
         @('-proofMenus','1')
     }
+    'Display' {
+        $expected=@('native','confirm','lower','window','restored','home-native')
+        @('-proofDisplay','1')
+    }
     'Pause' {
         $expected=@('paused','paused-sound','result')
         @('-proofMode','6','-proofPause','1','-proofWaves','1')
@@ -80,7 +84,7 @@ $extra=switch($Case) {
         @('-proofMode','6','-proofDuration',$Seconds)
     }
 }
-$width,$height=if($Case -eq 'Clip'){1280,720}else{1920,1080}
+$width,$height=if($Case -eq 'Clip'){1280,720}elseif($Case -eq 'Display'){800,450}else{1920,1080}
 $options=@('-screen-fullscreen','0','-screen-width',$width,'-screen-height',$height,'-force-d3d11',
     '-logFile',('"'+$log+'"'),'-remixProof',('"'+$target+'"'),'-proofMap',$Map,
     '-proofDifficulty',$Difficulty) + @($extra)
@@ -89,9 +93,12 @@ if($Silent -and $Case -ne 'Clip') {
     if($Case -eq 'Music'){throw 'The scheduled music check needs the 1% test mix'}
     $options+=@('-proofMute','1')
 }
-$p=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $options -PassThru -WindowStyle Hidden
-$null=$p.Handle
+. (Join-Path $PSScriptRoot 'display.ps1')
+$screenTest=Enter-RemixScreenTest
+$p=$null
 try {
+    $p=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $options -PassThru -WindowStyle Hidden
+    $null=$p.Handle
     Write-Host "Running $Case in $target (pid $($p.Id))"
     $end=[DateTime]::UtcNow.AddSeconds($limit)
     $trace=Join-Path $target 'process.csv'
@@ -127,6 +134,13 @@ try {
         Write-Output "Career roundtrip OK. Recovery=$RecoverBackup ($known)"
     }
     if($Case -eq 'Menus' -and !($lines -match 'rebind swap .* gain cap verified')) {throw 'Configuration checks'}
+    if($Case -eq 'Display'){
+        $entry=($lines -match '^\[remix\] display startup=800x450 desktop=(\d+x\d+)$')|Select-Object -First 1
+        if(!$entry -or !($lines -match 'automatic display rollback seconds=') -or
+            !($lines -match ('display confirmed, window, cancel, timeout, native '+$entry.Split('=')[-1]+'$'))){
+            throw 'Display recovery or confirmation failed'
+        }
+    }
     if($Case -eq 'Showroom' -and @($lines -match 'bench fire, casing, drag, zoom and reset gun=').Count -ne 3) {
         throw 'Incomplete weapon controls'
     }
@@ -156,6 +170,10 @@ try {
     $lines|Where-Object {$_ -match '\[proof\]|\[metrics\] result='}|Select-Object -Last 4
     Write-Output "REMIX $Case PASS"
 } finally {
-    if(!$p.HasExited) { $p.Kill(); $null=$p.WaitForExit(5000) }
-    $p.Dispose()
+    try {
+        if($p) {
+            if(!$p.HasExited) { $p.Kill(); $null=$p.WaitForExit(5000) }
+            $p.Dispose()
+        }
+    } finally { Exit-RemixScreenTest $screenTest }
 }

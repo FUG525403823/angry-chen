@@ -20,6 +20,27 @@ internal static class Check
     }
     static void Main()
     {
+        var modes=new[]{(800,450),(1920,1080),(1920,1080),(2560,1440),(3840,2160)};
+        var desktop=new DisplayModes(2560,1440,true,modes);
+        Assert(desktop.Count==4 && desktop.Selected==(2560,1440),"native and deduplicated");
+        desktop.Cycle(-1);
+        Assert(desktop.Selected==(1920,1080),"1440p to 1080p");
+        desktop.Select(800,450);
+        Assert(desktop.Selected==desktop.Recommended,"ignore proof dimensions");
+        desktop.Cycle(1);
+        Assert(desktop.Selected==(1280,720),"wrap");
+        desktop.Select(1600,900);
+        Assert(desktop.Selected==(1600,900),"remembered choice");
+        var window=new DisplayModes(2560,1400,false,modes);
+        Assert(window.Selected==(1920,1080),"room for taskbar and borders");
+        var laptop=new DisplayModes(1366,728,false,modes);
+        Assert(laptop.Selected==(1152,648),"compact window");
+        var wide=new DisplayModes(3440,1440,true,modes);
+        Assert(wide.Selected==(3440,1440),"ultrawide native");
+        var smaller=new DisplayModes(1920,1080,true,modes);
+        smaller.Select(2560,1440);
+        Assert(smaller.Selected==(1920,1080),"changed display");
+        Console.WriteLine("REMIX DISPLAY PASS");
         var stream = new InputStream();
         var writer = new Output();
         var press = new Sample { Yaw = 15, Pitch = 5, Seen = 1, Phase = 12, Z = 1 };

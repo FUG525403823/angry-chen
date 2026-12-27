@@ -105,6 +105,7 @@ namespace Ac.Remix
         }
         public void Show(Page next)
         {
+            if(page==Page.Settings && next!=Page.Settings) DiscardDisplay();
             if(next!=Page.Settings) Binding=-1;
             if(next==Page.Select && page!=Page.Select) {
                 if(session!=null && !CanEditRoom) return;
@@ -178,6 +179,7 @@ namespace Ac.Remix
         void Update()
         {
             double now=Now;
+            ObserveDisplay();
             if (session==null && launcher!=null)
             {
                 try
@@ -206,7 +208,8 @@ namespace Ac.Remix
                 scenery.Animate(Clock);
             }
             pose.Held=0; pose.X=pose.Z=0;
-            if (page==Page.Battle) InputStep();
+            if (PreviewingDisplay) UpdateDisplayPreview();
+            else if (page==Page.Battle) InputStep();
             else if(page==Page.Settings && Binding>=0) CaptureBinding();
             else if (!Testing && Input.GetKeyDown(KeyCode.Escape))
             {
