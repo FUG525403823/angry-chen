@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
@@ -16,6 +16,7 @@ param(
 $ErrorActionPreference='Stop'
 $folder=(Resolve-Path -LiteralPath $Player).Path
 $exe=Join-Path $folder 'angry-chen.exe'
+if(!(Test-Path -LiteralPath $exe -PathType Leaf)){ $exe=Join-Path $folder '陈sir Vs 羊问界.exe' }
 if(!(Test-Path -LiteralPath $exe -PathType Leaf)){ throw "Missing player $exe" }
 if(Test-Path -LiteralPath $Output){throw "Output already exists $Output"}
 $target=(New-Item -ItemType Directory -Path $Output -Force).FullName

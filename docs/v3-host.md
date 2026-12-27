@@ -1,43 +1,58 @@
-# 好友服维护
+# 联机服务维护
 
-普通包继续提供本机单人和可信局域网直连。好友版另带一份 `friends.acinvite`。它只包含游戏入口与这一轮全员共用的试玩凭据。它能被安装包持有人读取，不能用于管理服务器。只发给一起试玩的人。四位房码用来在同一台服务器内选房，不承担身份验证。
+所有人用同一个 Windows 安装包。普通玩家只需[四位房码](v3-start.md)。没有账号、邀请码或单独的服务器版本。房码用于选房，任何知道房码的玩家都能在开战前加入。房主正常退出时，现有队员接手，战斗继续。断线座位最多保留 30 秒。
 
-## 运行结构
+## 结构
 
-- Windows 64 位客户端读取同目录的邀请文件。「好友服」是私发包的默认入口，地址无需手填。显式传入服务器地址时优先使用直连。「局域网」仍可自填 IPv4 与端口。单人始终使用本机临时服务端。
-- Linux 上运行独立的 `angry-chen-friends.service`，只对外监听 UDP 8789。Python 入口在本机启动同版 `ac_server --v3 --loopback --udp-port=0`，每个已获准的客户端使用独立的回环套接字。旧服务继续占用原来的 UDP 8788，无须重启。
-- 使用 Windows CNG 与 Python cryptography 的 AES-256-GCM。每次建立连接，两端各提供 16 个随机字节，使用 HMAC-SHA256 校验握手并区分上下行密钥。每个方向用递增的包序号和 64 包接收窗口允许乱序、忽略重复。原游戏包上限 1200 字节，封装增加 40 字节。连接失败不会改用明文。没有个人账号或按玩家撤销的权限。
-- 一次最多 64 个连接，未完成握手的条目 10 秒后清理，无新输入的已建立条目 36 秒后清理。游戏里的断线保留仍为 30 秒。服务重启会结束正在进行的房间。
+- mygo 上的 [angry-chen-online.service](../deploy/online/angry-chen-online.service) 同时监听 TCP 与 UDP 8789。[入口程序](../deploy/online/gateway.py) 启动 `ac_server --v3 --loopback --udp-port=0`。外部只访问入口，战斗、票选、结算和重连仍由 C++ 服务器处理。独立的旧项目服务不参与此流程。
+- 客户端读取游戏目录中的 `online.cfg`。第一行为服务器 IPv4 加冒号和端口，第二行为服务器证书 DER 的 SHA-256 摘要（Base64）。两行都是公开连接参数。不要将部署机地址、服务器私钥或真实配置提交到 Git。
+- 每次连接先以 TLS 验证固定证书、名称和有效期。客户端用 TCP 接收 16 字节连接标识及两个独立的随机 AES-256-GCM 密钥。UDP 数据包沿用 1200 字节上限，封装额外 40 字节。两个方向独立计数，64 包接收窗口允许乱序并忽略重复。重连会获取新密钥。认证失败时关闭连接，绝不回退到明文。
+- 入口最多保留 24 个进行中的 TLS 握手和 96 个会话（包含重连和待激活会话）。握手最多 5 秒，未使用的会话保留 10 秒，无输入的活跃会话保留 36 秒。每个来源地址 10 秒内最多开始 24 次握手。客户端无需持有任何长期密钥。
+- 单人游戏在本机独立运行。开发机可显式使用 `-acserver 127.0.0.1:8788` 直连自己的测试进程。该调试路径没有传输加密，仅用于可信网络。旧配置文件和环境变量不会改变正常联机入口。
 
-## 安装与更新
+## 服务端构建
 
-服务器使用 Linux x86-64、systemd、Python 3 与系统包 python3-cryptography。构建需要 CMake 3.28 以上、支持 C++20 的编译器与 Ninja。在干净的源码快照下运行以下命令。
+Linux x86-64 需要 systemd、Python 3、系统包 python3-cryptography、CMake 3.28 以上、支持 C++20 的编译器与 Ninja。先从干净的源码快照执行验证。
 
 ```sh
 cmake -S server -B out -G Ninja -DCMAKE_BUILD_TYPE=Release -DAC_WERROR=ON
 cmake --build out --parallel 2 --target ac_server ac_tests ac_test_harness ac_remix_trial
 ctest --test-dir out --output-on-failure
-/usr/bin/python3 -B -m unittest discover -s deploy -p 'test_friends.py'
+/usr/bin/python3 -B -m unittest discover -s deploy/online -p 'test_gateway.py'
 ```
 
-首次部署时，在只有管理员能访问的目录中生成 32 个随机字节，用 Base64 存为单行。服务端将这一行放入 `/etc/angry-chen-remix/invite`，目录权限 0700，文件权限 0600。客户端邀请文件第一行是服务器 IPv4 加冒号与 8789，第二行是同一串 Base64。通过受保护的通道传输。不要把值写进命令参数、日志、源代码或公用构建产物。
+## 首次部署
 
-将 `out/ac_server` 和 [friends.py](../deploy/friends.py) 分别以 0755、0644 安装到 `/opt/angry-chen-remix/`。将 [独立服务单元](../deploy/angry-chen-friends.service) 以 0644 安装到 `/etc/systemd/system/`。文件均由 root 持有。服务以独立动态用户运行，由 systemd 提供只读凭据。
+只在新部署时生成身份。用管理员权限从仓库根目录运行下面的命令。生成器在目标已存在时会停止，现有服务更新时保留证书和私钥。
 
 ```sh
+set -eu
+install -d -m 0700 /etc/angry-chen-remix
+install -d -m 0755 /opt/angry-chen-remix
+src="$(pwd)/deploy/online"
+(cd /etc/angry-chen-remix && /usr/bin/python3 -I -B "$src/identity.py")
+install -m 0644 /etc/angry-chen-remix/server.crt /opt/angry-chen-remix/
+install -m 0755 out/ac_server /opt/angry-chen-remix/
+install -m 0644 "$src/gateway.py" /opt/angry-chen-remix/
+install -m 0644 "$src/angry-chen-online.service" /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now angry-chen-friends.service
-systemctl status --no-pager angry-chen-friends.service
-journalctl -u angry-chen-friends.service --no-pager -n 20
+systemctl enable --now angry-chen-online.service
+systemctl status --no-pager angry-chen-online.service
+journalctl -u angry-chen-online.service --no-pager -n 10
 ```
 
-启动日志出现 `Friends ready UDP 8789` 后核对内容标识与包内 version.json。 Windows 上可用以下命令回归。请用新目录保存每次的截图与日志。真实账号不参与测试。
+生成器输出证书指纹，服务私钥留在服务器，由 systemd 提供给动态用户。查看证书过期时间使用 `openssl x509 -in /opt/angry-chen-remix/server.crt -noout -dates`。证书有三年有效期，换证时需要同步更新随包指纹。
+
+## 联机验证与维护
+
+启动日志应有 `Online ready TCP+UDP 8789`，内容标识与游戏文件中的 version.json 一致。验证命令中的 game 为含游戏程序和 online.cfg 的目录。每次测试使用新的输出路径。
 
 ```powershell
-$game = 'build/v3/friends/player'
-./tools/remix-smoke.ps1 -Server "$game/ac_server.exe" -Invite "$game/friends.acinvite"
-./tools/remix-party.ps1 -Player $game -Output build/v3/duo -Friends -Players 2 -Mode Endless -Map 5
-./tools/remix-party.ps1 -Player $game -Output build/v3/quad -Friends -Players 4 -Mode Tour -Route 7
+$game = 'build/v3/packages/preview/player'
+./tools/remix-smoke.ps1 -Server "$game/ac_server.exe" -OnlineConfig "$game/online.cfg"
+./tools/remix-party.ps1 -Player $game -Output build/v3/checks/duo -Online -Players 2 -Mode Endless -Map 5
+./tools/remix-party.ps1 -Player $game -Output build/v3/checks/change -Online -Players 3 -Mode Endless -HostLeaves
+./tools/remix-party.ps1 -Player $game -Output build/v3/checks/quad -Online -Players 4 -Mode Tour -Route 7
 ```
 
-如需更新，先等玩家离开，备份当前程序与配置，在回环地址验证新版本，替换后只重启好友服。异常时恢复上一组对应的程序与配置。如私发包外泄，另生成凭据、重启并重新分发安装包。停止本轮试玩可运行 `systemctl disable --now angry-chen-friends.service`，不会影响旧服务。
+重启服务会中断所有房间。更新前确认没有正在进行的游戏，先在回环地址验证，再备份当前程序和单元，替换对应文件，重启 angry-chen-online.service。更新失败时恢复备份并重启同一单元。服务端协议或内容更新后，也要让玩家统一更新客户端。

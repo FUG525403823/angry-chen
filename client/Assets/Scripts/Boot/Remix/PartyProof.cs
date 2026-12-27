@@ -4,33 +4,33 @@ using static Ac.Remix.Art;
 
 namespace Ac.Remix
 {
-    // Default to a loopback server. An explicit friends run may only use
-    // the provisioned invitation, never a host supplied by the proof driver.
+    // Explicit online runs use the installed endpoint. Other tests stay on loopback.
     internal sealed partial class RemixGame
     {
-        bool partyProof, dropPlanned, dropStarted, dropVerified;
+        bool partyProof, dropPlanned, dropStarted, dropVerified, leaveHost, migrated;
         int partyRoom, repeats, partySize=4;
         float wakeAt;
         uint beforeDrop, readyEpoch;
         int oldPort, heldSeat, heldCode;
         void SetupPartyProof()
         {
-            bool online=Arg("-proofFriends")=="1";
+            bool online=Arg("-proofOnline")=="1";
             int.TryParse(Arg("-proofParty"),out int port);
             if(!online && (port<=0 || port>65535)) return;
-            if(online && (!Friends || Invitation==null)) {
-                Debug.LogError("[proof] no private invitation");Application.Quit(4);return;
+            if(online && (!Online || onlineServer==null)) {
+                Debug.LogError("[proof] missing public server configuration");Application.Quit(4);return;
             }
             partyProof=true;
             if(int.TryParse(Arg("-proofSize"),out int size)) partySize=Mathf.Clamp(size,2,4);
-            Friends=online;
+            Online=online;
             if(!online) Address="127.0.0.1:"+port;
-            Debug.Log("[proof] friend server="+Friends);
+            Debug.Log("[proof] online server="+Online);
             int.TryParse(Arg("-proofRoom"),out partyRoom);
             int.TryParse(Arg("-proofAgain"),out repeats);
             repeats=Mathf.Clamp(repeats,0,3);
             int.TryParse(Arg("-proofSeat"),out int seat);
             Nick=new[]{"陈sir","雪团","棉花糖","月背牧场巡逻队员"}[Mathf.Clamp(seat,0,3)];
+            leaveHost=Arg("-proofLeaveHost")=="1";
             dropPlanned=Mode==Mode.Tour && Arg("-proofDrop")=="1";
             FrameLimit=60;
             ApplyVideo();
@@ -69,6 +69,17 @@ namespace Ac.Remix
                     Press(Op.Ready,1); readyEpoch=s.Epoch;
                 }
                 return true;
+            }
+            if(leaveHost && s.Phase==Phase.Fight && s.Run==1 && s.Played>=200) {
+                if(session.Slot==0) {
+                    Debug.Log("[proof] host leaving fight played="+s.Played);
+                    Leave(); Application.Quit(); return true;
+                }
+                if(!migrated && !s.Players[0].Present && s.Host==1) {
+                    migrated=true;
+                    Debug.Log("[proof] host handed over in fight to slot="+s.Host+" played="+s.Played);
+                    Capture("handover");
+                }
             }
             if(dropStarted && !dropVerified) {
                 if(Clock<wakeAt || s.Phase!=Phase.Fight) return true;
@@ -132,7 +143,9 @@ namespace Ac.Remix
         }
         bool PartyResult(State s)
         {
-            bool ok=(!dropPlanned || dropVerified) && s.Team==partySize && s.Run==repeats+1;
+            int expected=leaveHost && repeats>0 ? partySize-1 : partySize;
+            bool ok=(!leaveHost || migrated) && (!dropPlanned || dropVerified) &&
+                s.Team==expected && s.Run==repeats+1;
             Debug.Log("[proof] party="+ok+" slot="+session.Slot+" team="+s.Team+" run="+s.Run+
                 " joins="+session.Reconnections+" played="+s.Played+" peakBytes="+session.PeakPacket+
                 " bytesIn="+session.BytesIn+" bytesOut="+session.BytesOut);

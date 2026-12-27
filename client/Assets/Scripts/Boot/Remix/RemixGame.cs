@@ -19,7 +19,9 @@ namespace Ac.Remix
         static string requestedAddress;
         public static bool Install(string address)
         {
-            requestedAddress=address;
+            // Only an explicit developer launch may select a local direct endpoint.
+            // A legacy environment variable or server.txt must never change public play.
+            requestedAddress=Arg("-acserver")==null ? null : address;
             if(Arg("-remixProof")!=null) AudioListener.volume=0;
             useRemix=!Application.isBatchMode && !Array.Exists(args,a => a=="-classic" ||
                 a.StartsWith("-frameBench", StringComparison.OrdinalIgnoreCase) ||
@@ -56,8 +58,8 @@ namespace Ac.Remix
         string error;
         Page page;
         public string Address, Nick;
-        public FriendsInvite Invitation {get; private set;}
-        public bool Friends {get; set;}
+        OnlineServer onlineServer;
+        public bool Online {get; private set;}
         public Mode Mode = Mode.Ranch;
         public int Map = 0, Difficulty = 1;
         public string Error => error;
@@ -75,13 +77,16 @@ namespace Ac.Remix
             view=GetComponentInChildren<Camera>();
             Debug.Log("[remix] rig="+gameObject.name+" scene="+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
             Nick=PlayerPrefs.GetString("ac4.nick","陈sir");
-            if (string.IsNullOrEmpty(Address)) Address=PlayerPrefs.GetString("ac4.addr","127.0.0.1:8788");
-            try {
-                Invitation=FriendsInvite.Read(Path.Combine(Directory.GetParent(Application.dataPath).FullName,"friends.acinvite"));
-                Friends=Invitation!=null && string.IsNullOrEmpty(requestedAddress);
-            } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException ||
-                                       ex is InvalidDataException || ex is FormatException) {
-                error="好友服配置损坏，请重新安装好友版";
+            Online=string.IsNullOrEmpty(requestedAddress);
+            if(Online) {
+                try {
+                    string root=Directory.GetParent(Application.dataPath).FullName;
+                    onlineServer=OnlineServer.Read(Path.Combine(root,"online.cfg"));
+                } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException ||
+                                           ex is InvalidDataException || ex is FormatException) {
+                    // Offline play remains available. Never downgrade to an unencrypted endpoint.
+                    onlineServer=null;
+                }
             }
             audioRig=new AudioRig(transform);
             Mix(false);
@@ -114,15 +119,17 @@ namespace Ac.Remix
         {
             error=null;
             if (!local && !Testing) {
-                if(!Friends) PlayerPrefs.SetString("ac4.addr",Address);
                 PlayerPrefs.SetString("ac4.nick",Nick);
                 PlayerPrefs.Save();
             }
             try
             {
+                if(!local && Online && onlineServer==null) {
+                    Leave("未找到有效的联机配置，请重新安装游戏");return;
+                }
                 request=code;
                 launcher = new Launcher();
-                launcher.Start(!local && Friends ? Invitation.Target.ToString() : Address,local,Now);
+                launcher.Start(!local && Online ? onlineServer.Target.ToString() : Address,local,Now);
                 Show(Page.Connect);
             }
             catch(Exception ex) { Leave(ex.Message); }
@@ -152,7 +159,7 @@ namespace Ac.Remix
                     if (target!=null)
                     {
                         session=new Session(target,Nick,request,Mode,Map,Difficulty,now,
-                            !Solo && Friends ? Invitation : null);
+                            !Solo && Online ? onlineServer : null);
                         session.Effect=OnEffect;
                         session.Snapshot=OnState;
                     }

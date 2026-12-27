@@ -1,62 +1,112 @@
 using System;
 using System.IO;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Security.Authentication;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace Ac.Remix
 {
-    // Only the private distribution contains this file. A room code has
-    // meaning inside a server, it is never used as an admission credential.
-    internal sealed class FriendsInvite
+    // The single client ships only a public endpoint and a certificate pin.
+    // Each connection, including a reconnect, receives independent traffic keys.
+    internal sealed class OnlineServer
     {
         public readonly IPEndPoint Target;
-        readonly byte[] key;
-        FriendsInvite(IPAddress ip,int port,byte[] secret)
+        readonly byte[] fingerprint;
+        OnlineServer(IPAddress ip,int port,byte[] fingerprint)
         {
             Target=new IPEndPoint(ip,port);
-            key=secret;
+            this.fingerprint=fingerprint;
         }
-        public static FriendsInvite Read(string file)
+        public static OnlineServer Read(string file)
         {
-            if(!File.Exists(file)) return null;
-            if(new FileInfo(file).Length>256) throw new InvalidDataException();
+            if(!File.Exists(file) || new FileInfo(file).Length>256) throw new InvalidDataException();
             var rows=File.ReadAllLines(file);
             if(rows.Length!=2) throw new InvalidDataException();
             var pair=rows[0].Split(':');
             if(pair.Length!=2 || !IPAddress.TryParse(pair[0],out var ip) ||
                 ip.AddressFamily!=AddressFamily.InterNetwork || !int.TryParse(pair[1],out int port) ||
                 port<1 || port>65535) throw new InvalidDataException();
-            byte[] secret=Convert.FromBase64String(rows[1]);
-            if(secret.Length!=32) throw new InvalidDataException();
-            return new FriendsInvite(ip,port,secret);
+            var pin=Convert.FromBase64String(rows[1]);
+            if(pin.Length!=32) throw new InvalidDataException();
+            return new OnlineServer(ip,port,pin);
         }
-        internal byte[] Mac(byte[] data,int count)
+        bool Pinned(object sender,X509Certificate certificate,X509Chain chain,SslPolicyErrors errors)
         {
-            using(var h=new HMACSHA256(key)) return h.ComputeHash(data,0,count);
+            if(certificate==null || (errors & (SslPolicyErrors.RemoteCertificateNotAvailable |
+                SslPolicyErrors.RemoteCertificateNameMismatch))!=0) return false;
+            // Pin the exact self-signed certificate. Never trust a machine-wide
+            // root as a substitute, and don't change the global TLS validator.
+            using(var cert=new X509Certificate2(certificate))
+            using(var sha=SHA256.Create()) {
+                var now=DateTime.UtcNow;
+                if(now<cert.NotBefore.ToUniversalTime() || now>cert.NotAfter.ToUniversalTime()) return false;
+                var digest=sha.ComputeHash(cert.RawData);
+                int diff=0;
+                for(int i=0;i<digest.Length;i++) diff|=digest[i]^fingerprint[i];
+                return diff==0;
+            }
+        }
+        internal byte[] Request(TcpClient client)
+        {
+            client.ReceiveTimeout=client.SendTimeout=3600;
+            if(!client.ConnectAsync(Target.Address,Target.Port).Wait(3600)) throw new TimeoutException();
+            using(var stream=new SslStream(client.GetStream(),false,Pinned)) {
+                stream.ReadTimeout=stream.WriteTimeout=3600;
+                stream.AuthenticateAsClient("play.angry-chen.invalid",null,SslProtocols.Tls12,false);
+                var ticket=new byte[84];
+                for(int at=0;at<ticket.Length;) {
+                    int n=stream.Read(ticket,at,ticket.Length-at);
+                    if(n==0) throw new EndOfStreamException();
+                    at+=n;
+                }
+                if(Encoding.ASCII.GetString(ticket,0,4)!="ACG1") throw new InvalidDataException();
+                return ticket;
+            }
         }
     }
 
-    // Each new UDP socket has an independent challenge and separate send /
-    // receive keys. No plaintext fallback on timeout or a failed frame.
-    internal sealed class FriendsChannel : IDisposable
+    internal sealed class OnlineChannel : IDisposable
     {
         const int Header=24, Tag=16;
-        readonly FriendsInvite invite;
-        readonly byte[] id=new byte[16], hello=new byte[52], block=new byte[1200];
+        readonly byte[] id=new byte[16], block=new byte[1200];
         readonly byte[] wire=new byte[Header+1200+Tag+1];
+        readonly TcpClient client=new TcpClient(AddressFamily.InterNetwork);
+        readonly Task<byte[]> exchange;
         Cipher up,down;
         ulong sent,highest,window;
         public bool Ready => down!=null;
-        public FriendsChannel(FriendsInvite invite)
+        public OnlineChannel(OnlineServer server)
         {
-            this.invite=invite;
-            using(var random=RandomNumberGenerator.Create()) random.GetBytes(id);
-            Encoding.ASCII.GetBytes("ACF1").CopyTo(hello,0);
-            id.CopyTo(hello,4);
-            invite.Mac(hello,20).CopyTo(hello,20);
+            // Never block Unity's main thread while connecting or checking TLS.
+            exchange=Task.Run(() => {
+                try { return server.Request(client); }
+                catch(Exception e) when(e is IOException || e is SocketException || e is AuthenticationException ||
+                    e is TimeoutException || e is AggregateException || e is ObjectDisposedException ||
+                    e is CryptographicException || e is InvalidDataException) { return null; }
+                finally { client.Close(); }
+            });
+        }
+        public bool Poll()
+        {
+            if(Ready) return true;
+            if(!exchange.IsCompleted) return false;
+            if(exchange.IsFaulted || exchange.Result==null) throw new IOException("联机服务连接失败，请检查网络和系统时间");
+            var ticket=exchange.Result;
+            try {
+                Buffer.BlockCopy(ticket,4,id,0,16);
+                var key=new byte[32];
+                Buffer.BlockCopy(ticket,20,key,0,32);
+                up=new Cipher(key,id);
+                Buffer.BlockCopy(ticket,52,key,0,32);
+                down=new Cipher(key,id);
+            } finally { Array.Clear(ticket,0,ticket.Length); }
+            return true;
         }
         static bool Match(byte[] data,int at,byte[] expected)
         {
@@ -64,18 +114,9 @@ namespace Ac.Remix
             for(int i=0;i<expected.Length;i++) diff|=data[at+i]^expected[i];
             return diff==0;
         }
-        void AcceptReply(int n)
-        {
-            if(n!=68 || !Match(wire,0,Encoding.ASCII.GetBytes("ACR1")) ||
-                !Match(wire,4,id) || !Match(wire,36,invite.Mac(wire,36))) return;
-            Encoding.ASCII.GetBytes("ACUP").CopyTo(wire,0);
-            up=new Cipher(invite.Mac(wire,36),id);
-            Encoding.ASCII.GetBytes("ACDN").CopyTo(wire,0);
-            down=new Cipher(invite.Mac(wire,36),id);
-        }
         public int Send(Socket socket,byte[] data,int length)
         {
-            if(!Ready) return socket.Send(hello);
+            if(!Ready) return 0;
             if(length<16 || length>1200 || sent==ulong.MaxValue) throw new InvalidDataException();
             id.CopyTo(wire,0);
             ulong seq=++sent;
@@ -87,7 +128,7 @@ namespace Ac.Remix
         public int Receive(Socket socket,byte[] output,out int size)
         {
             size=socket.Receive(wire);
-            if(!Ready){AcceptReply(size);return 0;}
+            if(!Ready) return 0;
             int length=size-Header-Tag;
             if(length<16 || length>1200 || !Match(wire,0,id)) return 0;
             ulong seq=0;
@@ -103,7 +144,16 @@ namespace Ac.Remix
             window|=1UL<<(int)(highest-seq);
             return length;
         }
-        public void Dispose() { up?.Dispose(); down?.Dispose(); }
+        public void Dispose()
+        {
+            client.Close();
+            up?.Dispose();
+            down?.Dispose();
+            exchange.ContinueWith(t=>{
+                if(t.Status==TaskStatus.RanToCompletion && t.Result!=null)
+                    Array.Clear(t.Result,0,t.Result.Length);
+            },TaskScheduler.Default);
+        }
 
         // Windows Mono has no managed AesGcm provider. Use the Windows CNG
         // provider directly. Pin only the fixed 44-byte nonce, AAD and tag area.

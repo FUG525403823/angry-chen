@@ -33,20 +33,20 @@ internal static class RoomTest
             Session.DisplayName("陈陈陈陈陈陈🐏A羊")!="陈陈陈陈陈陈🐏A") throw new Exception("name boundary");
         var start = new ProcessStartInfo(args[0], "--v3 --loopback --udp-port=0")
             { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true };
-        var invite=args.Length>1 && !string.IsNullOrEmpty(args[1]) ? FriendsInvite.Read(args[1]) : null;
-        using (var server = invite==null ? Process.Start(start) : null)
+        var online=args.Length>1 && !string.IsNullOrEmpty(args[1]) ? OnlineServer.Read(args[1]) : null;
+        using (var server = online==null ? Process.Start(start) : null)
         try
         {
-            var endpoint=invite?.Target;
+            var endpoint=online?.Target;
             if(server!=null) {
                 var hello = server.StandardOutput.ReadLine().Split(' ');
                 if (hello[2] != Data.Content.ToString("x8")) throw new Exception("content mismatch");
                 Console.WriteLine(string.Join(" ", hello));
                 endpoint = new IPEndPoint(IPAddress.Loopback, int.Parse(hello[1]));
-            } else Console.WriteLine("Private server • encrypted UDP");
+            } else Console.WriteLine("Online server authenticated via TLS + encrypted UDP");
             for (int i = 0; i < 4; ++i)
             {
-                team[i] = new Session(endpoint, "陈sir " + i, i == 0 ? 0 : team[0].Code, Mode.Ranch, 0, 1, Now, invite);
+                team[i] = new Session(endpoint, "陈sir " + i, i == 0 ? 0 : team[0].Code, Mode.Ranch, 0, 1, Now, online);
                 Until(() => team[i].Connected);
                 if (team[i].Slot != i || team[0].Code != team[i].Code) throw new Exception("slot");
             }

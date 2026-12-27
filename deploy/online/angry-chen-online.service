@@ -1,5 +1,5 @@
 [Unit]
-Description=Angry Chen private playtest
+Description=Angry Chen online co-op
 After=network.target
 StartLimitIntervalSec=60
 StartLimitBurst=5
@@ -8,8 +8,8 @@ StartLimitBurst=5
 Type=simple
 DynamicUser=yes
 WorkingDirectory=/opt/angry-chen-remix
-LoadCredential=invite:/etc/angry-chen-remix/invite
-ExecStart=/usr/bin/python3 -I -B /opt/angry-chen-remix/friends.py --server /opt/angry-chen-remix/ac_server --port 8789
+LoadCredential=server.key:/etc/angry-chen-remix/server.key
+ExecStart=/usr/bin/python3 -I -B /opt/angry-chen-remix/gateway.py --cert /opt/angry-chen-remix/server.crt --server /opt/angry-chen-remix/ac_server --port 8789
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=7

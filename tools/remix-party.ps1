@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
@@ -7,11 +7,13 @@ param(
     [ValidateRange(0,5)][int]$Map = 0,
     [ValidateRange(0,3)][int]$Difficulty = 0,
     [ValidateRange(2,4)][int]$Players = 4,
-    [switch]$Friends
+    [switch]$HostLeaves,
+    [switch]$Online
 )
 $ErrorActionPreference='Stop'
 $folder=(Resolve-Path -LiteralPath $Player).Path
 $exe=Join-Path $folder 'angry-chen.exe'
+if(!(Test-Path -LiteralPath $exe -PathType Leaf)){ $exe=Join-Path $folder '陈sir Vs 羊问界.exe' }
 $server=Join-Path $folder 'ac_server.exe'
 foreach($path in @($exe,$server)) {
     if(!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "File not found $path" }
@@ -37,8 +39,8 @@ function Wait-RoomFile([string]$Path, [Diagnostics.Process]$Owner) {
     } while($true)
 }
 try {
-    if($Friends) {
-        if(!(Test-Path -LiteralPath "$folder/friends.acinvite" -PathType Leaf)){throw 'Missing private invitation'}
+    if($Online) {
+        if(!(Test-Path -LiteralPath "$folder/online.cfg" -PathType Leaf)){throw 'Missing public server configuration'}
         $port=0
     } else {
         $hello=Join-Path $root 'server.log'
@@ -56,7 +58,7 @@ try {
         $tool=@(2,0,1,2)[$i]
         $options=@('-screen-fullscreen','0','-screen-width','1280','-screen-height','720',
             '-force-d3d11','-logFile',('"'+$log+'"'),'-remixProof',('"'+$target+'"'),
-            '-proofParty',$port,'-proofSize',$Players,'-proofFriends',[int]$Friends.IsPresent,'-proofRoom',$code,'-proofSeat',$i,'-proofMute','1',
+            '-proofLeaveHost',[int]$HostLeaves.IsPresent,'-proofParty',$port,'-proofSize',$Players,'-proofOnline',[int]$Online.IsPresent,'-proofRoom',$code,'-proofSeat',$i,'-proofMute','1',
             '-proofMode',$modeId,'-proofMap',$Map,'-proofRoute',$Route,'-proofDifficulty',$Difficulty,
             '-proofMods',$mods,'-proofTool',$tool,'-proofWaves','1','-proofAgain',$again,'-proofDrop',$drop)
         $p=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $options -WindowStyle Hidden -PassThru
@@ -77,12 +79,20 @@ try {
         if($playing){Start-Sleep -Milliseconds 500}
     } while($playing)
     $score=$null
+    $finalSize=if($HostLeaves -and $again){$Players-1}else{$Players}
     for($i=0;$i -lt $Players;$i++) {
         $log=Get-Content -LiteralPath (Join-Path $root "seat-$i/player.log") -Encoding utf8
-        $row=$log|Where-Object {$_ -match "\[proof\] party=True slot=$i team=$Players run=$($again+1) "}
-        if(!$row -or !($log -match '\[remix\] audio gain=0 ') -or ($log -match 'Exception:|Shader error|ERROR') -or
-            !($log -match '\[proof\] career readback=True')) { throw "Seat $i proof incomplete" }
-        if(!($log -match "friend server=$($Friends.IsPresent)")) {throw 'Unexpected transport'}
+        if(!($log -match "online server=$($Online.IsPresent)") -or !($log -match '\[remix\] audio gain=0 ') -or
+            ($log -match 'Exception:|Shader error|ERROR')) { throw "Seat $i client failed" }
+        if($HostLeaves -and $i -eq 0) {
+            if(!($log -match 'host leaving fight played=')){throw 'Expected host to leave in battle'}
+            Write-Output 'Original host left in battle'
+            continue
+        }
+        if($HostLeaves -and (!($log -match 'host handed over in fight to slot=1 ') -or
+            !(Test-Path -LiteralPath "$root/seat-$i/handover.png"))) { throw "Seat $i missed host transfer" }
+        $row=$log|Where-Object {$_ -match "\[proof\] party=True slot=$i team=$finalSize run=$($again+1) "}
+        if(!$row -or !($log -match '\[proof\] career readback=True')) { throw "Seat $i proof incomplete" }
         foreach($shot in @('network','lobby','squad','result')) {
             if(!(Test-Path -LiteralPath "$root/seat-$i/$shot.png" -PathType Leaf)){throw "Seat $i missing $shot"}
         }
@@ -90,7 +100,7 @@ try {
             !(Test-Path -LiteralPath "$root/seat-$i/result-2.png" -PathType Leaf))) {throw "Seat $i replay failed"}
         if($i -eq ($Players-1) -and $cut -and !($log -match '\[proof\] caught up instance=3 ')) { throw 'Map resume failed' }
         $profile=Get-Content -LiteralPath (Join-Path $root "seat-$i/career-v1.json") -Encoding utf8 -Raw|ConvertFrom-Json
-        if($i -eq 0){$score=$profile.highScore}
+        if($null -eq $score){$score=$profile.highScore}
         if($profile.runs -ne 1+$again -or $profile.wins -ne 1+$again -or $profile.highScore -ne $score) { throw "Seat $i career mismatch" }
         Write-Output $row
     }

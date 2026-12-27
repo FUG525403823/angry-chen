@@ -1,5 +1,5 @@
 param([Parameter(Mandatory=$true)][string]$Server,[string]$RoslynDirectory = '',
-      [string]$NetworkReport = '', [string]$Invite = '')
+      [string]$NetworkReport = '', [string]$OnlineConfig = '')
 $ErrorActionPreference = 'Stop'
 if (-not $RoslynDirectory) {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -15,12 +15,12 @@ if ($NetworkReport) {
     New-Item -ItemType Directory -Force -Path (Split-Path $NetworkReport) | Out-Null
 }
 New-Item -ItemType Directory -Force -Path (Split-Path $exe) | Out-Null
-$files = @('Gun.cs','MapData.cs','Content.g.cs','InputStream.cs','Replication.cs','Session.cs','FriendsChannel.cs') | ForEach-Object { Join-Path $src $_ }
+$files = @('Gun.cs','MapData.cs','Content.g.cs','InputStream.cs','Replication.cs','Session.cs','OnlineChannel.cs') | ForEach-Object { Join-Path $src $_ }
 & (Join-Path $RoslynDirectory 'csc.exe') /nologo /warnaserror /langversion:latest /out:$exe $files (Join-Path $PSScriptRoot "$fixture.cs")
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
-if($Invite) {
+if($OnlineConfig) {
     if($NetworkReport){throw 'Network simulation uses an isolated server'}
-    & $exe (Resolve-Path -LiteralPath $Server).Path (Resolve-Path -LiteralPath $Invite).Path
+    & $exe (Resolve-Path -LiteralPath $Server).Path (Resolve-Path -LiteralPath $OnlineConfig).Path
 } else {
     & $exe (Resolve-Path -LiteralPath $Server).Path $NetworkReport
 }
