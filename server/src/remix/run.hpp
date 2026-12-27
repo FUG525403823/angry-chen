@@ -1,0 +1,89 @@
+#pragma once
+#include "remix/combat.hpp"
+#include "remix/path.hpp"
+#include "remix/wire.hpp"
+#include <array>
+#include <string>
+#include <vector>
+
+namespace ac::remix {
+
+enum class Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless };
+enum class Goal { Cull, Captain, Hold, Escort, Evac, King };
+enum class Phase { Lobby, Loading, Fight, Draft, Vote, Result };
+enum class Result { None, Victory, Defeat, Time, Lost, Evacuated };
+enum class Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse };
+struct Event {
+  Tick id = 0, tick = 0;
+  Fx kind{};
+  int slot = 0, amount = 0, flags = 0;
+  Vec at{}, dest{};
+};
+struct Member {
+  bool present = false, online = false, ready = false, loaded = false, selfSave = true;
+  Tick heard = 0;
+  std::string name;
+  Inbox input{};
+  Fighter body{};
+  std::array<int,3> offer{};
+  int choice = -1, vote = -1, revive = 0, target = -1, rescues = 0;
+  int tool = 0, toolLock = 0, pingLock = 0, lastHit = 0;
+  std::uint32_t cards = 0;
+};
+struct Hazard {
+  int kind = 0;
+  Vec at{}, dir{};
+  float radius = 0;
+  int life = 0, delay = 0, damage = 0;
+};
+struct Run {
+  Mode mode = Mode::Ranch;
+  Phase phase = Phase::Lobby;
+  Result result = Result::None;
+  Goal goal = Goal::Cull;
+  int map = 0, difficulty = 1, host = 0, team = 0;
+  int stage = 0, wave = 1, timer = 0, elapsed = 0, played = 0;
+  int quota = 0, spawned = 0, slain = 0, nextSheep = 1, bossHp = 0, bossMax = 0;
+  int progress = 0, required = 0, integrity = 100, carried = 0, score = 0;
+  int picked = 0, formations = 0, escorts = 0;
+  void regroup();
+  Vec objective{}, ping{};
+  int pingTime = 0, pingOwner = 0;
+  Tick now = 0, epoch = 1, instance = 0, runId = 0, eventId = 0;
+  std::uint32_t seed = 1;
+  bool paused = false, local = false;
+  std::array<Member, 4> players{};
+  std::array<Paths,2> paths{};
+  std::vector<Sheep> herd;
+  std::vector<Hazard> hazards;
+  std::deque<Event> events;
+
+  const MapInfo& layout() const { return kMaps[map]; }
+  Arena arena() const { return {layout().limit, layout().boxes}; }
+  int people(bool connected = false) const;
+  int add(std::string name);
+  void remove(int slot);
+  int random(int bound);
+  void change(Phase next, int ticks = 0);
+  void begin();
+  void load();
+  void fight();
+  void complete();
+  void finish(Result why);
+  void apply(int slot, int card);
+  void action(int slot, const Action& a);
+  void step();
+  void playerStep(int slot);
+  void rescue(int slot);
+  void wound(int slot, int damage, Vec source, Vec impulse = {});
+  void event(Fx kind, int slot, Vec at, Vec dest = {}, int amount = 0, int flags = 0);
+  void spawn(Breed breed, Vec position);
+  void enemies();
+  void attack(Sheep& sheep, int target);
+  void hazardsStep();
+  void objectiveStep();
+  bool bossRound() const { return goal == Goal::Captain || goal == Goal::King; }
+  int nearest(Vec position) const;
+  bool allReady() const;
+};
+}  // namespace ac::remix

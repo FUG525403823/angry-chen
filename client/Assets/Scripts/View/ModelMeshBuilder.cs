@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Ac.View
 {
     // Startup-only construction. Face-local vertices keep panels, bevels and barrel facets crisp.
-    internal sealed class ModelMeshBuilder
+    public class ModelMeshBuilder
     {
         private readonly List<Vector3> _vertices = new List<Vector3>(1024);
         private readonly List<Vector3> _normals = new List<Vector3>(1024);
@@ -26,6 +26,7 @@ namespace Ac.View
                     var b = Vector3.zero; b[v] = inset[v];
                     Face(p - a - b, p + a - b, p + a + b, p - a + b, n, color, center, rotation);
                 }
+                if (bevel <= 0f) continue;
                 for (var su = -1; su <= 1; su += 2)
                     for (var sv = -1; sv <= 1; sv += 2)
                     {
@@ -37,6 +38,7 @@ namespace Ac.View
                         Face(a, b, c, d, normal, color, center, rotation);
                     }
             }
+            if (bevel <= 0) return;
             for (var x = -1; x <= 1; x += 2)
                 for (var y = -1; y <= 1; y += 2)
                     for (var z = -1; z <= 1; z += 2)
@@ -81,7 +83,7 @@ namespace Ac.View
             }
         }
 
-        private void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, Color32 color, Vector3 center, Quaternion rotation)
+        protected void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, Color32 color, Vector3 center, Quaternion rotation)
         {
             if (Vector3.Dot(Vector3.Cross(b - a, c - a), outward) < 0f) { var swap = b; b = d; d = swap; }
             var normal = rotation * FaceNormal(a, b, c);
@@ -92,7 +94,7 @@ namespace Ac.View
             _indices.Add(start); _indices.Add(start + 2); _indices.Add(start + 3);
         }
 
-        private void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 outward, Color32 color, Vector3 center, Quaternion rotation)
+        protected void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 outward, Color32 color, Vector3 center, Quaternion rotation)
         {
             if (Vector3.Dot(Vector3.Cross(b - a, c - a), outward) < 0f) { var swap = b; b = c; c = swap; }
             var normal = rotation * FaceNormal(a, b, c);
@@ -116,6 +118,7 @@ namespace Ac.View
         public Mesh Finish(string name)
         {
             var mesh = new Mesh { name = name };
+            if (_vertices.Count > 65534) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(_vertices); mesh.SetNormals(_normals); mesh.SetColors(_colors);
             mesh.SetTriangles(_indices, 0); mesh.RecalculateBounds();
             return mesh;

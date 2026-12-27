@@ -108,7 +108,7 @@ std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& 
 }
 
 void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report) {
-  if (s.hp <= 0 || amount <= 0) return;
+  if (s.hp <= 0 || amount <= 0 || s.shielded) return;
   const int dealt = std::min(s.hp, amount);
   s.hp -= dealt;
   s.flashes = 5;

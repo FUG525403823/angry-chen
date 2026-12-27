@@ -1,0 +1,295 @@
+#include "remix/run.hpp"
+#include <algorithm>
+#include <utility>
+
+namespace ac::remix {
+
+int Run::people(bool connected) const {
+  int n = 0;
+  for (const auto& p : players) if (p.present && (!connected || p.online)) ++n;
+  return n;
+}
+int Run::add(std::string name) {
+  if (phase != Phase::Lobby) return -1;
+  for (int i = 0; i < 4; ++i) {
+    auto& p = players[i];
+    if (p.present) continue;
+    if (!people()) host = i;
+    p = Member{};
+    p.present = p.online = true;
+    p.heard = now;
+    p.name = std::move(name);
+    return i;
+  }
+  return -1;
+}
+void Run::remove(int slot) {
+  players[slot] = Member{};
+  if (host == slot) {
+    for (int i = 0; i < 4; ++i)
+      if (players[i].present) { host = i; if (players[i].online) break; }
+  }
+}
+int Run::random(int bound) {
+  seed ^= seed << 13;
+  seed ^= seed >> 17;
+  seed ^= seed << 5;
+  return static_cast<int>(seed % static_cast<unsigned>(bound));
+}
+bool Run::allReady() const {
+  for (const auto& p : players) if (p.present && (!p.ready || !p.online)) return false;
+  return people() > 0;
+}
+void Run::event(Fx kind, int slot, Vec at, Vec dest, int amount, int flags) {
+  events.push_back({++eventId, now, kind, slot, amount, flags, at, dest});
+  if (events.size() > 96) events.pop_front();
+}
+void Run::change(Phase next, int ticks) {
+  phase = next;
+  ++epoch;
+  elapsed = 0;
+  timer = ticks;
+  for (auto& p : players) {
+    p.input.controls.held = p.input.controls.x = p.input.controls.z = 0;
+    p.body.clicks.clear();
+    p.choice = p.vote = -1;
+    p.ready = p.loaded = false;
+    p.revive = 0;
+  }
+}
+void Run::begin() {
+  ++runId;
+  result = Result::None;
+  stage = played = score = 0;
+  wave = 1;
+  team = people();
+  for (auto& p : players) {
+    p.body = Fighter{};
+    p.cards = 0;
+    p.selfSave = true;
+    p.rescues = p.toolLock = p.pingLock = 0;
+  }
+  load();
+}
+void Run::load() {
+  change(Phase::Loading, 20 * kHz);
+  ++instance;
+  paths[0].build(arena(), .77f);
+  paths[1].build(arena(), 1.55f);
+  herd.clear();
+  hazards.clear();
+  events.clear();
+  pingTime = 0;
+  goal = stage == 0 ? Goal::Cull : Goal::Captain;
+  for (int i = 0; i < 4; ++i) {
+    auto& p = players[i];
+    auto& f = p.body;
+    f.at = {team == 1 ? 0.f : static_cast<float>(i * 2 - 3), -16};
+    f.history = History{};
+    f.yaw = f.pitch = 0;
+    f.hp = std::min(f.maxHp, std::max(35, f.hp + (stage > 0 ? 30 : 0)));
+    f.cooldown = f.dash = f.dashLock = f.reload = f.fury = 0;
+    f.force = {};
+    f.immune = 2 * kHz;
+    for (int g = 0; g < 3; ++g) {
+      f.ammo[g] = f.tune.capacity[g];
+      f.reserve[g] = kWeapons[g].reserve;
+    }
+  }
+}
+void Run::fight() {
+  change(Phase::Fight, (bossRound() ? 105 : 75) * kHz);
+  spawned = slain = bossHp = bossMax = picked = progress = carried = 0;
+  formations = escorts = 0;
+  quota = (bossRound() ? 16 : 32) + (team - 1) * 17;
+  required = quota;
+  integrity = 100;
+  objective = layout().nodes[0];
+  if (bossRound()) spawn(Breed::Boss, {0, 16});
+}
+void Run::complete() {
+  if (stage == 1) { finish(Result::Victory); return; }
+  change(Phase::Draft, 18 * kHz);
+  for (auto& p : players) {
+    if (!p.present) continue;
+    for (int i = 0; i < 3; ++i) {
+      int card = random(kCards);
+      for (int j = 0; j < kCards; ++j) {
+        const auto end = p.offer.begin() + i;
+        if (!(p.cards & (1u << card)) && std::find(p.offer.begin(), end, card) == end) break;
+        card = (card + 1) % kCards;
+      }
+      p.offer[i] = card;
+    }
+  }
+}
+void Run::finish(Result why) {
+  result = why;
+  paused = false;
+  change(Phase::Result);
+}
+void Run::apply(int slot, int card) {
+  auto& p = players[slot];
+  if (card < 0 || card >= kCards || (p.cards & (1u << card))) return;
+  p.cards |= 1u << card;
+  auto& f = p.body;
+  auto& t = f.tune;
+  switch (card) {
+    case 0: t.critical += .8f; break;
+    case 1: t.speed += .18f; t.dashCooldown -= 25; break;
+    case 2: ++t.chain; break;
+    case 3: t.heal += 3; f.maxHp += 20; f.hp += 20; break;
+    case 4:
+      t.reload *= .65f;
+      for (int& n : t.capacity) n += n / 2;
+      break;
+    case 5: t.rageGain += .7f; t.rageTicks += 150; break;
+  }
+}
+void Run::action(int slot, const Action& a) {
+  auto& p = players[slot];
+  if (!p.online || a.phase != epoch) return;
+  if (phase == Phase::Lobby && a.op == Op::Ready) p.ready = a.value != 0;
+  if (phase == Phase::Loading && a.op == Op::Loaded) p.loaded = true;
+  if (phase == Phase::Draft && a.op == Op::Pick && p.choice < 0 && a.value < 3 && a.value >= 0)
+    p.choice = a.value;
+  if (phase == Phase::Result && a.op == Op::Again) p.ready = a.value != 0;
+  if (phase != Phase::Fight) return;
+  if (local && a.op == Op::Pause) paused = a.value != 0;
+  auto& f = p.body;
+  if (paused || f.hp <= 0) return;
+  if (a.op == Op::Ping && !p.pingLock) {
+    const Vec dir = forward(a.yaw);
+    ping = f.at + dir * arena().trace(f.at, dir, 14);
+    ping.x = std::clamp(ping.x, -layout().limit, layout().limit);
+    ping.z = std::clamp(ping.z, -layout().limit, layout().limit);
+    pingTime = 250;
+    p.pingLock = 35;
+    pingOwner = slot;
+    event(Fx::Ping, slot, ping);
+  } else if (a.op == Op::Tool && !p.toolLock) {
+    p.toolLock = 18 * kHz;
+    for (auto& other : players) {
+      auto& body = other.body;
+      if (other.present && body.hp > 0 && (body.at - f.at).len() <= 7.f)
+        body.hp = std::min(body.maxHp, body.hp + 38);
+    }
+    event(Fx::Tool, slot, f.at);
+  } else if (f.press(a)) {
+    if (a.op == Op::Dash) event(Fx::Dodge, slot, f.at, f.dashDir);
+    if (a.op == Op::Rage) event(Fx::Roar, slot, f.at);
+  }
+}
+void Run::wound(int slot, int damage, Vec source, Vec impulse) {
+  auto& p = players[slot];
+  auto& f = p.body;
+  if (f.hp <= 0 || f.immune > 0) return;
+  const int absorbed = std::min(damage, f.shield);
+  f.shield -= absorbed;
+  f.hp = std::max(0, f.hp - (damage - absorbed));
+  p.lastHit = 18;
+  f.immune = 25;
+  f.force = f.force + impulse;
+  event(Fx::Damage, slot, source, f.at, damage - absorbed);
+}
+void Run::rescue(int slot) {
+  auto& p = players[slot];
+  int target = -1;
+  if (p.input.controls.held & Use) {
+    for (int j = 0; j < 4; ++j) {
+      const auto& o = players[j];
+      if (!o.present || o.body.hp > 0) continue;
+      if (slot == j && team == 1 && p.selfSave) target = j;
+      if (p.body.hp > 0 && (p.body.at - o.body.at).len() < 3.f) target = j;
+    }
+  }
+  if (target != p.target || target == -1) p.revive = 0;
+  p.target = target;
+  if (target == -1 || ++p.revive < 3 * kHz) return;
+  auto& down = players[target].body;
+  down.hp = down.maxHp / 2;
+  down.immune = 150;
+  if (slot == target) p.selfSave = false;
+  ++p.rescues;
+  p.revive = 0;
+  event(Fx::Heal, slot, down.at, {}, target);
+}
+void Run::playerStep(int slot) {
+  auto& p = players[slot];
+  if (!p.present || !p.online) return;
+  rescue(slot);
+  if (p.toolLock) --p.toolLock;
+  if (p.pingLock) --p.pingLock;
+  if (p.lastHit) --p.lastHit;
+  auto& f = p.body;
+  auto shot = f.step(now, p.input.controls, arena(), herd);
+  if (!shot) return;
+  event(Fx::Shot, slot, shot->start, shot->end, shot->weapon);
+  for (const auto& h : shot->hits) {
+    event(Fx::Hit, slot, h.at, {}, h.amount, (h.critical ? 1 : 0) | (h.killed ? 2 : 0));
+    for (auto& s : herd) if (s.id == h.id) s.killer = slot;
+  }
+}
+void Run::step() {
+  ++now;
+  if (!people()) return;
+  for (int i = 0; i < 4; ++i) {
+    auto& p = players[i];
+    if (!p.present) continue;
+    if (!local && now - p.heard >= 30 * kHz) { remove(i); continue; }
+    if (!local && now - p.heard >= 2 * kHz) p.online = false;
+    p.input.idle(now);
+    while (auto next = p.input.pop()) action(i, *next);
+  }
+  if (paused || !people(true)) return;
+  ++elapsed;
+  if (timer > 0) --timer;
+  switch (phase) {
+    case Phase::Lobby: if (allReady()) begin(); break;
+    case Phase::Loading:
+      for (const auto& p : players) {
+        if (!p.present || p.loaded) continue;
+        if (!timer) finish(Result::Lost);
+        return;
+      }
+      fight();
+      break;
+    case Phase::Fight: {
+      ++played;
+      if (pingTime) --pingTime;
+      for (int i = 0; i < 4; ++i) playerStep(i);
+      enemies();
+      hazardsStep();
+      bool alive = false;
+      for (auto& p : players)
+        if (p.present && (p.body.hp > 0 || (team == 1 && p.selfSave))) alive = true;
+      if (!alive) { finish(Result::Defeat); break; }
+      objectiveStep();
+      if (phase == Phase::Fight && !timer) finish(Result::Time);
+      break;
+    }
+    case Phase::Draft:
+      for (const auto& p : players) if (p.present && p.choice < 0 && timer) return;
+      for (int i = 0; i < 4; ++i) {
+        auto& p = players[i];
+        if (p.present) apply(i, p.offer[std::max(0, p.choice)]);
+      }
+      ++stage;
+      load();
+      break;
+    case Phase::Result: if (allReady()) begin(); break;
+    case Phase::Vote: break;
+  }
+}
+void Run::objectiveStep() {
+  if (bossRound()) {
+    regroup();
+    progress = bossMax - bossHp;
+    required = bossMax;
+    if (bossHp <= 0) complete();
+  } else {
+    progress = slain;
+    if (spawned >= quota && herd.empty()) complete();
+  }
+}
+}  // namespace ac::remix

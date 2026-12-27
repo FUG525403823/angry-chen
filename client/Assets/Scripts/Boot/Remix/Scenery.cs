@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using static Ac.Remix.Art;
+using V = UnityEngine.Vector3;
+
+namespace Ac.Remix
+{
+    internal sealed partial class Scenery : IDisposable
+    {
+        public readonly Transform Root;
+        public readonly int Map;
+        readonly Material sky;
+        readonly List<Action<float>> movers = new List<Action<float>>();
+        readonly System.Random rng;
+        float R(float low, float high) => low + (high-low)*(float)rng.NextDouble();
+        readonly Light key;
+        public Scenery(Transform parent, int map)
+        {
+            Map = map;
+            Root = Child(parent, Data.Maps[map].Name);
+            key = Child(Root, "Afternoon").gameObject.AddComponent<Light>();
+            key.type = LightType.Directional;
+            key.transform.localRotation = Quaternion.Euler(46,-38,0);
+            key.shadows = LightShadows.Soft;
+            key.shadowStrength = .84f;
+            key.shadowBias = .22f;
+            key.shadowNormalBias = .24f;
+            key.shadowNearPlane = .15f;
+            RenderSettings.sun = key;
+            sky = new Material(Resources.Load<Material>("RemixSky"));
+            RenderSettings.skybox = sky;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            rng = new System.Random(map + 4608);
+            switch (map)
+            {
+                default: Ranch(); break;
+            }
+        }
+        void Atmosphere(int top, int low, int sun, int ambient, int light, float intensity, float stars = 0,
+                        float fogStart = 31, float fogEnd = 91)
+        {
+            key.color = C(light);
+            key.intensity = intensity;
+            sky.SetColor("_Top", C(top)); sky.SetColor("_Low", C(low)); sky.SetColor("_Sun", C(sun));
+            sky.SetFloat("_Stars", stars);
+            RenderSettings.ambientLight = C(ambient);
+            RenderSettings.fogColor = C(low);
+            RenderSettings.fogStartDistance = fogStart;
+            RenderSettings.fogEndDistance = fogEnd;
+        }
+        public void Animate(float seconds)
+        {
+            foreach (var move in movers) move(seconds);
+        }
+        public void Dispose()
+        {
+            if (Root) { Root.gameObject.SetActive(false); UnityEngine.Object.Destroy(Root.gameObject); }
+            UnityEngine.Object.Destroy(sky);
+        }
+
+        void Ranch()
+        {
+            Atmosphere(0x1685eb,0xc2f7ff,0xfff0a0,0x9da2b3,0xffedd3,1.22f);
+            Put(Root,Cached("Ranch · foothills", a =>
+            {
+                for (int i=0; i<32; ++i)
+                {
+                    float angle = i*11.25f;
+                    V p = Radius(angle,R(50,68));
+                    float h = R(9,25);
+                    a.Ball(p+V.down*3,At(15,h,16),i%2==0 ? 0x347fb0 : 0x50a9bc,9,6);
+                    if (i%3 == 0) a.Ball(p+V.up*(h*.73f-3),At(9,h*.31f,9),0xfffdf6,9,5);
+                    var q = Radius(angle,R(34,46));
+                    a.Ball(q+V.down*3,At(12,R(5,11),11),i%3==0 ? 0x78ba5f : 0x399971,9,5);
+                    var c = Radius(angle,R(46,64)) + V.up*R(11,26);
+                    if (i%2==0) for(int j=0;j<5;++j)
+                        a.Ball(c+At((j-2)*2, j==2 ? 1.4f : 0,0),At(3,R(1,2.5f),3),Lit(0xfffbee),8,5);
+                }
+                for (int i=0; i<74; ++i)
+                {
+                    V t = Radius(i*360f/74,R(27,37));
+                    float h = R(3.5f,7.8f);
+                    a.Tube(t,t+V.up*(h*.8f),.38f,.19f,0x77382a,7);
+                    if (i%3!=0)
+                    {
+                        for (int j=0;j<3;++j)
+                            a.Tube(t+V.up*(.24f+j*.2f)*h,t+V.up*(.7f+j*.2f)*h,
+                                h*(.31f-j*.047f),0,j==1 ? 0x208765 : 0x145c55,8);
+                    }
+                    else
+                    {
+                        a.Ball(t+V.up*h, At(2.3f,2.6f,2.3f), 0x78c63e);
+                        a.Round(t+At(1,h-.9f,-1),1.6f,0x339950);
+                    }
+                }
+            }),default,false);
+            Put(Root,Cached("Ranch · clover and dust", a =>
+            {
+                a.Box(At(0,-.41f,0),At(96,.8f,96),0x8fcb4d);
+                for (int i=0; i<14; ++i)
+                    a.Box(At(-22.75f+i*3.5f,-.023f,0),At(3.49f,.04f,49),i%2==0?0x9edc51:0x8bd04b);
+                for (int i=0;i<3;++i)
+                    a.Box(At(0,.001f+i*.002f,0),At(i==0?5:3,.004f,52),0xf2bf6e,0,0,i*60);
+                for (int i=0; i<1200; ++i)
+                {
+                    V p = At(R(-24,24),.008f+R(0,.004f),R(-24,24));
+                    bool road = Mathf.Abs(p.x) < 2.5f || Mathf.Abs(p.x*.5f+p.z*.866f)<1.55f || Mathf.Abs(p.x*.5f-p.z*.866f)<1.55f;
+                    if (!road && i%4==0)
+                    {
+                        for (int j=-1;j<2;++j)
+                            a.Tri(p+V.left*.065f,p+V.right*.065f,p+At(j*.17f,R(.08f,.31f),.025f),V.back,0x559d36);
+                        if (i%5==0) a.Round(p+V.up*.22f,.077f,i%3==0?Cream:Gold,5);
+                    }
+                    else
+                    {
+                        float s = R(.04f,.4f);
+                        a.Tri(p,p+At(s,0,.08f),p+At(-s,0,s*.71f),V.up,road ? 0xd99c54 : 0x79b13c);
+                    }
+                }
+                a.Ring(V.up*.019f,4.6f,.15f,Cream,40,true);
+                for (int i=0;i<4;++i)
+                {
+                    var q = Quaternion.Euler(0,90*i,0);
+                    for (int j=0;j<=16;++j)
+                    {
+                        V foot = q*At(j*3-24,0,24);
+                        a.Box(foot+V.up*.83f,At(.29f,1.67f,.29f),0x975333,.037f);
+                        a.Box(foot+V.up*1.64f,At(.34f,.22f,.34f),Cream);
+                        if (j==16) continue;
+                        for(int k=0;k<2;++k) a.Beam(foot+V.up*(.56f+k*.62f),
+                            foot+V.up*(.56f+k*.62f)+q*V.right*3,.13f,.23f,k==1?0xf6c484:0xcd8542);
+                    }
+                }
+            }));
+            Put(Root,Cached("Ranch · barn and obstacles", a =>
+            {
+                Barn(a, At(0,0,29));
+                Silo(a, At(-9,0,29));
+                Silo(a, At(-13,0,30));
+                foreach (var b in Data.Maps[0].Boxes)
+                {
+                    var foot = At(b.X,0,b.Z);
+                    if (b.Art == 0) Hay(a,b);
+                    if (b.Art == 1)
+                    {
+                        a.Box(foot+V.up*b.H*.5f,At(b.W*2,b.H,b.D*2),0xa95931,.09f);
+                        for (int j=-1;j<=1;j+=2)
+                        {
+                            a.Box(foot+At(0,b.H*.5f,j*(b.D+.04f)),At(2*b.W,.21f,.14f),0xeb9943);
+                            for(int k=-1;k<=1;k+=2) {
+                                var p = foot+At(k*(b.W-.13f),b.H*.5f,j*b.D);
+                                a.Box(p,At(.24f,b.H,.2f),Cream);
+                                a.Beam(foot+At(k*b.W,0,j*(b.D+.13f)),foot+At(-k*b.W,b.H,j*(b.D+.13f)),.14f,.21f,0xffdb91);
+                            }
+                        }
+                        a.Box(foot+V.up*(b.H-.1f),At(2*b.W+.2f,.24f,2*b.D+.2f),0x23617a);
+                    }
+                    if (b.Art == 2)
+                    {
+                        for(int j=-1;j<=1;j+=2)
+                        {
+                            V p = foot+V.forward*(j*b.D);
+                            a.Box(p+V.up*.9f,At(.53f,1.8f,.53f),Ink,.06f);
+                            for(int k=0;k<4;++k) a.Box(p+V.up*(.26f+k*.45f),At(.55f,.19f,.55f),Gold);
+                            a.Round(p+V.up*1.9f,.24f,Lit(Mint));
+                        }
+                        for (int j=0;j<4;++j) a.Box(foot+V.up*(.31f+j*.4f),At(.09f,.07f,b.D*2),Lit(0x58ffff));
+                    }
+                }
+                for(int k=0;k<6;++k) {
+                    var p=At(-22+8*k,4,22);
+                    a.Tube(p-V.up*4,p,.09f,.07f,Brown);
+                    if (k==5) continue;
+                    for(int j=0;j<10;++j) {
+                        var left = p+At(.8f*j,-Mathf.Sin(j*.31416f)*.87f,0);
+                        var right = p+At(.8f*(j+1),-Mathf.Sin((j+1)*.31416f)*.87f,0);
+                        a.Beam(left,right,.025f,.024f,Ink);
+                        var bottom = (left+right)*.5f+V.down*.67f;
+                        a.Tri(left,right,bottom,V.back,j%3==0?Red:j%3==1?Gold:0x0cb9d0);
+                        a.Tri(left,right,bottom,V.forward,j%3==0?Red:j%3==1?Gold:0x0cb9d0);
+                    }
+                }
+                for (int k=0;k<2;++k)
+                {
+                    V p = k==0 ? At(17,0,28) : At(-27,0,-8);
+                    a.Tube(p,p+V.up*9,2.4f,1.2f,Cream,10);
+                    a.Tube(p+V.up*8.8f,p+V.up*11.2f,2,.1f,Red);
+                }
+            }));
+            for(int k=0;k<2;++k)
+            {
+                var rotor = Put(Root, Cached("Ranch · windmill",a => {
+                    for (int i=0; i<4; ++i)
+                    {
+                        var rot=Quaternion.Euler(0,0,i*90);
+                        a.Beam(V.zero,rot*V.up*5,.18f,.2f,Brown);
+                        a.Box(rot*At(.38f,3.1f,0),At(.78f,3.8f,.13f),Cream,0,0,0,90*i);
+                        a.Box(rot*At(.38f,4.8f,.01f),At(.79f,.33f,.2f),Red,0,0,0,90*i);
+                    }
+                    a.Round(V.zero,.58f,Gold);
+                }),k==0 ? At(17,8,26) : At(-25,8,-8));
+                float yRot=k==0?0:90;
+                movers.Add(t=>rotor.localRotation=Quaternion.Euler(0,yRot,t*24));
+            }
+        }
+        static void Barn(Art a,V p)
+        {
+            a.Box(p+V.up*2.9f,At(13,5.8f,8),0xd93936);
+            for(int i=0;i<2;++i)
+            {
+                int d = i==0?1:-1;
+                a.Tri(p+At(-6.5f,5.7f,d*4),p+At(6.5f,5.7f,d*4),p+At(0,10,d*4),V.forward*d,0xeb413d);
+                a.Box(p+At(d*3.45f,7.8f,0),At(8.5f,.44f,9),0x2c4559,.08f,0,0,-d*33);
+                a.Box(p+At(d*3.45f,7.65f,-4.49f),At(8.55f,.38f,.25f),Cream,0,0,0,-d*33);
+                a.Box(p+At(d*5,3,-4.12f),At(2.3f,2.3f,.4f),Cream);
+                a.Box(p+At(d*5,3,-4.34f),At(1.94f,1.94f,.1f),0x245478);
+                for(int k=0;k<2;++k) a.Box(p+At(d*5,3,-4.44f),At(.14f,2.1f,.1f),Cream,0,0,0,90*k);
+                a.Box(p+At(d*1.35f,2.5f,-4.16f),At(2.65f,5,.32f),0x8c3033);
+                for(int k=-1;k<=1;k+=2) a.Box(p+At(d*1.35f,2.5f,-4.42f),At(.23f,5.56f,.15f),Cream,0,0,0,k*27);
+            }
+            a.Box(p+At(0,5.5f,-4.37f),At(13,.37f,.42f),Cream);
+            a.Star(p+At(0,7.52f,-4.24f),1.41f,Lit(Gold));
+        }
+        static void Silo(Art a,V p)
+        {
+            a.Tube(p,p+V.up*10,1.84f,1.84f,0xf5e6c9,14);
+            for (int j=1;j<5;++j) a.Tube(p+V.up*(j*2),p+V.up*(j*2+.24f),1.87f,1.87f,Red,14);
+            a.Ball(p+V.up*10,At(1.97f,1.4f,1.97f),0x367088);
+        }
+        static void Hay(Art a,Obstacle b)
+        {
+            var p=At(b.X,b.H*.5f,b.Z);
+            a.Box(p,At(b.W*2,b.H,b.D*2),0xf8bb2e,.22f);
+            for(int j=-1;j<=1;j+=2) {
+                a.Box(p+V.right*(j*b.W*.56f),At(.13f,b.H+.025f,b.D*2+.025f),0x9d542c,.04f);
+                a.Box(p+V.forward*(j*b.D*.56f),At(b.W*2+.025f,b.H+.04f,.14f),0xbf6c26,.04f);
+                for(int k=1;k<10;++k)
+                {
+                    float y=(k*.09f-.45f)*b.H;
+                    a.Box(p+At(Mathf.Sin(k)*b.W*.34f,y,b.D*j),At(b.W*.53f,.055f,.015f),k%2==0?0xffe365:0xe99217,0,0,0,3*Mathf.Cos(k));
+                    a.Box(p+At(b.W*j,y,Mathf.Cos(k)*b.D*.34f),At(.015f,.046f,b.D*.51f),k%2==0?0xffe365:0xe99217);
+                }
+            }
+        }
+    }
+}

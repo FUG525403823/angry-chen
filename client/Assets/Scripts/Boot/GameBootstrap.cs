@@ -82,6 +82,8 @@ namespace Ac.Boot
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void Start()
         {
+            ResolveServer();
+            if (Ac.Remix.RemixGame.Install(ServerHost == null ? null : ServerHost + ":" + ServerPort)) return;
             // 日志落盘（C15 §5）：放在最前面 —— 后面每一步的失败都要留下结构化证据。
             ClientLog.Attach(Application.persistentDataPath);
             InstallTrigTable();

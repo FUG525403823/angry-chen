@@ -1,0 +1,154 @@
+using System;
+using System.IO;
+using System.Text;
+
+namespace Ac.Remix
+{
+    internal enum Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless }
+    internal enum Goal { Cull, Captain, Hold, Escort, Evac, King }
+    internal enum Phase { Lobby, Loading, Fight, Draft, Vote, Result }
+    internal enum Outcome { None, Victory, Defeat, Time, Lost, Evacuated }
+    internal enum Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse }
+    internal enum Breed { Wool, Ram, Runner, Tank, Spitter, Boss }
+    internal enum Intent { Chase, Windup, Rush, Dizzy, Cast, Leap }
+
+    internal sealed class Reader
+    {
+        public readonly byte[] Bytes = new byte[1201];
+        int index, length;
+        public bool Done => index == length;
+        public int Byte()
+        {
+            if (index >= length) throw new InvalidDataException("Truncated packet");
+            return Bytes[index++];
+        }
+        public int U16() => Byte() | Byte() << 8;
+        public uint U32() => (uint)(U16() | U16() << 16);
+        public ulong Token() => U32() | (ulong)U32() << 32;
+        public float Fixed() => unchecked((short)U16()) * .01f;
+        public Point Pos() => new Point(Fixed(), Fixed());
+        public string Text()
+        {
+            int count = Byte();
+            if (count > 24 || index + count > length) throw new InvalidDataException("Invalid text");
+            string text = Encoding.UTF8.GetString(Bytes, index, count);
+            index += count;
+            return text;
+        }
+        public Packet Begin(int size)
+        {
+            length = size; index = 0;
+            if (size < 16 || size > 1200 || U16() != 0x4341 || Byte() != Data.Protocol) return 0;
+            var kind = (Packet)Byte();
+            return U32() == Data.Content || kind == Packet.Reject ? kind : 0;
+        }
+    }
+    internal sealed class Player
+    {
+        public bool Present, Online, Ready, Loaded, SelfSave, Aiming;
+        public string Name;
+        public Point At;
+        public float Yaw, Pitch, Speed;
+        public int Hp, MaxHp, Shield, Gun, Rage, Fury, Dash, DashLock, Immune, Reload, Cooldown;
+        public int Shots, Hits, Kills, Damage, Rescues, Revive, Target, Tool, ToolLock, LastHit, Choice, Vote;
+        public int DashTicks, DashCooldown;
+        public uint Cards;
+        public readonly int[] Ammo = new int[3], Capacity = new int[3], Reserve = new int[3], Offer = new int[3];
+        public void Read(Reader r)
+        {
+            int f = r.Byte();
+            Present = (f & 1) != 0; Online = (f & 2) != 0; Ready = (f & 4) != 0;
+            Loaded = (f & 8) != 0; SelfSave = (f & 16) != 0; Aiming = (f & 64) != 0;
+            if (!Present) return;
+            Name = r.Text(); At = r.Pos(); Yaw = r.Fixed(); Pitch = r.Fixed();
+            Hp = r.U16(); MaxHp = r.U16(); Shield = r.U16();
+            Gun = r.Byte(); Rage = r.Byte(); Fury = r.U16();
+            Dash = r.Byte(); DashLock = r.U16(); Immune = r.U16(); Reload = r.U16(); Cooldown = r.Byte();
+            for (int i = 0; i < 3; i++) { Ammo[i] = r.Byte(); Capacity[i] = r.Byte(); Reserve[i] = (short)r.U16(); }
+            Shots = (int)r.U32(); Hits = (int)r.U32(); Kills = (int)r.U32(); Damage = (int)r.U32();
+            Rescues = r.U16(); Revive = r.Byte(); Target = r.Byte() - 1;
+            Tool = r.Byte(); ToolLock = r.U16(); LastHit = r.Byte();
+            Cards = r.U32(); Choice = r.Byte() - 1; Vote = r.Byte() - 1;
+            for (int i = 0; i < 3; ++i) Offer[i] = r.Byte();
+            Speed = r.Fixed(); DashTicks = r.Byte(); DashCooldown = r.U16();
+            if (Gun >= 3 || MaxHp <= 0 || Choice >= 3 || Target >= 4 || Vote >= 2 ||
+                Offer[0] >= Data.Cards.Length || Offer[1] >= Data.Cards.Length || Offer[2] >= Data.Cards.Length)
+                throw new InvalidDataException("Invalid player");
+        }
+    }
+    internal struct Threat
+    {
+        public int Kind, Life, Delay;
+        public Point At;
+        public float Radius;
+    }
+    internal sealed class State
+    {
+        public uint Tick, Epoch, Instance, Run, Ack, Frame;
+        public Phase Phase;
+        public Mode Mode;
+        public Goal Goal;
+        public Outcome Result;
+        public int Map, Difficulty, Host, Team, Stage, Wave, Time, Elapsed, Played;
+        public bool Paused;
+        public int Quota, Slain, Progress, Required, Integrity, Score, Carried, Picked, Escorts, PingTime, PingOwner;
+        public Point Objective, Ping;
+        public readonly Player[] Players = { new Player(), new Player(), new Player(), new Player() };
+        public readonly Threat[] Threats = new Threat[28];
+        public int Count;
+        public bool Read(Reader r, uint tick, uint epoch, uint instance)
+        {
+            Tick = tick; Epoch = epoch; Instance = instance;
+            Run = r.U32(); Ack = r.U32(); Frame = r.U32();
+            Phase = (Phase)r.Byte(); Mode = (Mode)r.Byte(); Goal = (Goal)r.Byte(); Result = (Outcome)r.Byte();
+            Map = r.Byte(); Difficulty = r.Byte(); Host = r.Byte(); Team = r.Byte(); Paused = r.Byte() != 0;
+            Stage = r.Byte(); Wave = r.U16(); Time = (int)r.U32(); Elapsed = (int)r.U32(); Played = (int)r.U32();
+            Quota = r.U16(); Slain = r.U16(); Progress = (int)r.U32(); Required = (int)r.U32();
+            Integrity = r.U16(); Score = (int)r.U32(); Objective = r.Pos();
+            Carried = r.Byte(); Picked = r.Byte(); Escorts = r.Byte(); PingTime = r.U16(); PingOwner = r.Byte(); Ping = r.Pos();
+            foreach (var p in Players) p.Read(r);
+            Count = r.Byte();
+            if (Count > Threats.Length) return false;
+            for (int i = 0; i < Count; i++)
+                Threats[i] = new Threat { Kind = r.Byte(), At = r.Pos(), Radius = r.Fixed(), Life = r.U16(), Delay = r.U16() };
+            return r.Done && Map < Data.Maps.Length && Host < 4 && Team <= 4 && Difficulty < 4 &&
+                   Phase <= Phase.Result && Mode <= Mode.Endless && Goal <= Goal.King && Result <= Outcome.Evacuated;
+        }
+    }
+    internal struct Sheep
+    {
+        public int Id, Hp, MaxHp, Elite, Timer, Flags;
+        public Point At;
+        public float Yaw, Radius;
+        public Breed Breed;
+        public Intent Intent;
+    }
+    internal sealed class Herd
+    {
+        public uint Tick;
+        public int Count;
+        public readonly Sheep[] Rows = new Sheep[36];
+        public bool Read(Reader r, uint tick)
+        {
+            Tick = tick; Count = r.Byte();
+            if (Count > Rows.Length) return false;
+            for (int i = 0; i < Count; ++i)
+            {
+                Rows[i] = new Sheep {
+                    Id = (int)r.U32(), Breed = (Breed)r.Byte(), Intent = (Intent)r.Byte(), At = r.Pos(),
+                    Yaw = r.Fixed(), Radius = r.Fixed(), Hp = (int)r.U32(), MaxHp = (int)r.U32(),
+                    Elite = r.Byte(), Timer = r.U16(), Flags = r.Byte()
+                };
+                if (Rows[i].Breed > Breed.Boss || Rows[i].MaxHp <= 0 || Rows[i].Radius > 5) return false;
+            }
+            return r.Done;
+        }
+    }
+    internal struct Effect
+    {
+        public uint Id;
+        public Fx Kind;
+        public int Slot, Amount, Flags;
+        public Point At, Dest;
+    }
+}

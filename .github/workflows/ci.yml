@@ -93,6 +93,9 @@ jobs:
         run: cmake --build build/server-windows --config Release --parallel 4
       - name: Execute complete server and harness contract tests
         run: ctest --test-dir build/server-windows -C Release --output-on-failure
+      - name: Exercise protocol 4 with four production C# sessions over UDP
+        shell: powershell
+        run: ./tools/remix-smoke.ps1 -Server build/server-windows/Release/ac_server.exe
 
   # S14 §4-7：同 job 依次跑 gate-4p2min、反向自检（必须红）、soak-4p5min；任一阈值 fail → 作业红。
   server-perf:

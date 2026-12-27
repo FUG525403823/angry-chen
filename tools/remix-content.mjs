@@ -35,6 +35,37 @@ for (const w of d.weapons) {
 }
 cpp += '}};\n';
 cs += '    };\n';
+cpp += '#MAP_HEADER#struct MapInfo { int act; float limit; std::span<const Box> boxes; std::array<Vec,5> route, nodes; };\n';
+let maps = '';
+cs += '    public static readonly MapData[] Maps = {\n';
+d.maps.forEach((m, i) => {
+  assert.equal(m.route.length, 5);
+  assert.equal(m.nodes.length, 5);
+  assert(m.boxes.length && m.act >= 1 && m.act <= 3);
+  const vec = p => '{'+p.map(literal).join(', ')+'}';
+  const points = p => '{{'+p.map(vec).join(', ')+'}}';
+  const positions = p => 'new Point[] { '+p.map(v => 'new Point('+v.map(literal).join(', ')+')').join(', ')+' }';
+  cpp += 'inline constexpr std::array<Box, '+m.boxes.length+'> kBoxes'+i+'{{\n';
+  cs += '        new MapData('+[m.name,m.boss,m.tip].map(x=>JSON.stringify(x)).join(', ')+', '+m.act+', '+m.limit+', new Obstacle[] {\n';
+  for (const b of m.boxes) {
+    assert.equal(b.length,6);
+    assert(b[2]>0 && b[3]>0 && b[4]>0);
+    cpp += '  {'+vec(b.slice(0,2))+', '+vec(b.slice(2,4))+', '+b.slice(4).map(literal).join(', ')+'},\n';
+    cs += '            new Obstacle('+b.map(literal).join(', ')+'),\n';
+  }
+  cpp += '}};\n';
+  maps += '  {'+m.act+', '+m.limit+', kBoxes'+i+', '+points(m.route)+', '+points(m.nodes)+'},\n';
+  cs += '        }, '+positions(m.route)+', '+positions(m.nodes)+'),\n';
+  for (const [x,z] of [...m.route,...m.nodes,[-3,-16],[-1,-16],[1,-16],[3,-16],[0,16]]) {
+    assert(Math.max(Math.abs(x),Math.abs(z)) < m.limit);
+    assert(!m.boxes.some(([a,b,w,h])=>Math.abs(x-a)<w+.9 && Math.abs(z-b)<h+.9), m.name+' spawn overlaps '+x+','+z);
+  }
+});
+cpp = cpp.replace('#MAP_HEADER#','').replace('#include <array>', '#include "remix/geometry.hpp"\n#include <array>');
+cpp += 'inline constexpr std::array<MapInfo, '+d.maps.length+'> kMaps{{\n'+maps+'}};\n';
+cs += '    };\n';
+cpp += 'inline constexpr int kCards = '+d.cards.length+';\n';
+cs += '    public static readonly string[][] Cards = {\n'+d.cards.map(c => '        new[] { '+c.map(x=>JSON.stringify(x)).join(', ')+' },\n').join('')+'    };\n';
 function emit(file, body) {
   if (process.argv.includes('--check')) {
     assert.equal(fs.readFileSync(file,'utf8').replaceAll('\r\n','\n'), body, 'stale '+file);

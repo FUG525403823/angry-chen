@@ -36,7 +36,7 @@ class UdpSocket {
   UdpSocket(UdpSocket&& other) noexcept;
   UdpSocket& operator=(UdpSocket&& other) noexcept;
 
-  bool bind(uint16_t port);  // 0 = 由系统分配，可用 boundPort() 取回
+  bool bind(uint16_t port, bool loopbackOnly = false);  // 0 = 由系统分配，可用 boundPort() 取回
   uint16_t boundPort() const noexcept { return port_; }
 
   int sendTo(const Endpoint& to, std::span<const uint8_t> bytes);

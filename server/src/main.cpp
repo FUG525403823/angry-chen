@@ -6,6 +6,7 @@
 #include "metrics/metrics.hpp"
 #include "persist/match_store.hpp"
 #include "server/runtime.hpp"
+#include "remix/service.hpp"
 #include "server/serve_cli.hpp"
 #include "server/shutdown.hpp"
 
@@ -21,6 +22,7 @@
 namespace {
 
 void printUsage(const char* argv0) {
+  std::printf("  --v3 [--udp-port=8788|--solo]  Protocol 4 co-op or loopback with dynamic port\n");
   std::printf("usage: %s [--version|--help|--selftest-log|--selftest-metrics|--selftest-store]\n", argv0);
   std::printf("  --version         打印版本行后退出\n");
   std::printf("  --help            打印本帮助后退出\n");
@@ -149,6 +151,8 @@ int runServe(int argc, char** argv) {
 
 int main(int argc, char** argv) {
   try {
+    for (int i = 1; i < argc; ++i)
+      if (std::string_view(argv[i]) == "--v3") return ac::remix::serve(argc, argv);
     ac::log::applyLogLevelFromEnv();
     ac::log::applyLogFileFromEnv();
     // D3：先扫一遍 argv 找 --serve，再分派 —— `ac_server --http-port 8799 --serve` 与

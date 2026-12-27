@@ -1,0 +1,83 @@
+#include "remix/service.hpp"
+
+namespace ac::remix {
+namespace {
+Writer header(Packet type, const Run& r, Token key) {
+  Writer w(type);
+  w.token(key);
+  w.u32(r.now);
+  w.u32(r.epoch);
+  w.u32(r.instance);
+  return w;
+}
+void member(Writer& w, const Member& p) {
+  const auto& f = p.body;
+  const int flags = int(p.present) | (p.online << 1) | (p.ready << 2) | (p.loaded << 3) |
+                    (p.selfSave << 4) | (int(p.choice >= 0) << 5) | ((p.input.controls.held & Aim) << 5);
+  w.u8(flags);
+  if (!p.present) return;
+  w.str(p.name);
+  w.pos(f.at); w.fixed(f.yaw); w.fixed(f.pitch);
+  w.u16(f.hp); w.u16(f.maxHp); w.u16(f.shield);
+  w.u8(f.gun); w.u8(f.rage); w.u16(f.fury);
+  w.u8(f.dash); w.u16(f.dashLock); w.u16(f.immune);
+  w.u16(f.reload); w.u8(f.cooldown);
+  for (int i = 0; i < 3; ++i) {
+    w.u8(f.ammo[i]); w.u8(f.tune.capacity[i]); w.u16(f.reserve[i]);
+  }
+  w.u32(f.shots); w.u32(f.hits); w.u32(f.kills); w.u32(f.damage);
+  w.u16(p.rescues); w.u8(p.revive); w.u8(p.target + 1);
+  w.u8(p.tool); w.u16(p.toolLock); w.u8(p.lastHit);
+  w.u32(p.cards);
+  w.u8(p.choice + 1); w.u8(p.vote + 1);
+  for (int card : p.offer) w.u8(card);
+  w.fixed(f.tune.speed); w.u8(f.tune.dashTicks); w.u16(f.tune.dashCooldown);
+}
+}  // namespace
+
+Writer statePacket(const Run& r, Token key, int slot) {
+  auto w = header(Packet::State, r, key);
+  w.u32(r.runId);
+  w.u32(r.players[slot].input.ack);
+  w.u32(r.players[slot].input.controls.frame);
+  w.u8(static_cast<int>(r.phase)); w.u8(static_cast<int>(r.mode));
+  w.u8(static_cast<int>(r.goal)); w.u8(static_cast<int>(r.result));
+  w.u8(r.map); w.u8(r.difficulty); w.u8(r.host); w.u8(r.team); w.u8(r.paused);
+  w.u8(r.stage); w.u16(r.wave); w.u32(r.timer); w.u32(r.elapsed); w.u32(r.played);
+  w.u16(r.quota); w.u16(r.slain); w.u32(r.progress); w.u32(r.required);
+  w.u16(r.integrity); w.u32(r.score); w.pos(r.objective);
+  w.u8(r.carried); w.u8(r.picked); w.u8(r.escorts); w.u16(r.pingTime); w.u8(r.pingOwner); w.pos(r.ping);
+  for (const auto& p : r.players) member(w, p);
+  const auto count = static_cast<int>(std::min<std::size_t>(r.hazards.size(), 28));
+  w.u8(count);
+  for (int i = 0; i < count; ++i) {
+    const auto& h = r.hazards[i];
+    w.u8(h.kind); w.pos(h.at); w.fixed(h.radius); w.u16(h.life); w.u16(h.delay);
+  }
+  return w;
+}
+
+Writer herdPacket(const Run& r, Token key) {
+  auto w = header(Packet::Herd, r, key);
+  w.u8(static_cast<int>(r.herd.size()));
+  for (const auto& s : r.herd) {
+    w.u32(s.id); w.u8(static_cast<int>(s.breed)); w.u8(static_cast<int>(s.state));
+    w.pos(s.at); w.fixed(s.heading.yaw()); w.fixed(s.radius);
+    w.u32(s.hp); w.u32(s.maxHp); w.u8(s.elite); w.u16(s.timer);
+    w.u8((s.flashes > 0) | ((s.slow > 0) << 1) | ((s.burn > 0) << 2) | ((s.mark > 0) << 3) | (s.shielded << 4) | (s.escort << 5));
+  }
+  return w;
+}
+Writer eventPacket(const Run& r, Token key) {
+  auto w = header(Packet::Effects, r, key);
+  auto start = r.events.size();
+  while (start && r.events.size() - start < 46 && r.events[start-1].tick + 14 >= r.now) --start;
+  w.u8(static_cast<int>(r.events.size() - start));
+  for (; start < r.events.size(); ++start) {
+    const auto& e = r.events[start];
+    w.u32(e.id); w.u8(static_cast<int>(e.kind)); w.u8(e.slot); w.u32(e.amount); w.u8(e.flags);
+    w.pos(e.at); w.pos(e.dest);
+  }
+  return w;
+}
+}  // namespace ac::remix

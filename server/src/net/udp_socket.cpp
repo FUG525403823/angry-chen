@@ -131,7 +131,7 @@ UdpSocket& UdpSocket::operator=(UdpSocket&& other) noexcept {
   return *this;
 }
 
-bool UdpSocket::bind(uint16_t port) {
+bool UdpSocket::bind(uint16_t port, bool loopbackOnly) {
   close();
   lastError_ = SocketError::kNone;
   if (!ensureWinsock()) {
@@ -148,7 +148,7 @@ bool UdpSocket::bind(uint16_t port) {
     closeNative(socket);
     return false;
   }
-  const Endpoint local{0u, port};
+  const Endpoint local{loopbackOnly ? 0x7f000001u : 0u, port};
   const sockaddr_in address = toSockaddr(local);
   if (::bind(socket, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) != 0) {
     lastError_ = mapLastError();

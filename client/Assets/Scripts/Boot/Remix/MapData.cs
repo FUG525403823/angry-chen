@@ -1,0 +1,38 @@
+using System;
+
+namespace Ac.Remix
+{
+    internal readonly struct Point
+    {
+        public readonly float X, Z;
+        public Point(float x, float z) { X = x; Z = z; }
+    }
+    internal readonly struct Obstacle
+    {
+        public readonly float X, Z, W, D, H;
+        public readonly int Art;
+        public Obstacle(float x, float z, float w, float d, float h, int art)
+        { X = x; Z = z; W = w; D = d; H = h; Art = art; }
+    }
+    internal sealed class MapData
+    {
+        public readonly string Name, Boss, Tip;
+        public readonly int Act;
+        public readonly float Limit;
+        public readonly Obstacle[] Boxes;
+        public readonly Point[] Route, Nodes;
+        public MapData(string name, string boss, string tip, int act, float limit,
+                       Obstacle[] boxes, Point[] route, Point[] nodes)
+        {
+            Name = name; Boss = boss; Tip = tip; Act = act; Limit = limit;
+            Boxes = boxes; Route = route; Nodes = nodes;
+        }
+        public bool Free(float x, float z, float r)
+        {
+            if (Math.Max(Math.Abs(x), Math.Abs(z)) + r > Limit) return false;
+            foreach (var b in Boxes)
+                if (Math.Abs(x - b.X) < b.W + r && Math.Abs(z - b.Z) < b.D + r) return false;
+            return true;
+        }
+    }
+}
