@@ -24,6 +24,125 @@ void hold(Run& r, int slot, int held, int ticks) {
 }
 }  // namespace
 
+AC_TEST(remix_room_configuration_is_atomic_authorized_and_invalidates_old_ready) {
+  Run r;
+  r.add("A");
+  r.add("B");
+  const auto before = r.epoch;
+  const int selection = (static_cast<int>(Mode::Hold) << 5) | (4 << 2) | 3;
+  r.action(1,{1,0,before,Op::Ready,1});
+  r.action(1,{2,0,before,Op::Configure,selection});
+  for (int bad : {-1, 4, 36, 88, 223, 224, 255, 256})
+    r.action(0,{3,0,before,Op::Configure,bad});
+  r.action(0,{4,0,before,Op::Configure,1});
+  AC_CHECK(r.mode==Mode::Ranch && r.map==0 && r.difficulty==1 && r.epoch==before && r.players[1].ready);
+  r.action(0,{5,0,before,Op::Ready,1});
+  r.action(0,{6,0,before,Op::Configure,selection});
+  AC_CHECK_EQ(r.epoch,before);
+  r.action(0,{7,0,before,Op::Ready,0});
+  r.action(0,{8,0,before,Op::Configure,selection});
+  AC_CHECK(r.mode==Mode::Hold && r.map==4 && r.difficulty==3 && r.epoch==before+1);
+  r.action(0,{9,0,before,Op::Ready,1});
+  r.action(1,{10,0,before,Op::Ready,1});
+  r.step();
+  AC_CHECK(r.phase==Phase::Lobby && !r.players[0].ready && !r.players[1].ready);
+  r.remove(0);
+  r.action(1,{11,0,r.epoch,Op::Configure,selection - 1});
+  AC_CHECK_EQ(r.difficulty,2);
+  AC_CHECK_EQ(r.add("C"),0);
+  AC_CHECK_EQ(r.host,1);
+  for(int i=0;i<2;++i) r.action(i,{12,0,r.epoch,Op::Ready,1});
+  r.step();
+  r.action(1,{13,0,r.epoch,Op::Configure,1});
+  AC_CHECK(r.phase==Phase::Loading && r.goal==Goal::Hold && r.map==4 && r.difficulty==2);
+}
+
+AC_TEST(remix_all_room_selections_launch_the_requested_mode_map_and_difficulty) {
+  int valid=0;
+  for (int packed=0; packed<=255; ++packed) {
+    Run r;
+    r.add("A");
+    r.add("B");
+    const auto next=static_cast<Mode>(packed>>5);
+    const int map=(packed>>2)&7;
+    const int level=packed&3;
+    r.action(0,{1,0,r.epoch,Op::Configure,packed});
+    if (next>Mode::Endless || map>=6 || (next<=Mode::Tour && map)) {
+      AC_CHECK(r.mode==Mode::Ranch && r.map==0 && r.difficulty==1 && r.epoch==1);
+      continue;
+    }
+    ++valid;
+    for(int i=0;i<2;++i) r.action(i,{2,0,r.epoch,Op::Ready,1});
+    r.step();
+    if (next==Mode::Tour) {
+      AC_CHECK(r.phase==Phase::Vote);
+      for(int i=0;i<2;++i) r.action(i,{3,0,r.epoch,Op::Vote,1});
+      r.step();
+    }
+    AC_CHECK(r.phase==Phase::Loading && r.map==(next==Mode::Tour ? 3 : map));
+    for(int i=0;i<2;++i) r.action(i,{4,0,r.epoch,Op::Loaded});
+    r.step();
+    AC_CHECK(r.phase==Phase::Fight && r.team==2 && r.mode==next && r.difficulty==level);
+  }
+  AC_CHECK_EQ(valid,128);
+}
+
+AC_TEST(remix_mixed_replay_votes_keep_the_room_and_clear_only_match_state) {
+  auto r=team(2);
+  auto& p=r.players[1];
+  p.mods=37;
+  p.input.ack=45;
+  p.body.shots=14;
+  p.cards=123;
+  p.bonus=350;
+  r.score=1000;
+  r.wave=10; r.incident=1; r.route=5; r.seals=4; r.stage=4; r.played=100;
+  r.hazards.resize(2);
+  r.spawn(Breed::Wool,{1,4});
+  r.event(Fx::Shot,0,{1,2});
+  r.finish(Result::Victory);
+  const auto result=r.epoch;
+  r.action(1,{1,0,result,Op::Again,2});
+  r.step();
+  AC_CHECK(p.backToLobby && p.ready && r.phase==Phase::Result && r.score==1000);
+  r.action(1,{2,0,result,Op::Again,0});
+  AC_CHECK(!p.backToLobby && !p.ready);
+  r.action(1,{3,0,result,Op::Again,2});
+  r.action(0,{4,0,result,Op::Again,1});
+  r.step();
+  AC_CHECK(r.phase==Phase::Lobby && r.result==Result::None && !p.ready && !p.backToLobby);
+  AC_CHECK(r.runId==1 && r.instance==1 && r.people()==2 && r.host==0);
+  AC_CHECK(r.score==0 && r.wave==1 && !r.incident && !r.seals && !r.played && !r.route);
+  AC_CHECK(r.herd.empty() && r.events.empty() && r.hazards.empty());
+  AC_CHECK(!p.body.shots && !p.cards && !p.bonus && p.mods==37 && p.input.ack==45 && p.online);
+  r.action(0,{5,0,result,Op::Again,1});
+  r.action(1,{6,0,result,Op::Ready,1});
+  AC_CHECK(!p.ready && !r.players[0].ready);
+  AC_CHECK_EQ(r.add("New"),2);
+  r.action(0,{7,0,r.epoch,Op::Configure,(6<<5)|(5<<2)|2});
+  for(int i=0;i<3;++i) r.action(i,{8,0,r.epoch,Op::Ready,1});
+  r.step();
+  AC_CHECK(r.phase==Phase::Loading && r.mode==Mode::Endless && r.team==3 && r.map==5);
+  AC_CHECK(r.instance==2 && r.runId==2 && !p.ready && p.mods==37 && p.input.ack==45);
+}
+
+AC_TEST(remix_departure_and_late_ready_cannot_start_an_empty_party) {
+  Run r;
+  r.add("A");
+  r.add("B");
+  r.action(1,{1,0,r.epoch,Op::Ready,1});
+  r.remove(0);
+  r.action(1,{2,0,r.epoch,Op::Ready,1});
+  r.step();
+  AC_CHECK(r.phase==Phase::Lobby && r.host==1 && !r.players[1].ready);
+  r.action(1,{3,0,r.epoch,Op::Configure,(6<<5)|1});
+  AC_CHECK(r.mode==Mode::Endless && r.difficulty==1);
+  r.add("C");
+  r.action(0,{4,0,r.epoch,Op::Ready,1});
+  r.step();
+  AC_CHECK(r.phase==Phase::Lobby && !r.players[1].ready);
+}
+
 AC_TEST(remix_room_waits_for_every_load_and_ignores_old_edges) {
   Run r;
   for (int i = 0; i < 4; ++i) {

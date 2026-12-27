@@ -39,6 +39,7 @@ namespace Ac.Remix
         public int Slot { get; private set; }
         public int Code { get; private set; }
         public uint Frame => input.Frame;
+        public bool Pending => input.Pending != 0;
         public bool Connected => received;
         public bool Resuming { get; private set; }
         public string Error { get; private set; }

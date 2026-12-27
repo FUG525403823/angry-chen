@@ -86,6 +86,11 @@ namespace Ac.Remix
             }
         }
         readonly PracticePath autoPath=new PracticePath();
+        void PreviewLocation(Mode mode,int map,int difficulty)
+        {
+            Mode=mode; Map=mode<=Mode.Tour?0:map; Difficulty=difficulty;
+            Show(Page.Home);
+        }
         void DriveCapture()
         {
             if(proof==null) return;
@@ -106,7 +111,7 @@ namespace Ac.Remix
                     Music=41;Mix();
                     Debug.Log("[proof] two stems started + gain zero verified "+music);
                     if(music==5) {Application.Quit();return;}
-                    SelectAction(Mode.Cull,music+1,Difficulty);
+                    PreviewLocation(Mode.Cull,music+1,Difficulty);
                 }
                 return;
             }
@@ -116,11 +121,11 @@ namespace Ac.Remix
                 if(!captured.Contains("home")) { Capture("home"); return; }
                 if(Arg("-proofMenus")=="1") {
                     for(int t=0;t<6;t++) if(!captured.Contains("scene-"+t)) {
-                        SelectAction(Mode.Cull,t,Difficulty);
+                        PreviewLocation(Mode.Cull,t,Difficulty);
                         Capture("scene-"+t); return;
                     }
                     for(int t=0;t<3;t++) if(!captured.Contains("action-"+t)) {
-                        SelectAction((Mode)t,0,Difficulty);
+                        PreviewLocation((Mode)t,0,Difficulty);
                         Show(Page.Select);Capture("action-"+t);return;
                     }
                     for(int t=0;t<6;t++) if(!captured.Contains("gear-"+t)) {
@@ -169,7 +174,9 @@ namespace Ac.Remix
                     }
                 }
                 if(Arg("-proofMenus")=="1" && elapsed>2) { Debug.Log("[proof] menus complete"); Application.Quit(); return; }
-                if(elapsed>2) Enter(true);
+                if(elapsed>2 && !ui.ClickForProof("单人开战")) {
+                    Debug.LogError("[proof] single-player entry missing");Application.Quit(4);
+                }
                 return;
             }
             if(page==Page.Pause && Arg("-proofPause")=="1") {
@@ -192,7 +199,13 @@ namespace Ac.Remix
                 if(Arg("-proofShowroom")=="1" && ReviewBench()) return;
                 CloseGear();return;
             }
-            if(page==Page.Select) { Show(Page.Home); return; }
+            if(page==Page.Select) {
+                if(Arg("-proofMenus")=="1") { CancelSelection();return; }
+                if(!ui.ChooseForProof(Mode,Map,Difficulty) || !ui.ClickForProof("开始战斗")) {
+                    Debug.LogError("[proof] single-player selection failed");Application.Quit(4);
+                }
+                return;
+            }
             if(page==Page.Library) { Show(Page.Home);return; }
             if(page==Page.Settings) {
                 if(Binding>=0 && captured.Contains("binding")) {

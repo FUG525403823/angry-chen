@@ -1,15 +1,46 @@
 using System.IO;
 using UnityEngine;
+using UnityEngine.UI;
 using static Ac.Remix.Art;
 
 namespace Ac.Remix
 {
+    internal sealed partial class Overlay
+    {
+        // Use the actual buttons, including their visibility and enable state.
+        public bool ClickForProof(string title)
+        {
+            foreach(var b in page.GetComponentsInChildren<Button>())
+                if(b.interactable && b.transform.parent.name=="Button • "+title) {
+                    b.onClick.Invoke();
+                    return true;
+                }
+            return false;
+        }
+        public bool ChooseForProof(Mode mode,int map,int difficulty)
+        {
+            if(!ClickForProof(ModeNames[(int)mode])) return false;
+            if(mode>=Mode.Cull) mapChoices[map].onClick.Invoke();
+            return ClickForProof(Difficulties[difficulty]) && pending==mode && level==difficulty &&
+                (mode<=Mode.Tour || chosenMap==map);
+        }
+        public bool ReadyForProof(bool back=false)
+        {
+            var b=back ? backButton : readyButton;
+            if(!b || !b.interactable || !b.gameObject.activeInHierarchy) return false;
+            b.onClick.Invoke();
+            return true;
+        }
+    }
+
     // Explicit online runs use the installed endpoint. Other tests stay on loopback.
     internal sealed partial class RemixGame
     {
         bool partyProof, dropPlanned, dropStarted, dropVerified, leaveHost, migrated;
         int partyRoom, repeats, partySize=4;
-        float wakeAt;
+        float wakeAt, lobbyStart;
+        bool circuit, recreated, selected;
+        int firstCode, firstSlot;
         uint beforeDrop, readyEpoch;
         int oldPort, heldSeat, heldCode;
         void SetupPartyProof()
@@ -21,6 +52,7 @@ namespace Ac.Remix
                 Debug.LogError("[proof] missing public server configuration");Application.Quit(4);return;
             }
             partyProof=true;
+            circuit=Arg("-proofCircuit")=="1";
             if(int.TryParse(Arg("-proofSize"),out int size)) partySize=Mathf.Clamp(size,2,4);
             Online=online;
             if(!online) Address="127.0.0.1:"+port;
@@ -49,27 +81,77 @@ namespace Ac.Remix
             }
             return dropStarted && Clock<wakeAt;
         }
-        bool DriveParty()
+        bool SelectForParty(State s)
         {
-            if(page==Page.Home) {Show(Page.Network);Capture("network");return true;}
-            if(page==Page.Network) {ui.SubmitPartyProof(partyRoom);return true;}
-            if(session==null || !session.Connected || session.Resuming) return true;
-            var s=session.State;
-            if(page==Page.Lobby) {
-                if(captured.Add("room-code")) {
-                    File.WriteAllText(Path.Combine(proof,"room.txt"),session.Code.ToString());
-                    Debug.Log("[proof] joined slot="+session.Slot+" room="+session.Code);
-                }
-                if(Clock-proofStart>55) { Debug.LogError("[proof] lobby timeout");Application.Quit(4);return true; }
-                int online=0;
-                foreach(var mate in s.Players) if(mate.Present && mate.Online) ++online;
-                if(online!=partySize) return true;
-                if(captured.Add("complete-lobby")) { resumeAt=Clock+.65f; Capture("lobby"); }
-                if(Clock>=resumeAt && readyEpoch!=s.Epoch) {
-                    Press(Op.Ready,1); readyEpoch=s.Epoch;
-                }
+            bool changed=circuit && s.Run==2;
+            string suffix=recreated?"-new":changed?"-changed":"";
+            var mode=changed?Mode.Endless:Mode;
+            int map=changed?(Map+1)%6:mode<=Mode.Tour?0:Map;
+            int level=changed?(Difficulty+1)%2:Difficulty;
+            if(page==Page.Select) {
+                if(!selected) {
+                    if(!ui.ChooseForProof(mode,map,level)) {
+                        Debug.LogError("[proof] menu selection failed");Application.Quit(4);return true;
+                    }
+                    Capture("select"+suffix);
+                    selected=true;
+                    resumeAt=Clock+.45f;
+                } else if(Clock>=resumeAt && CanEditRoom) ui.ClickForProof("确认选关");
                 return true;
             }
+            if(captured.Add("room-code"+suffix)) {
+                lobbyStart=Clock;
+                selected=false;
+                if(!changed) {
+                    File.WriteAllText(Path.Combine(proof,"room"+suffix+".txt"),session.Code.ToString());
+                    firstCode=session.Code; firstSlot=session.Slot;
+                } else if(firstCode!=session.Code || firstSlot!=session.Slot || session.Me.Ready ||
+                        s.Played!=0 || s.Score!=0 || session.Me.Cards!=0 || session.Me.Shots!=0) {
+                    Debug.LogError("[proof] returning to lobby lost identity or kept match state");
+                    Application.Quit(4);return true;
+                }
+                Debug.Log("[proof] joined slot="+session.Slot+" lobby="+suffix);
+            }
+            if(Clock-lobbyStart>55) {Debug.LogError("[proof] lobby timeout");Application.Quit(4);return true;}
+            int online=0;
+            foreach(var mate in s.Players) if(mate.Present && mate.Online) ++online;
+            if(online!=partySize || session.Pending) return true;
+            bool matches=s.Mode==mode && s.Map==map && s.Difficulty==level;
+            if(session.Slot==s.Host && !selected) {
+                // A guest readies under the old settings before the host changes them.
+                if(!matches && !s.Players[1].Ready) return true;
+                if(CanEditRoom) ui.ClickForProof("关卡与难度");
+                return true;
+            }
+            if(!matches) {
+                if(session.Slot!=s.Host && !session.Me.Ready && readyEpoch!=s.Epoch &&
+                    ui.ReadyForProof()) readyEpoch=s.Epoch;
+                return true;
+            }
+            if(captured.Add("complete-lobby"+suffix)) {
+                if(session.Me.Ready || session.Slot!=s.Host && ui.ClickForProof("关卡与难度")) {
+                    Debug.LogError("[proof] stale ready or guest authority");Application.Quit(4);return true;
+                }
+                resumeAt=Clock+.82f;
+                Debug.Log("[proof] settings synced mode="+mode+" map="+map+" difficulty="+level+" epoch="+s.Epoch);
+            }
+            if(Clock>=resumeAt-.45f) Capture("lobby"+suffix);
+            if(Clock>=resumeAt && readyEpoch!=s.Epoch && ui.ReadyForProof()) readyEpoch=s.Epoch;
+            return true;
+        }
+        bool DriveParty()
+        {
+            if(page==Page.Home) {ui.ClickForProof("联机组队");Capture("network");return true;}
+            if(page==Page.Network) {
+                if(recreated && firstSlot!=0) {
+                    var path=Path.Combine(proof,"..","seat-0","room-new.txt");
+                    if(!File.Exists(path) || !int.TryParse(File.ReadAllText(path),out partyRoom)) return true;
+                }
+                ui.SubmitPartyProof(partyRoom);return true;
+            }
+            if(session==null || !session.Connected || session.Resuming) return true;
+            var s=session.State;
+            if(page==Page.Lobby || page==Page.Select) return SelectForParty(s);
             if(leaveHost && s.Phase==Phase.Fight && s.Run==1 && s.Played>=200) {
                 if(session.Slot==0) {
                     Debug.Log("[proof] host leaving fight played="+s.Played);
@@ -99,11 +181,25 @@ namespace Ac.Remix
                 if(s.Elapsed>=32) Capture("squad");
                 return true;
             }
+            if(page==Page.End && circuit && !recreated && s.Run>=2 &&
+                    (s.Result==Outcome.Victory || s.Result==Outcome.Evacuated)) {
+                Capture("result-"+s.Run);
+                if(s.Run==2) {
+                    if(s.Elapsed>85 && readyEpoch!=s.Epoch && ui.ReadyForProof(session.Slot==s.Host)) readyEpoch=s.Epoch;
+                } else if(s.Elapsed>85) {
+                    if(session.Reconnections!=0 || Record.runs!=3 || !ui.ClickForProof("离开队伍")) {
+                        Debug.LogError("[proof] failed cycle before rejoin");Application.Quit(4);return true;
+                    }
+                    Debug.Log("[proof] left after three matches, rejoining without restarting");
+                    recreated=true; partyRoom=0; readyEpoch=0; repeats=0;
+                }
+                return true;
+            }
             if(page==Page.End && s.Run<=repeats && (s.Result==Outcome.Victory || s.Result==Outcome.Evacuated)) {
                 Capture(s.Run==1?"result":"result-"+s.Run);
                 if(s.Elapsed>85 && readyEpoch!=s.Epoch) {
                     Debug.Log("[proof] unanimous replay requested run="+s.Run);
-                    Press(Op.Again,1); readyEpoch=s.Epoch;
+                    if(ui.ReadyForProof()) readyEpoch=s.Epoch;
                 }
                 return true;
             }
@@ -145,7 +241,8 @@ namespace Ac.Remix
         {
             int expected=leaveHost && repeats>0 ? partySize-1 : partySize;
             bool ok=(!leaveHost || migrated) && (!dropPlanned || dropVerified) &&
-                s.Team==expected && s.Run==repeats+1;
+                s.Team==expected && s.Run==repeats+1 && (!circuit ||
+                (recreated && Record.runs==4 && session.Reconnections==0));
             Debug.Log("[proof] party="+ok+" slot="+session.Slot+" team="+s.Team+" run="+s.Run+
                 " joins="+session.Reconnections+" played="+s.Played+" peakBytes="+session.PeakPacket+
                 " bytesIn="+session.BytesIn+" bytesOut="+session.BytesOut);

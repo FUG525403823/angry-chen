@@ -11,8 +11,9 @@ namespace Ac.Remix
         Text room, readyText, countdown, network;
         readonly Text[] seats = new Text[4], ranks = new Text[4];
         readonly Emblem[] leaders = new Emblem[4], checks = new Emblem[4];
-        Button lobbyGear,readyButton;
-        Text lobbyHint;
+        Button lobbyGear,readyButton,chooseRoom,backButton;
+        Text lobbyHint,choiceHint,backText,resultHint;
+        bool returning;
         InputField joinCode;
         Button joinCreate,joinExisting;
         static Text Nameplate(Transform parent,float x,float y,float width,int size) {
@@ -55,7 +56,7 @@ namespace Ac.Remix
                     ActionButton(page,"设置",0,191,320,58,C(0x343b5a),game.Settings);
                     ActionButton(page,"退出本局",0,275,320,58,Coral,()=>game.Leave()); break;
             }
-            network=Label(page,"",0,-250,24,Sun,800,TextAnchor.MiddleCenter,false,2);
+            network=Label(page,"",0,-423,22,Sun,800,TextAnchor.MiddleCenter,false,2);
         }
         void Curtain(string title, string caption)
         {
@@ -84,14 +85,12 @@ namespace Ac.Remix
             Label(brand,"羊问界",-34,54,119,Sun,561,TextAnchor.MiddleCenter,false,4,true);
             Panel(brand,-22,148,341,8,Aqua,28);
             Panel(brand,115,159,63,6,Coral,24);
-            Label(page,Summary(game),-499,-3,20,Paper,551,TextAnchor.MiddleCenter,false,1);
-            PictButton(page,Icon.Play,"单人开战",-493,80,430,78,Sun,()=>game.Enter(true),true,33);
-            PictButton(page,Icon.Team,"联机组队",-509,176,430,70,C(0x31476d),()=>game.Show(Page.Network),false,28);
-            PictButton(page,Icon.Map,"行动",-639,263,199,58,Slate,()=>game.Show(Page.Select));
-            PictButton(page,Icon.Rifle,"整备",-409,263,199,58,Slate,()=>game.Show(Page.Gear));
-            PictButton(page,Icon.Book,"档案",-655,343,167,55,Slate,()=>game.Show(Page.Library));
-            PictButton(page,Icon.Gear,"设置",-465,343,167,55,Slate,game.Settings);
-            var exit=ActionButton(page,"",-335,343,59,55,Slate,()=>Application.Quit());
+            PictButton(page,Icon.Play,"单人开战",-484,44,430,78,Sun,()=>game.Show(Page.Select),true,33);
+            PictButton(page,Icon.Team,"联机组队",-502,142,430,74,C(0x31476d),()=>game.Show(Page.Network),false,29);
+            PictButton(page,Icon.Rifle,"整备",-520,234,430,64,Slate,()=>game.Show(Page.Gear),false,25);
+            PictButton(page,Icon.Book,"档案",-662,324,167,55,Slate,()=>game.Show(Page.Library));
+            PictButton(page,Icon.Gear,"设置",-472,324,167,55,Slate,game.Settings);
+            var exit=ActionButton(page,"",-342,324,59,55,Slate,()=>Application.Quit());
             Mark(exit.transform,Icon.Exit,0,0,28,Paper);
             if(game.SaveWarning) Label(page,"档案保存失败",-507,407,19,Coral);
             if (!string.IsNullOrEmpty(game.Error))
@@ -143,12 +142,15 @@ namespace Ac.Remix
         {
             Panel(page,-503,0,827,2000,Alpha(Dark,.94f),180);
             var state=game.Link.State;
-            Label(page,ModeNames[(int)state.Mode],-440,-358,39,Paper);
             string place=state.Mode==Mode.Tour?"路线投票":Data.Maps[state.Map].Name;
-            Label(page,place+"    /    "+Difficulties[state.Difficulty],-440,-307,21,Sub);
-            room=Label(page,"房码  "+game.Link.Code,-523,-238,44,Sun,330,TextAnchor.MiddleCenter,false,2,true);
+            Mark(page,TaskIcon[(int)state.Mode],-674,-361,49,Aqua);
+            Label(page,ModeNames[(int)state.Mode],-498,-363,39,Paper,268,TextAnchor.MiddleLeft,false,1,true);
+            chooseRoom=ActionButton(page,"关卡与难度",-295,-358,199,55,Sun,()=>game.Show(Page.Select),true,21);
+            choiceHint=Label(page,"房主选关",-295,-357,20,Sub,209);
+            Label(page,place+"    /    "+Difficulties[state.Difficulty],-440,-301,22,Sub,499,TextAnchor.MiddleLeft);
+            room=Label(page,"房码  "+game.Link.Code,-535,-225,42,Sun,330,TextAnchor.MiddleCenter,false,2,true);
             Text copied=null;
-            var copy=ActionButton(page,"复制",-293,-237,152,50,Slate,()=>{
+            var copy=ActionButton(page,"复制",-293,-225,152,50,Slate,()=>{
                 GUIUtility.systemCopyBuffer=game.Link.Code.ToString();
                 copied.text="已复制";
             },false,21);
@@ -276,9 +278,18 @@ namespace Ac.Remix
             }
             if(game.SaveWarning) reward="档案保存失败";
             Label(page,reward,-395,game.NewUnlocks!=0?366:349,22,game.SaveWarning?Coral:Sun,620,TextAnchor.MiddleLeft);
-            var button=ActionButton(page,"再来一局",537,349,366,78,Sun,()=>game.Press(Op.Again,game.Link.Me.Ready?0:1),true);
-            readyText=button.GetComponentInChildren<Text>();
-            ActionButton(page,"返回",165,349,279,62,Slate,()=>game.Leave(),false,23);
+            returning=false;
+            readyButton=ActionButton(page,"再来一局",578,349,279,70,Sun,
+                ()=>game.Press(Op.Again,game.Link.Me.Ready?0:returning?2:1),true);
+            readyText=readyButton.GetComponentInChildren<Text>();
+            resultHint=Label(page,"",352,278,20,Sub,729);
+            if(!game.Solo) {
+                backButton=ActionButton(page,"返回房间",278,349,247,62,Slate,
+                    ()=>game.Press(Op.Again,2),false,23);
+                backText=backButton.GetComponentInChildren<Text>();
+            }
+            ActionButton(page,game.Solo?"主菜单":"离开队伍",game.Solo?233:22,349,game.Solo?277:200,62,
+                Slate,()=>game.Leave(),false,22);
         }
         static string TimeText(int ticks)
         {
@@ -291,12 +302,15 @@ namespace Ac.Remix
             if(link==null || !link.Connected) return;
             var s=link.State;
             network.text=link.Resuming ? "连接中断，尝试恢复队伍…" : "";
+            bool busy=link.Resuming || link.Pending;
+            if(type==Page.Select) applySelection.interactable=game.CanEditRoom;
             if (type==Page.Lobby)
             {
-                int online=0;
+                int online=0,present=0;
                 for(int i=0;i<4;++i)
                 {
                     var p=s.Players[i];
+                    if(p.Present) ++present;
                     if(p.Present && p.Online) ++online;
                     leaders[i].Shape=s.Host==i?Icon.Crown:Icon.Team;
                     leaders[i].color=s.Host==i?Sun:p.Online?Aqua:Sub;
@@ -307,11 +321,16 @@ namespace Ac.Remix
                     checks[i].Shape=p.Online && p.Ready?Icon.Tick:Icon.Clock;
                     checks[i].color=p.Online && p.Ready?Aqua:Sub;
                 }
-                lobbyGear.interactable=!link.Me.Ready;
+                bool owner=s.Host==link.Slot;
+                chooseRoom.transform.parent.gameObject.SetActive(owner);
+                choiceHint.gameObject.SetActive(!owner);
+                chooseRoom.interactable=game.CanEditRoom;
+                lobbyGear.interactable=!link.Me.Ready && !busy;
                 bool waiting=!game.Solo && !link.Me.Ready && online<2;
-                readyButton.interactable=!waiting;
+                readyButton.interactable=!waiting && !busy;
                 readyText.text=waiting?"等待队友":link.Me.Ready?"取消准备":"准备出发";
-                lobbyHint.text=waiting?"把房码发给队友":"全员准备后自动出发";
+                lobbyHint.text=online<present?"等待队友重新连接":waiting?"把房码发给队友":
+                    owner && link.Me.Ready?"取消准备后可重新选关":"全员准备后自动出发";
             }
             if (type==Page.Vote) ShowVotes(game);
             if (type==Page.Cards) {
@@ -321,7 +340,26 @@ namespace Ac.Remix
                     if(!game.Testing && Input.GetKeyDown(KeyCode.Alpha1+i)) game.Press(Op.Pick,i);
                 }
             }
-            if (type==Page.End) readyText.text=link.Me.Ready?"等待队友  ·  取消":"再来一局";
+            if (type==Page.End) {
+                readyButton.interactable=!busy;
+                readyText.text=link.Me.Ready?"取消确认":"再来一局";
+                if(!game.Solo) {
+                    int count=0,confirmed=0;
+                    bool back=false,missing=false;
+                    foreach(var p in s.Players) if(p.Present) {
+                        count++;
+                        missing|=!p.Online;
+                        back|=p.BackToLobby;
+                        if(p.Online && p.Ready) ++confirmed;
+                    }
+                    backButton.interactable=!busy && !link.Me.BackToLobby;
+                    backText.text=link.Me.BackToLobby?"已选回房":"返回房间";
+                    returning=back;
+                    if(back && !link.Me.Ready) readyText.text="确认回房";
+                    resultHint.text=missing?"等待队友重新连接":confirmed==0?"":confirmed+" / "+count+"   "+
+                        (back?"全员确认后返回房间":"全员确认后再来一局");
+                }
+            }
             if (type==Page.Battle) RefreshBattle(game,view);
         }
     }

@@ -70,6 +70,48 @@ internal static class RoomTest
         foreach (var s in team) s.Press(Op.Extract, oldPose, 1);
         Until(() => Array.TrueForAll(team, s => s.State.Result == Outcome.Evacuated));
         Console.WriteLine("REMIX recreate PASS both seats connected, loadout, fire and evacuation");
+        int room = team[0].Code;
+        for (uint run = 2; run <= 5; ++run) {
+            bool reselect = run == 3 || run == 5;
+            var owner = team[0];
+            var guest = team[1];
+            owner.Press(Op.Again, default, reselect ? 2 : 1);
+            Until(() => guest.State.Players[0].Ready);
+            if (guest.State.Players[0].BackToLobby != reselect || guest.State.Phase != Phase.Result)
+                throw new Exception("result consent");
+            guest.Press(Op.Again, default, 1);
+            if (reselect) {
+                Until(() => Array.TrueForAll(team, s => s.State.Phase == Phase.Lobby));
+                if (owner.State.Run != run - 1 || guest.Me.Ready || guest.State.Played != 0)
+                    throw new Exception("dirty lobby");
+                int map = (int)run;
+                uint previous = owner.State.Epoch;
+                guest.Press(Op.Configure, default, RoomSelection.Pack(Mode.Tour, 0, 1));
+                guest.Press(Op.Ready, default, 1);
+                Until(() => owner.State.Players[1].Ready);
+                if (owner.State.Epoch != previous || owner.State.Mode != Mode.Endless)
+                    throw new Exception("guest changed room");
+                owner.Press(Op.Configure, default, RoomSelection.Pack(Mode.Endless, map, map - 2));
+                Until(() => Array.TrueForAll(team, s => s.State.Epoch > previous));
+                foreach (var s in team) {
+                    if (s.State.Mode != Mode.Endless || s.State.Map != map || s.State.Difficulty != map - 2 ||
+                        s.State.Players[1].Ready || s.State.Phase != Phase.Lobby)
+                        throw new Exception("room settings or stale ready");
+                    s.Press(Op.Ready, default, 1);
+                }
+            }
+            Until(() => Array.TrueForAll(team, s => s.State.Phase == Phase.Loading));
+            foreach (var s in team) {
+                if (s.State.Run != run || s.State.Instance != run || s.Code != room ||
+                    s.Me.Tool != s.Slot + 1 || s.Me.Shots != 0 || s.State.Score != 0 ||
+                    s.Reconnections != 0 || sawOffline[s.Slot]) throw new Exception("replay continuity");
+                s.Press(Op.Loaded, default);
+            }
+            Until(() => Array.TrueForAll(team, s => s.State.Phase == Phase.Fight));
+            foreach (var s in team) s.Press(Op.Extract, default, 1);
+            Until(() => Array.TrueForAll(team, s => s.State.Result == Outcome.Evacuated));
+        }
+        Console.WriteLine("REMIX room PASS five matches, two map/difficulty changes, same room, zero reconnects");
     }
     static void VerifyHostTimeout(IPEndPoint endpoint, OnlineServer online)
     {

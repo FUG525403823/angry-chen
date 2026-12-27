@@ -15,6 +15,7 @@ int Run::add(std::string name) {
     auto& p = players[i];
     if (p.present) continue;
     if (!people()) host = i;
+    else grouped = true;
     p = Member{};
     p.present = p.online = true;
     p.heard = now;
@@ -25,6 +26,10 @@ int Run::add(std::string name) {
 }
 void Run::remove(int slot) {
   players[slot] = Member{};
+  // Losing the last teammate in a new lobby must not turn a ready
+  // multiplayer party into an accidental solo start.
+  if (phase == Phase::Lobby && !local && people() == 1)
+    for (auto& p : players) p.ready = false;
   if (host == slot) {
     for (int i = 0; i < 4; ++i)
       if (players[i].present) { host = i; if (players[i].online) break; }
@@ -50,27 +55,65 @@ void Run::change(Phase next, int ticks) {
   elapsed = 0;
   timer = ticks;
   for (auto& p : players) {
-    p.input.controls.held = p.input.controls.x = p.input.controls.z = 0;
+    auto& c = p.input.controls;
+    c.held = c.x = c.z = 0;
+    c.yaw = c.pitch = 0;
     p.body.clicks.clear();
     p.choice = p.vote = -1;
-    p.ready = p.loaded = false;
+    p.ready = p.loaded = p.backToLobby = false;
     p.revive = p.channel = 0;
     p.loot = p.target = -1;
   }
 }
-void Run::begin() {
-  ++runId;
+void Run::configureRoom(int selection) {
+  // A single ordered operation commits all three choices. No partial updates
+  // may be observed. The next epoch invalidates in-flight Ready messages.
+  if (selection < 0 || selection > 255) return;
+  const auto next = static_cast<Mode>(selection >> 5);
+  const int place = (selection >> 2) & 7;
+  const int level = selection & 3;
+  if (next > Mode::Endless || place >= static_cast<int>(kMaps.size()) ||
+      (next <= Mode::Tour && place != 0)) return;
+  if (mode == next && map == place && difficulty == level) return;
+  mode = next;
+  map = place;
+  difficulty = level;
+  change(Phase::Lobby);
+}
+void Run::resetMatch() {
+  // Keep room identity, transport sequence numbers, event/instance counters
+  // and personal loadouts across both rematches and visits to the lobby.
   result = Result::None;
-  route = stage = played = score = 0;
+  paused = contested = false;
+  goal = Goal::Cull;
+  if (story()) map = 0;
+  route = stage = played = score = team = 0;
   wave = 1;
-  team = people();
+  integrity = 100;
+  quota = spawned = slain = bossHp = bossMax = 0;
+  progress = required = carried = picked = formations = escorts = 0;
+  incident = combo = chainClock = cooling = seals = sector = pingTime = pingOwner = 0;
+  objective = ping = {};
+  herd.clear();
+  hazards.clear();
+  events.clear();
   for (int i = 0; i < 4; ++i) {
     auto& p = players[i];
     p.equip(i);
     p.selfSave = true;
-    p.wantsOut = false;
-    p.rescues = p.toolLock = p.pingLock = p.lastHit = 0;
+    p.wantsOut = p.endured = false;
+    p.offer = {};
+    p.rescues = p.toolLock = p.pingLock = p.lastHit = p.bounce = 0;
   }
+}
+void Run::returnToLobby() {
+  resetMatch();
+  change(Phase::Lobby);
+}
+void Run::begin() {
+  resetMatch();
+  ++runId;
+  team = people();
   advance();
 }
 void Run::advance() {
@@ -225,13 +268,19 @@ void Run::apply(int slot, int card) {
 void Run::action(int slot, const Action& a) {
   auto& p = players[slot];
   if (!p.online || a.phase != epoch) return;
+  if (phase == Phase::Lobby && a.op == Op::Configure && slot == host && !p.ready && !local)
+    configureRoom(a.value);
   if (phase == Phase::Lobby && a.op == Op::Loadout) p.configure(a.value);
-  if (phase == Phase::Lobby && a.op == Op::Ready) p.ready = a.value != 0;
+  if (phase == Phase::Lobby && a.op == Op::Ready)
+    p.ready = a.value == 1 && (!grouped || people() >= 2);
   if (phase == Phase::Loading && a.op == Op::Loaded) p.loaded = true;
   if (phase == Phase::Draft && a.op == Op::Pick && p.choice < 0 && a.value < 3 && a.value >= 0)
     p.choice = a.value;
   if (phase == Phase::Vote && a.op == Op::Vote && (a.value == 0 || a.value == 1)) p.vote = a.value;
-  if (phase == Phase::Result && a.op == Op::Again) p.ready = a.value != 0;
+  if (phase == Phase::Result && a.op == Op::Again && a.value >= 0 && a.value <= (local ? 1 : 2)) {
+    p.ready = a.value != 0;
+    p.backToLobby = a.value == 2;
+  }
   if (phase != Phase::Fight) return;
   if (mode == Mode::Endless && a.op == Op::Extract) {
     p.wantsOut = a.value != 0;
@@ -265,8 +314,7 @@ void Run::wound(int slot, int damage, Vec source, Vec impulse) {
   auto& p = players[slot];
   auto& f = p.body;
   if (!p.online || f.hp <= 0 || f.immune > 0) return;
-  constexpr float harm[] = {.60f, 1.f, 1.35f, 1.74f};
-  damage = static_cast<int>(std::lround(static_cast<float>(damage) * harm[difficulty]));
+  damage = static_cast<int>(std::lround(static_cast<float>(damage) * kDifficulties[difficulty].damage));
   if (p.card(23)) damage = (damage * 4 + 2) / 5;
   const int absorbed = std::min(damage, f.shield);
   f.shield -= absorbed;
@@ -334,6 +382,7 @@ void Run::step() {
     if (!local && now - p.heard >= 30 * kHz) { remove(i); continue; }
     if (!local && p.online && now - p.heard >= 2 * kHz) {
       p.online = false;
+      p.ready = p.backToLobby = false;
       p.target = p.loot = -1;
       p.revive = p.channel = 0;
       p.wantsOut = false;
@@ -382,7 +431,15 @@ void Run::step() {
       ++stage;
       advance();
       break;
-    case Phase::Result: if (allReady()) begin(); break;
+    case Phase::Result:
+      // Everyone gets to read and save the result. Only unanimous replay
+      // skips the lobby. Any request to reselect keeps the same party together.
+      if (allReady()) {
+        if (std::any_of(players.begin(), players.end(),
+                        [](const Member& p) { return p.present && p.backToLobby; })) returnToLobby();
+        else begin();
+      }
+      break;
     case Phase::Vote: {
       int left = 0, right = 0;
       for (const auto& p : players) {

@@ -25,6 +25,17 @@ for (const key of nums) {
   cpp += 'inline constexpr '+type+' k'+tail;
   cs += '    public const '+type+' '+tail;
 }
+// Two bits in the room selection identify the difficulty. Both the labels
+// and the combat multipliers participate in the client/server revision.
+assert.equal(d.difficulties.length, 4);
+assert.equal(new Set(d.difficulties.map(t => t.name)).size, 4);
+cpp += 'struct Difficulty { float health, speed, damage; };\ninline constexpr std::array<Difficulty, 4> kDifficulties{{\n';
+cs += '    public static readonly string[] Difficulties = { '+d.difficulties.map(t=>JSON.stringify(t.name)).join(', ')+' };\n';
+for (const t of d.difficulties) {
+  assert(t.name.trim() && t.health > 0 && t.speed > 0 && t.damage > 0);
+  cpp += '  {'+[t.health,t.speed,t.damage].map(literal).join(', ')+'},\n';
+}
+cpp += '}};\n';
 cpp += 'struct Weapon { int clip, reserve, interval, reload, damage, pellets; float spread, range; };\ninline constexpr std::array<Weapon, 3> kWeapons{{\n';
 cs += '    public static readonly Gun[] Weapons = {\n';
 for (const w of d.weapons) {

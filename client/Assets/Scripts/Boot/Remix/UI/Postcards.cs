@@ -11,11 +11,6 @@ namespace Ac.Remix
         readonly RenderTexture[] album=new RenderTexture[18];
         int heroMap;
         public int HomeMap => Mode>=Mode.Cull ? Map:0;
-        public void SelectAction(Mode mode,int map,int difficulty)
-        {
-            Mode=mode; Map=mode==Mode.Ranch?0:map; Difficulty=difficulty;
-            Show(Page.Home);
-        }
         void DecorateHome(int map)
         {
             if(scenery.Map!=map) { scenery.Dispose(); scenery=new Scenery(transform,map); }

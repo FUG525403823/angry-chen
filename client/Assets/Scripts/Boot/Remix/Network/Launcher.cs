@@ -36,7 +36,7 @@ namespace Ac.Remix
                 file = string.IsNullOrEmpty(path)
                     ? Path.GetFullPath(Path.Combine(root,"../build/v3/server/Release/ac_server.exe")) : path;
             }
-            if (!File.Exists(file)) throw new FileNotFoundException("缺少单人服务端 ac_server.exe，请完整解压游戏");
+            if (!File.Exists(file)) throw new FileNotFoundException("缺少单人服务端 ac_server.exe，请重新安装游戏");
             var start = new ProcessStartInfo(file,"--v3 --solo")
             {
                 WorkingDirectory=Path.GetDirectoryName(file), CreateNoWindow=true,

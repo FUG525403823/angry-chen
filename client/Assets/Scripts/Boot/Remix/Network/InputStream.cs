@@ -5,7 +5,15 @@ namespace Ac.Remix
 {
     internal enum Packet : byte { Hello = 1, Welcome, Input, State, Reject, Resume, Herd, Bye, Effects }
     internal enum Op : byte { Fire = 1, Reload, Dash, Rage, Switch, Tool, Ping, Ready, Loaded, Pick,
-                              Vote, Again, Extract, Leave, Loadout, Pause }
+                              Vote, Again, Extract, Leave, Loadout, Pause, Configure }
+    internal static class RoomSelection
+    {
+        public static int Pack(Mode mode, int map, int difficulty)
+        {
+            // Story maps are fixed or decided by a later team vote.
+            return ((int)mode << 5) | ((mode <= Mode.Tour ? 0 : map) << 2) | difficulty;
+        }
+    }
     [Flags] internal enum Held { Sprint = 1, Aim = 2, Automatic = 4, Use = 8 }
     internal struct Sample
     {

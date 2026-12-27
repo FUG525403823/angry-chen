@@ -13,7 +13,7 @@ Writer header(Packet type, const Run& r, Token key) {
 void member(Writer& w, const Member& p) {
   const auto& f = p.body;
   const int flags = int(p.present) | (p.online << 1) | (p.ready << 2) | (p.loaded << 3) |
-                    (p.selfSave << 4) | (int(p.choice >= 0) << 5) | ((p.input.controls.held & Aim) << 5) | (p.wantsOut << 7);
+                    (p.selfSave << 4) | (int(p.backToLobby) << 5) | ((p.input.controls.held & Aim) << 5) | (p.wantsOut << 7);
   w.u8(flags);
   if (!p.present) return;
   w.str(p.name);

@@ -1,6 +1,12 @@
 {
   "protocol": 4,
   "hz": 50,
+  "difficulties": [
+    { "name": "休闲", "health": 0.74, "speed": 0.81, "damage": 0.6 },
+    { "name": "普通", "health": 1, "speed": 1, "damage": 1 },
+    { "name": "疯狂", "health": 1.24, "speed": 1.12, "damage": 1.35 },
+    { "name": "地狱", "health": 1.51, "speed": 1.26, "damage": 1.74 }
+  ],
   "dashTicks": 10,
   "dashCooldown": 100,
   "dashMeters": 4,

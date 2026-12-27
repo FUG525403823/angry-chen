@@ -66,6 +66,9 @@ namespace Ac.Remix
         public int Map = 0, Difficulty = 1;
         public string Error => error;
         public Session Link => session;
+        public bool InRoom => session!=null && session.Connected && session.State.Phase==Phase.Lobby && !Solo;
+        public bool CanEditRoom => InRoom && session.State.Host==session.Slot && !session.Me.Ready &&
+            !session.Resuming && !session.Pending;
         public bool Solo => launcher != null && launcher.Solo;
         double Now => Time.realtimeSinceStartupAsDouble;
         float Clock => Time.unscaledTime;
@@ -103,7 +106,10 @@ namespace Ac.Remix
         public void Show(Page next)
         {
             if(next!=Page.Settings) Binding=-1;
-            if(next==Page.Select && page!=Page.Select) ui.BeginSelect(this);
+            if(next==Page.Select && page!=Page.Select) {
+                if(session!=null && !CanEditRoom) return;
+                ui.BeginSelect(this);
+            }
             page=next;
             bool play=page==Page.Battle;
             if(!Testing) {
@@ -117,8 +123,25 @@ namespace Ac.Remix
             if(home) Compose(view,hero,heroMap,Clock,false);
             ui.Show(this,next);
         }
+        public void CancelSelection() => Show(InRoom ? Page.Lobby : Page.Home);
+        public void ConfirmSelection(Mode mode,int map,int difficulty)
+        {
+            if(mode<=Mode.Tour) map=0;
+            if(session==null) {
+                Mode=mode; Map=map; Difficulty=difficulty;
+                Enter(true);
+                return;
+            }
+            if(!CanEditRoom) return;
+            var s=session.State;
+            if(s.Mode!=mode || s.Map!=map || s.Difficulty!=difficulty) {
+                if(!session.Press(Op.Configure,default,RoomSelection.Pack(mode,map,difficulty))) return;
+            }
+            Show(Page.Lobby);
+        }
         public void Enter(bool local,int code=0)
         {
+            if(session!=null || launcher!=null) return;
             error=null;
             if (!local && !Testing) {
                 PlayerPrefs.SetString("ac4.nick",Nick);
@@ -141,7 +164,7 @@ namespace Ac.Remix
             session?.Dispose(); session=null;
             launcher?.Dispose(); launcher=null;
             pose=default;
-            offlineSeats=0; recovering=false;
+            offlineSeats=0; recovering=gearDirty=false;
             prepared=shownEpoch=trackedRun=recordedRun=0;
         }
         public void Leave(string reason=null)
@@ -162,7 +185,7 @@ namespace Ac.Remix
                     var target=launcher.Poll(now);
                     if (target!=null)
                     {
-                        session=new Session(target,Nick,request,Mode,Map,Difficulty,now,
+                        session=new Session(target,Nick,request,Solo?Mode:Mode.Ranch,Solo?Map:0,Solo?Difficulty:1,now,
                             !Solo && Online ? onlineServer : null);
                         session.Effect=OnEffect;
                         session.Snapshot=OnState;
@@ -191,11 +214,15 @@ namespace Ac.Remix
                 else if (page==Page.Settings) ExitSettings();
                 else if (page==Page.Gear) CloseGear();
                 else if (page==Page.Library) Show(Page.Home);
-                else if (page==Page.Network || page==Page.Select) Show(Page.Home);
+                else if (page==Page.Select) CancelSelection();
+                else if (page==Page.Network) Show(Page.Home);
                 else if (page==Page.Connect || page==Page.Lobby || page==Page.End) Leave();
             }
             DriveCapture();
-            if(!offline) session?.Send(now,pose);
+            if(!offline) {
+                if(InRoom && gearDirty && !session.Resuming && !session.Pending) SubmitGear();
+                session?.Send(now,pose);
+            }
             if (session!=null && session.Connected && session.State.Phase==Phase.Fight)
                 Draw(Time.unscaledDeltaTime);
             float activity=page==Page.Battle?
@@ -231,10 +258,15 @@ namespace Ac.Remix
         {
             shownEpoch=s.Epoch;
             Track(s);
-            Debug.Log("[remix] phase="+s.Phase+" instance="+s.Instance+" stage="+s.Stage+" map="+s.Map+" goal="+s.Goal);
+            Debug.Log("[remix] phase="+s.Phase+" instance="+s.Instance+" stage="+s.Stage+" map="+s.Map+" goal="+s.Goal+
+                " run="+s.Run+" mode="+s.Mode+" difficulty="+s.Difficulty+" epoch="+s.Epoch);
             switch(s.Phase)
             {
                 case Phase.Lobby:
+                    // An edited lobby has a new epoch but the same transport.
+                    // Let teammates finish changing their gear before submitting it.
+                    if(page==Page.Gear) break;
+                    if(prepared!=0) { ResetView(); prepared=0; pose=default; }
                     SubmitGear();
                     Show(Page.Lobby);
                     if(Solo) Press(Op.Ready,1);
@@ -259,7 +291,11 @@ namespace Ac.Remix
                 case Phase.Result: Show(Page.End); break;
             }
         }
-        public void Resume() { if (Solo) Press(Op.Pause,0); Show(Page.Battle); }
+        public void Resume()
+        {
+            if(Solo && !session.Press(Op.Pause,default,0)) return;
+            Show(Page.Battle);
+        }
         void OnApplicationQuit() { Close(); }
         void OnDestroy() { Close(); audioRig?.Dispose(); scenery?.Dispose(); DropPhotos(); Art.ClearCache(); }
     }

@@ -6,7 +6,7 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 
 ## 开战
 
-所有玩家安装同一个「陈sir Vs 羊问界-安装包.exe」。从桌面或安装目录启动游戏，选「联机组队」。房主创建房间并复制四位房码，其他人粘贴加入，到齐再准备。房主退出后，其他人可以继续。单人开战可离线玩。
+所有玩家安装同一个「陈sir Vs 羊问界-安装包.exe」。从桌面或安装目录启动游戏，选「联机组队」。房主创建房间并复制四位房码，其他人粘贴加入。房主在房间左上角点「关卡与难度」，确认后全队重新准备。结算后可直接再开，或一起返回原房换关。房主退出后，其他人可以继续。点「单人开战」可离线选关。
 
 玩家不用手动开服或配置网络。部署、更新与回滚见[联机服务维护](docs/v3/online.md)。
 
@@ -61,7 +61,7 @@ $screens = 'build/v3/checks/preview'
 $compiler = 'build/v3/installer-tools/inno673/tools/ISCC.exe'
 $setup = 'build/v3/installer/preview'
 ./tools/v3/tests/player.ps1 -Player "$run/player" -Output "$screens/menus" -Case Menus -Silent
-./tools/v3/tests/party.ps1 -Player "$run/player" -Output "$screens/duo" -Online -Players 2 -Mode Endless -Map 5
+./tools/v3/tests/party.ps1 -Player "$run/player" -Output "$screens/duo" -Online -Players 2 -Mode Endless -Map 5 -Circuit
 python -X utf8 -B tools/v3/installer/build.py --package $run --screens $screens --compiler $compiler --output $setup
 ```
 

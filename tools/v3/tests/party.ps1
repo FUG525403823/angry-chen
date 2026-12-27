@@ -8,9 +8,13 @@ param(
     [ValidateRange(0,3)][int]$Difficulty = 0,
     [ValidateRange(2,4)][int]$Players = 4,
     [switch]$HostLeaves,
+    [switch]$Circuit,
     [switch]$Online
 )
 $ErrorActionPreference='Stop'
+if($Circuit -and ($Players -ne 2 -or $HostLeaves -or $Mode -eq 'Tour')){
+    throw 'Circuit needs two players, no host departure and Ranch or Endless mode'
+}
 $folder=(Resolve-Path -LiteralPath $Player).Path
 if(Test-Path -LiteralPath (Join-Path $folder '游戏文件') -PathType Container){ $folder=Join-Path $folder '游戏文件' }
 $exe=Join-Path $folder '陈sir Vs 羊问界.exe'
@@ -24,9 +28,10 @@ $root=(New-Item -ItemType Directory -Path $Output -Force).FullName
 $processes=@()
 $service=$null
 $modeId=@{ Endless=6; Tour=1; Ranch=0 }[$Mode]
-$again=if($Mode -eq 'Endless'){1}else{0}
+$again=if($Mode -eq 'Endless' -or $Circuit){1}else{0}
 $cut=if($Mode -eq 'Tour'){1}else{0}
 $limit=if($Mode -eq 'Endless'){265}elseif($Mode -eq 'Ranch'){485}else{1350}
+if($Circuit){$limit=4*$limit}
 $until=[datetime]::UtcNow.AddSeconds($limit)
 function Wait-RoomFile([string]$Path, [Diagnostics.Process]$Owner) {
     $timeout=[datetime]::UtcNow.AddSeconds(32)
@@ -59,7 +64,7 @@ try {
         $tool=@(2,0,1,2)[$i]
         $options=@('-screen-fullscreen','0','-screen-width','1280','-screen-height','720',
             '-force-d3d11','-logFile',('"'+$log+'"'),'-remixProof',('"'+$target+'"'),
-            '-proofLeaveHost',[int]$HostLeaves.IsPresent,'-proofParty',$port,'-proofSize',$Players,'-proofOnline',[int]$Online.IsPresent,'-proofRoom',$code,'-proofSeat',$i,'-proofMute','1',
+            '-proofCircuit',[int]$Circuit.IsPresent,'-proofLeaveHost',[int]$HostLeaves.IsPresent,'-proofParty',$port,'-proofSize',$Players,'-proofOnline',[int]$Online.IsPresent,'-proofRoom',$code,'-proofSeat',$i,'-proofMute','1',
             '-proofMode',$modeId,'-proofMap',$Map,'-proofRoute',$Route,'-proofDifficulty',$Difficulty,
             '-proofMods',$mods,'-proofTool',$tool,'-proofWaves','1','-proofAgain',$again,'-proofDrop',$drop)
         $p=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $options -WindowStyle Hidden -PassThru
@@ -68,7 +73,7 @@ try {
         $joined=Wait-RoomFile (Join-Path $target 'room.txt') $p
         if($joined -notmatch '^[1-9]\d{3}$' -or ($i -gt 0 -and $joined -ne $code)) { throw "Invalid room $joined" }
         $code=$joined
-        Write-Host "Seat $i room $joined child $($p.Id)"
+        Write-Host "Seat $i joined, child $($p.Id)"
     }
     do {
         if(($service -and $service.HasExited) -or [datetime]::UtcNow -gt $until) { throw 'Service stopped or proof timeout' }
@@ -80,6 +85,8 @@ try {
         if($playing){Start-Sleep -Milliseconds 500}
     } while($playing)
     $score=$null
+    $finalRun=if($Circuit){1}else{1+$again}
+    $runs=if($Circuit){4}else{1+$again}
     $finalSize=if($HostLeaves -and $again){$Players-1}else{$Players}
     for($i=0;$i -lt $Players;$i++) {
         $log=Get-Content -LiteralPath (Join-Path $root "seat-$i/player.log") -Encoding utf8
@@ -92,7 +99,7 @@ try {
         }
         if($HostLeaves -and (!($log -match 'host handed over in fight to slot=1 ') -or
             !(Test-Path -LiteralPath "$root/seat-$i/handover.png"))) { throw "Seat $i missed host transfer" }
-        $row=$log|Where-Object {$_ -match "\[proof\] party=True slot=$i team=$finalSize run=$($again+1) "}
+        $row=$log|Where-Object {$_ -match "\[proof\] party=True slot=$i team=$finalSize run=$finalRun "}
         if(!$row -or !($log -match '\[proof\] career readback=True')) { throw "Seat $i proof incomplete" }
         foreach($shot in @('network','lobby','squad','result')) {
             if(!(Test-Path -LiteralPath "$root/seat-$i/$shot.png" -PathType Leaf)){throw "Seat $i missing $shot"}
@@ -102,7 +109,16 @@ try {
         if($i -eq ($Players-1) -and $cut -and !($log -match '\[proof\] caught up instance=3 ')) { throw 'Map resume failed' }
         $profile=Get-Content -LiteralPath (Join-Path $root "seat-$i/career-v1.json") -Encoding utf8 -Raw|ConvertFrom-Json
         if($null -eq $score){$score=$profile.highScore}
-        if($profile.runs -ne 1+$again -or $profile.wins -ne 1+$again -or $profile.highScore -ne $score) { throw "Seat $i career mismatch" }
+        if($Circuit){
+            if(!($log -match 'left after three matches') -or ($log -match 'recovering=True|offlineMask=[1-9]') -or
+               @($log -match 'settings synced mode=').Count -ne 3 -or @($log -match 'career readback=True').Count -ne 4){
+                throw "Seat $i failed lobby/recreate continuity"
+            }
+            foreach($shot in @('lobby-changed','result-3','lobby-new')){
+                if(!(Test-Path -LiteralPath "$root/seat-$i/$shot.png")){throw "Seat $i missing $shot"}
+            }
+        }
+        if($profile.runs -ne $runs -or $profile.wins -ne $runs -or $profile.highScore -ne $score) { throw "Seat $i career mismatch" }
         Write-Output $row
     }
     Write-Output "REMIX party PASS $Mode, $Players players, high score $score. Evidence $root"

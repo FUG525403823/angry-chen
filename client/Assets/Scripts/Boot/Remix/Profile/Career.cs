@@ -110,8 +110,11 @@ namespace Ac.Remix
             }
         }
         public void SaveCareer() {SaveWarning=!Record.Save(careerFile);}
+        bool gearDirty;
         void SubmitGear()
         {
+            gearDirty=session.Resuming || session.Pending;
+            if(gearDirty) return;
             Press(Op.Loadout,Record.tool);
             Press(Op.Loadout,8+Record.contract);
             Press(Op.Loadout,16+Record.mods);

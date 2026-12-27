@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0x427eca76u;
+inline constexpr std::uint32_t kContent = 0xc8fd0493u;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -12,6 +12,13 @@ inline constexpr int kDashCooldown = 100;
 inline constexpr int kDashMeters = 4;
 inline constexpr float kWalk = 6.4f;
 inline constexpr float kSprint = 9.1f;
+struct Difficulty { float health, speed, damage; };
+inline constexpr std::array<Difficulty, 4> kDifficulties{{
+  {0.74f, 0.81f, 0.6f},
+  {1, 1, 1},
+  {1.24f, 1.12f, 1.35f},
+  {1.51f, 1.26f, 1.74f},
+}};
 struct Weapon { int clip, reserve, interval, reload, damage, pellets; float spread, range; };
 inline constexpr std::array<Weapon, 3> kWeapons{{
   {12, -1, 9, 49, 39, 1, 0, 54},

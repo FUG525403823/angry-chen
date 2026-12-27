@@ -33,11 +33,10 @@ void Run::spawn(Breed breed, Vec position) {
       s.speed = 3.35f;
       break;
   }
-  constexpr float vitality[] = {.74f,1.f,1.24f,1.51f};
-  constexpr float pace[] = {.81f,1.f,1.12f,1.26f};
+  const auto& level = kDifficulties[difficulty];
   const float waveBonus=mode==Mode::Endless ? .018f*static_cast<float>(std::min(30,wave-1)) : 0.f;
-  s.speed *= pace[difficulty] + waveBonus*.38f;
-  hp=static_cast<int>(std::lround(static_cast<float>(hp)*(vitality[difficulty]+waveBonus)));
+  s.speed *= level.speed + waveBonus*.38f;
+  hp=static_cast<int>(std::lround(static_cast<float>(hp)*(level.health+waveBonus)));
   const bool waveElite = mode == Mode::Endless && wave%3 == 0 && spawned%7 == 0;
   const bool fieldElite = mode != Mode::Endless &&
       ((story() && goal == Goal::Cull && (spawned + 1) % (quota / 3) == 0) ||

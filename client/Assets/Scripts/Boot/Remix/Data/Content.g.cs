@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x427eca76u;
+    public const uint Content = 0xc8fd0493u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -9,6 +9,7 @@ internal static class Data {
     public const int DashMeters = 4;
     public const float Walk = 6.4f;
     public const float Sprint = 9.1f;
+    public static readonly string[] Difficulties = { "休闲", "普通", "疯狂", "地狱" };
     public static readonly Gun[] Weapons = {
         new Gun("闪电 · 手枪", 12, -1, 9, 49, 39, 1, 0, 54),
         new Gun("风暴 · 步枪", 30, 180, 5, 72, 23, 1, 0.75f, 48),

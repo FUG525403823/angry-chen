@@ -54,7 +54,7 @@ void Service::receive(net::Endpoint from, std::span<const std::uint8_t> bytes) {
     const int mode = r.u8(), map = r.u8(), level = r.u8();
     const auto name = r.str(24);
     if (!r.done() || !validName(name) || mode > static_cast<int>(Mode::Endless) ||
-        map >= static_cast<int>(kMaps.size()) || level > 3)
+        map >= static_cast<int>(kMaps.size()) || level >= static_cast<int>(kDifficulties.size()))
       return reject(from, key, Reject::Invalid);
     for (auto& [id, room] : rooms) {
       for (int i = 0; i < 4; ++i) {
@@ -69,7 +69,7 @@ void Service::receive(net::Endpoint from, std::span<const std::uint8_t> bytes) {
       while (rooms.contains(code)) code = code == 9999 ? 1000 : code + 1;
       auto& run = rooms[code].run;
       run.mode = static_cast<Mode>(mode);
-      run.map = map;
+      run.map = run.story() ? 0 : map;
       run.difficulty = level;
       run.seed = entropy() | 1;
       run.local = solo;

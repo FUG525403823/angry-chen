@@ -3,13 +3,13 @@
 [Setup]
 AppId={{196ED0C8-E9BF-4DC4-ADEC-5A67304375B2}
 AppName={#Title}
-AppVersion=3.0.0-{#Commit}
+AppVersion=3.0.1-{#Commit}
 AppVerName={#Title}
 AppPublisher={#Title}
-VersionInfoVersion=3.0.0.0
+VersionInfoVersion=3.0.1.0
 VersionInfoDescription={#Title} · 安装程序
 VersionInfoProductName={#Title}
-VersionInfoProductVersion=3.0.0.0
+VersionInfoProductVersion=3.0.1.0
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 DefaultDirName={code:GameFolder}
@@ -46,7 +46,7 @@ SelectDirDesc=把游戏装在哪里？
 SelectDirLabel3=游戏和联机图解会一起安装到下方的文件夹。
 InstallingLabel=正在安装游戏，请稍候。
 FinishedHeadingLabel=安装完成
-FinishedLabel=双击桌面或安装文件夹里的「[name]」即可启动游戏。%n%n联机时，房主创建房间，其他人输入房码加入。等所有人到齐再点「准备出发」。
+FinishedLabel=双击桌面或安装文件夹里的「[name]」即可启动游戏。%n%n房主建房后点「关卡与难度」，队友输入房码加入。确认选关后，每个人点「准备出发」。
 FinishedLabelNoIcons=打开安装文件夹里的「游戏文件」，双击「[name].exe」即可启动游戏。
 
 [Files]

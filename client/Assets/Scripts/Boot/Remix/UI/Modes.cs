@@ -24,22 +24,22 @@ namespace Ac.Remix
             "绕开购物车道和冰面","弹射柱与挡板可连击得分","低重力闪避，远离吸力气闸"
         };
         static readonly Icon[] TaskIcon={Icon.Sheep,Icon.Map,Icon.Crosshair,Icon.Shield,Icon.Truck,Icon.Crate,Icon.Bolt};
-        static readonly string[] Difficulties={"休闲","普通","疯狂","地狱"};
-        static string Summary(RemixGame g)
-        {
-            string place=g.Mode==Mode.Tour ? "八条路线":Data.Maps[g.HomeMap].Name;
-            return place+"   /   "+ModeNames[(int)g.Mode]+"   ·   "+Difficulties[g.Difficulty];
-        }
+        static string[] Difficulties => Data.Difficulties;
+        Button applySelection;
+        readonly Button[] mapChoices=new Button[6];
         Mode pending;
         int chosenMap, level;
         public void BeginSelect(RemixGame game)
         {
-            pending=game.Mode;chosenMap=game.Map;level=game.Difficulty;
+            var room=game.InRoom ? game.Link.State : null;
+            pending=room?.Mode ?? game.Mode;
+            chosenMap=room?.Map ?? game.Map;
+            level=room?.Difficulty ?? game.Difficulty;
         }
         void SelectMode(RemixGame g)
         {
             Panel(page,0,0,3800,2400,Alpha(Dark,.957f));
-            Label(page,"行动",-608,-360,52,Sun,282,TextAnchor.MiddleLeft,false,2,true);
+            Label(page,g.InRoom?"组队选关":"单人选关",-580,-360,48,Sun,338,TextAnchor.MiddleLeft,false,2,true);
             Label(page,ModeHelp[(int)pending],-27,-358,24,Paper,691,TextAnchor.MiddleLeft);
             for(int i=0;i<7;i++)
             {
@@ -70,7 +70,7 @@ namespace Ac.Remix
                         }
                         Panel(tile,0,0,347,237,Slate,16);
                     } else {
-                        var button=ActionButton(tile,"",0,0,347,237,on?Sun:Slate,
+                        var button=mapChoices[id]=ActionButton(tile,"",0,0,347,237,on?Sun:Slate,
                             ()=>{chosenMap=id;g.Show(Page.Select);});
                         face=button.transform;
                     }
@@ -83,13 +83,16 @@ namespace Ac.Remix
                 }
                 if(!tour) Label(page,LocalTips[chosenMap],179,266,21,Aqua);
             }
+            Mark(page,Icon.Flag,-724,300,27,Aqua);
+            Label(page,"难度",-670,300,20,Paper,70);
             for(int i=0;i<4;i++) {
                 int d=i; bool on=level==d;
                 ActionButton(page,Difficulties[i],-658+i*176,354,154,58,on?Aqua:Slate,
                     ()=>{level=d;g.Show(Page.Select);},on,22);
             }
-            ActionButton(page,"返回",290,354,198,58,Slate,()=>g.Show(Page.Home),false,22);
-            ActionButton(page,"确认",576,354,298,70,Sun,()=>g.SelectAction(pending,chosenMap,level),true);
+            ActionButton(page,"返回",290,354,198,58,Slate,g.CancelSelection,false,22);
+            applySelection=ActionButton(page,g.InRoom?"确认选关":"开始战斗",576,354,298,70,Sun,
+                ()=>g.ConfirmSelection(pending,chosenMap,level),true);
         }
         void GoalHint(RemixGame game, Camera camera,ref string hint)
         {

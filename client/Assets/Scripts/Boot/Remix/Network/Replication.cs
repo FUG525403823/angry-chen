@@ -45,7 +45,7 @@ namespace Ac.Remix
     }
     internal sealed class Player
     {
-        public bool Present, Online, Ready, Loaded, SelfSave, Aiming, WantsOut;
+        public bool Present, Online, Ready, Loaded, SelfSave, Aiming, WantsOut, BackToLobby;
         public string Name;
         public Point At;
         public float Yaw, Pitch, Speed, Height;
@@ -61,7 +61,8 @@ namespace Ac.Remix
             int f = r.Byte();
             Present = (f & 1) != 0; Online = (f & 2) != 0; Ready = (f & 4) != 0;
             Loaded = (f & 8) != 0; SelfSave = (f & 16) != 0; Aiming = (f & 64) != 0; WantsOut = (f & 128) != 0;
-            if (!Present) return;
+            BackToLobby = (f & 32) != 0;
+            if (!Present) { Name = null; return; }
             Name = r.Text(); At = r.Pos(); Height = r.Fixed(); Yaw = r.Fixed(); Pitch = r.Fixed();
             Hp = r.U16(); MaxHp = r.U16(); Shield = r.U16();
             Gun = r.Byte(); Rage = r.Byte(); Fury = r.U16();
@@ -124,7 +125,7 @@ namespace Ac.Remix
             if (Count > Threats.Length) return false;
             for (int i = 0; i < Count; i++)
                 Threats[i] = new Threat { Kind = r.Byte(), At = r.Pos(), Radius = r.Fixed(), Life = r.U16(), Delay = r.U16() };
-            return r.Done && Map < Data.Maps.Length && Host < 4 && Team <= 4 && Difficulty < 4 &&
+            return r.Done && Map < Data.Maps.Length && Host < 4 && Team <= 4 && Difficulty < Data.Difficulties.Length &&
                    Phase <= Phase.Result && Mode <= Mode.Endless && Goal <= Goal.King && Result <= Outcome.Evacuated;
         }
     }
