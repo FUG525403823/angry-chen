@@ -19,6 +19,7 @@ struct Trial {
   std::vector<int> micros;
   std::uint32_t snapshots = 0;
   std::uint64_t bytes = 0;
+  bool completed = false;
 
   void press(int slot, Op op, int value = 0) {
     auto& q = run.players[slot].input;
@@ -139,9 +140,10 @@ struct Trial {
       if (peak>kMaxDatagram || run.herd.size()>36 || run.hazards.size()>28) return false;
     }
     std::sort(micros.begin(),micros.end());
+    completed=run.phase==Phase::Result && run.result!=Result::None;
     const bool won=run.result==Result::Victory || run.result==Result::Evacuated;
     std::printf("%s map=%d mode=%d players=%d level=%d seed=%d route=%d stage=%d wave=%d outcome=%d seconds=%.2f progress=%d/%d killed=%d peak=%zu traffic=%llu packets=%u p95us=%d p99us=%d maxus=%d\n",
-      won?"PASS":"FAIL",map,static_cast<int>(mode),team,difficulty,seed,route,run.stage,run.wave,
+      won?"PASS":completed?"LOSS":"INVALID",map,static_cast<int>(mode),team,difficulty,seed,route,run.stage,run.wave,
       static_cast<int>(run.result),static_cast<double>(run.played)/kHz,run.progress,run.required,run.slain,
       peak,static_cast<unsigned long long>(bytes),snapshots,micros[micros.size()*95/100],
       micros[micros.size()*99/100],micros.back());
@@ -152,6 +154,35 @@ struct Trial {
 }  // namespace
 
 int main(int argc,char** argv) {
+  // Coverage separates terminal game losses from timeouts and broken invariants.
+  // --routes, --matrix and single-case runs still require a win or evacuation.
+  if (argc==2 && std::string_view(argv[1])=="--coverage") {
+    int failed=0;
+    for (int level=0;level<4;++level) {
+      int wins=0, losses=0, invalid=0;
+      for (int n=1;n<=4;++n) {
+        auto attempt=[&](Mode mode,int map,int seed,int route=0) {
+          Trial t;
+          t.route=route;
+          const bool won=t.play(mode,map,n,level,seed);
+          if (!t.completed) {
+            std::fprintf(stderr,"Invalid trial mode=%d map=%d team=%d level=%d seed=%d route=%d\n",
+                         static_cast<int>(mode),map,n,level,seed,route);
+            ++invalid;
+          } else if (won) ++wins;
+          else ++losses;
+        };
+        attempt(Mode::Ranch,0,15007+n);
+        for(int route=0;route<8;++route) attempt(Mode::Tour,0,23001+route*80+n,route);
+        for(int g=2;g<=6;++g) for(int m=0;m<6;++m)
+          attempt(static_cast<Mode>(g),m,15007+m*500+g*8+n);
+      }
+      std::printf("COVERAGE level=%d cases=%d wins=%d losses=%d invalid=%d\n",
+                  level,wins+losses+invalid,wins,losses,invalid);
+      failed+=invalid;
+    }
+    return failed==0?0:1;
+  }
   if (argc==2 && std::string_view(argv[1])=="--matrix") {
     int failed=0;
     for(int m=0;m<6;++m) for(int g=2;g<=6;++g) for(int n=1;n<=4;++n) {
@@ -172,7 +203,7 @@ int main(int argc,char** argv) {
     return failed==0?0:1;
   }
   if(argc!=8) {
-    std::puts("ac_remix_trial --routes | --matrix | mode map team difficulty seed route waves");
+    std::puts("ac_remix_trial --routes | --matrix | --coverage | mode map team difficulty seed route waves");
     return 2;
   }
   const int mode=std::atoi(argv[1]),map=std::atoi(argv[2]),team=std::atoi(argv[3]),level=std::atoi(argv[4]);

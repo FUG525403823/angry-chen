@@ -65,6 +65,13 @@ try {
     if ($LASTEXITCODE) { throw 'UDP smoke failed' }
     node tools/p0-project.mjs "out=$project"
     if ($LASTEXITCODE) { throw 'Projection failed' }
+    $suiteLog=Join-Path $folder 'selftest.log'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/p0-engine-local.ps1 -Project $project -Method Ac.Tests.SuiteRegistry.RunAll -Log $suiteLog
+    $suiteExit=$LASTEXITCODE
+    . ./client/tools/lib/selftest-result.ps1
+    $lines=@(Get-Content -LiteralPath $suiteLog -Encoding utf8)
+    $lines | Where-Object { $_ -match '^SELFTEST |^FAIL ' } | Write-Output
+    if($suiteExit -ne 0 -or !(Test-SelfTestResult $lines)) { throw "Editor tests failed. See $suiteLog" }
     $buildTime=[DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
     $stamp='namespace Ac.Core { internal static class BuildInfo { internal const string Commit="'+$head.Substring(0,8)+'"; internal const string BuildTimeUtc="'+$buildTime+'"; } }'
     [IO.File]::WriteAllText("$project/Assets/Scripts/Core/BuildInfo.g.cs",$stamp)

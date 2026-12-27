@@ -26,7 +26,7 @@ namespace Ac.Boot
         public const int WorldLayer = 0;
         // 线上 kind（Ac.Net.EntityRecord）：0 player / 1 sheep / 2 projectile / 3 pickup
         public const byte WireKindSheep = 1;
-        // URP 的相机附加组件：本 asmdef 不引 URP 程序集（引用一断就编译不过），按类型名探一下，
+        // 旧版入口沿用原来的 URP 相机附加组件查找逻辑，
         // 有就补上；没有就留给 URP 自己在渲染时补（CameraExtensions 会 AddComponent）。
         private const string UniversalCameraDataType =
             "UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime";

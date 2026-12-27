@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Ac.Core;
+using UnityEditor;
 
 namespace Ac.Tests
 {
@@ -22,6 +23,22 @@ namespace Ac.Tests
         public static void Register()
         {
             SelfTest.Add("assets.guid_references_resolve", ChecksGuidReferences);
+            SelfTest.Add("assets.remix_launch_scene", ChecksLaunchScene);
+        }
+
+        private static void ChecksLaunchScene()
+        {
+            const string scene="Assets/Scenes/Remix.unity";
+            const string player="Assets/Resources/RemixPlayer.prefab";
+            var first=Array.Find(EditorBuildSettings.scenes,s=>s.enabled);
+            SelfTest.True(first!=null && first.path==scene,scene+" 首个启用场景",first?.path??"none");
+            SelfTest.True(AssetDatabase.LoadAssetAtPath<SceneAsset>(scene)!=null,"启动场景可加载",scene);
+            var dependencies=AssetDatabase.GetDependencies(scene,false);
+            SelfTest.True(Array.IndexOf(dependencies,player)>=0,"场景直接引用玩家预制体",string.Join(", ",dependencies));
+            var rig=AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(player);
+            SelfTest.True(rig!=null && !rig.activeSelf && rig.GetComponentsInChildren<UnityEngine.Camera>(true).Length==1
+                && rig.GetComponentsInChildren<UnityEngine.AudioListener>(true).Length==1,
+                "预制体默认关闭且只有一个相机和监听器",player);
         }
 
         private static string ClientRoot()
@@ -65,7 +82,17 @@ namespace Ac.Tests
                     var start = at + 6;
                     var end = start;
                     while (end < line.Length && line[end] != ',' && line[end] != '}' && line[end] != ' ') end += 1;
-                    var guid = line.Substring(start, end - start);
+                    var guid = line.Substring(start, end - start).Trim();
+                    // The engine can serialize scene .meta IDs differently from
+                    // EditorBuildSettings. Check the actual scene in both directions.
+                    if(name=="EditorBuildSettings.asset" && i>0 && lines[i-1].TrimStart().StartsWith("path: ",StringComparison.Ordinal))
+                    {
+                        var path=lines[i-1].Trim().Substring(6).Trim();
+                        var actual=AssetDatabase.AssetPathToGUID(path);
+                        SelfTest.True(File.Exists(Path.Combine(root,path)) && guid==actual &&
+                            AssetDatabase.GUIDToAssetPath(guid)==path,path+" 场景 ID "+actual,guid);
+                        continue;
+                    }
                     if (guid.Length != 32) continue;                  // 非 32 位十六进制的（本仓库的资产用 base64 形式）不是这类引用
                     var benign = false;
                     for (var b = 0; b < Benign.Length; b++) if (Benign[b] == guid) { benign = true; break; }

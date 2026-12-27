@@ -36,17 +36,22 @@ foreach($item in $runtime) {
 }
 Copy-Item -LiteralPath $Server -Destination (Join-Path $player 'ac_server.exe')
 Copy-Item -LiteralPath "$source/server.txt.example" -Destination $player
-Copy-Item -LiteralPath "$root/tools/remix-lan.cmd" -Destination "$player/start-lan.cmd"
+$lan=[IO.File]::ReadAllLines("$root/tools/remix-lan.cmd")
+[IO.File]::WriteAllLines("$player/start-lan.cmd",$lan,[Text.Encoding]::ASCII)
 $intro=[IO.File]::ReadAllText("$root/docs/v3-start.md")
 $plain=($intro -replace '(?m)^#+ ','') -replace '\r?\n',[Environment]::NewLine
 [IO.File]::WriteAllText("$player/README.txt",$plain,[Text.UTF8Encoding]::new($true))
-$title=(Get-Content -LiteralPath "$data/app.info" -Encoding utf8)[1]
+$title=[IO.File]::ReadAllLines("$data/app.info",[Text.Encoding]::UTF8)[1].Trim()
 if(!$title -or !$intro.StartsWith("# $title")) { throw 'Unexpected player title' }
 $meta=[ordered]@{
     game=$title; channel=$kind; platform='win64'; backend='mono'; engine=$engine
     protocol=[int]$protocol; content=$id; commit=$Commit; builtUtc=$BuildTime
 }
-$meta | ConvertTo-Json | Set-Content -LiteralPath "$player/version.json" -Encoding UTF8
+$json=$meta|ConvertTo-Json
+if($json -match 'PS(Path|Drive|Provider)|[A-Za-z]:\\\\' -or ($json|ConvertFrom-Json).game -isnot [string]) {
+    throw 'Local path or provider details in preview metadata'
+}
+[IO.File]::WriteAllText("$player/version.json",$json,[Text.UTF8Encoding]::new($false))
 $items=@(Get-ChildItem -LiteralPath $player -File -Force -Recurse|Sort-Object FullName)
 $hashes=[ordered]@{}
 foreach($item in $items) {
