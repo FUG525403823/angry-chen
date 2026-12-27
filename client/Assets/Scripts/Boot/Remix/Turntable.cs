@@ -19,6 +19,12 @@ namespace Ac.Remix
         bool manual;
         float idleOrbit;
         public Action PreviewSound;
+        public Action<bool> ZoomHint;
+        public const int FrameWidth=1280, FrameHeight=552;
+        Vector2 framing;
+        V station;
+        bool hint;
+        public Vector2 Framing => framing;
         public float Zoom => zoom;
         public bool Ejecting => shell && shell.gameObject.activeSelf;
         Squad actor;
@@ -61,7 +67,7 @@ namespace Ac.Remix
             // Detach the model from canvas scaling in both the game and the capture camera.
             if(previous && previous.kind==kind && (previous.actor!=null)==outfit) {
                 // Preserve a chosen angle when comparing two parts on the same weapon.
-                manual=previous.manual;
+                manual=previous.manual; framing=previous.framing;
                 yaw=previous.yaw; pitch=previous.pitch;
                 zoom=previous.zoom; zoomGoal=previous.zoomGoal; released=previous.released;
             }
@@ -70,15 +76,16 @@ namespace Ac.Remix
             studio=root;
             lens=Child(root,"Inspect",At(0,.08f,-1.8f)).gameObject.AddComponent<Camera>();
             lens.transform.LookAt(root);
+            station=lens.transform.localPosition;
             lens.enabled=false;
             lens.orthographic=true;
-            baseSize=outfit?1.12f:Mathf.Max(.152f,bounds.size.z*.298f);
+            baseSize=outfit?1.12f:Mathf.Max(.146f,bounds.size.z*.27f);
             lens.orthographicSize=baseSize;
             lens.nearClipPlane=.1f;lens.farClipPlane=4;
             lens.clearFlags=CameraClearFlags.SolidColor;
             lens.backgroundColor=Overlay.Alpha(Overlay.Dark,0);
             lens.allowHDR=false;lens.allowMSAA=true;
-            canvas=RenderTexture.GetTemporary(1280,620,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
+            canvas=RenderTexture.GetTemporary(FrameWidth,FrameHeight,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
             lens.targetTexture=canvas;
             GetComponent<RawImage>().texture=canvas;
             Draw();
@@ -92,8 +99,16 @@ namespace Ac.Remix
         {
             e.eligibleForClick=false;
             TakeControl();
-            yaw+=e.delta.x*.42f;
-            pitch=Mathf.Clamp(pitch-e.delta.y*.25f,-52,52);
+            float pixelHeight=GetComponent<RectTransform>().rect.height*GetComponentInParent<Canvas>().scaleFactor;
+            if(e.button==PointerEventData.InputButton.Right) {
+                // Express translation in unzoomed half-heights so swapping a part
+                // preserves the region under inspection, regardless of resolution.
+                if(zoom>1) framing+=e.delta*(2/Mathf.Max(1,pixelHeight*zoom));
+            } else {
+                float speed=410/Mathf.Max(1,pixelHeight);
+                yaw+=e.delta.x*speed*.42f;
+                pitch=Mathf.Clamp(pitch-e.delta.y*speed*.25f,-52,52);
+            }
         }
         public void OnScroll(PointerEventData e) {
             TakeControl();
@@ -106,7 +121,7 @@ namespace Ac.Remix
         public void ResetAngle() {
             manual=false;
             yaw=actor==null?72:154;
-            pitch=0; zoomGoal=1; released=Time.unscaledTime;
+            pitch=0; zoomGoal=1; framing=Vector2.zero; released=Time.unscaledTime;
         }
         public void Fire() {
             if(actor!=null || Time.unscaledTime-shotAt<(kind==2?.55f:.24f)) return;
@@ -156,6 +171,12 @@ namespace Ac.Remix
             }
             zoom=Mathf.Lerp(zoom,zoomGoal,1-Mathf.Exp(-16*Time.unscaledDeltaTime));
             lens.orthographicSize=fit/zoom;
+            float limit=Mathf.Max(0,1-1/zoom);
+            float side=limit*FrameWidth/FrameHeight;
+            framing.x=Mathf.Clamp(framing.x,-side,side);
+            framing.y=Mathf.Clamp(framing.y,-limit,limit);
+            lens.transform.localPosition=station-fit*(lens.transform.right*framing.x+lens.transform.up*framing.y);
+            if(ZoomHint!=null && hint!=(zoom>1.04f)) { hint=zoom>1.04f; ZoomHint(hint); }
             lens.Render();
         }
         void Update() { Draw(); }

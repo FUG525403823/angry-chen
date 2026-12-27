@@ -33,7 +33,8 @@ namespace Ac.Remix
         public Turntable Bench {get;private set;}
         void Studio(Transform root,float x,float y,float width,int gun,int skin,int mod,bool outfit=false)
         {
-            var holder=Rect(root,"Model",x,y,width,width*620/1280);
+            // Reserve separate header and footer bands even at maximum zoom.
+            var holder=Rect(root,"Model",x,y,width,width*Turntable.FrameHeight/Turntable.FrameWidth);
             var preview=holder.gameObject.AddComponent<RawImage>();
             preview.raycastTarget=true;
             var previous=Bench;
@@ -71,7 +72,8 @@ namespace Ac.Remix
                     66,-207,22,Sun,180);
                 Studio(page,-268,0,811,gun,profile.skin,mod,tab==5);
                 Bench.PreviewSound=()=>g.PreviewSound(gun);
-                Label(page,"拖动旋转   /   滚轮缩放",-477,214,18,Sub,341,TextAnchor.MiddleLeft);
+                var guide=Label(page,"拖动旋转   /   滚轮缩放",-477,214,18,Sub,341,TextAnchor.MiddleLeft);
+                Bench.ZoomHint=zoomed=>guide.text=zoomed?"右拖平移   /   右键复位":"拖动旋转   /   滚轮缩放";
                 if(tab!=5) PictButton(page,Icon.Crosshair,"试射",-89,209,142,44,Aqua,Bench.Fire,true,19);
                 var reset=ActionButton(page,"",52,209,66,44,Slate,Bench.ResetAngle);
                 Mark(reset.transform,Icon.Reload,0,0,27,Paper);

@@ -10,7 +10,8 @@ param(
     [ValidateRange(1,7200)][int]$Seconds=3600,
     [ValidateRange(1,99)][int]$Waves=1,
     [string]$Career='',
-    [switch]$RecoverBackup
+    [switch]$RecoverBackup,
+    [switch]$Silent
 )
 $ErrorActionPreference='Stop'
 $folder=(Resolve-Path -LiteralPath $Player).Path
@@ -45,7 +46,7 @@ $extra=switch($Case) {
     }
     'Showroom' {
         $expected=foreach($g in 0..2){foreach($m in 0..3){"mod-$g-$m"}}
-        $expected+=@(foreach($g in 0..2){foreach($frame in 'shot','eject','tilt','zoom'){"bench-$frame-$g"}})
+        $expected+=@(foreach($g in 0..2){foreach($frame in 'shot','eject','tilt','zoom','pan'){"bench-$frame-$g"}})
         @('-proofShowroom','1')
     }
     'Menus' {
@@ -82,6 +83,10 @@ $options=@('-screen-fullscreen','0','-screen-width',$width,'-screen-height',$hei
     '-logFile',('"'+$log+'"'),'-remixProof',('"'+$target+'"'),'-proofMap',$Map,
     '-proofDifficulty',$Difficulty) + @($extra)
 if(!$Career){$options+=@('-proofTool','2','-proofMods',$Mods)}
+if($Silent -and $Case -ne 'Clip') {
+    if($Case -eq 'Music'){throw 'The scheduled music check needs the 1% test mix'}
+    $options+=@('-proofMute','1')
+}
 $p=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $options -PassThru -WindowStyle Hidden
 $null=$p.Handle
 try {
@@ -109,6 +114,7 @@ try {
         $lines | Where-Object {$_ -match '\[remix\]|\[proof\]'} | Select-Object -Last 8
         throw "Player proof failed with $($p.ExitCode)"
     }
+    if($Silent -and !($lines -match '\[remix\] audio gain=0 ')){throw 'Player is not muted'}
     foreach($item in $expected) {
         if(!(Test-Path -LiteralPath "$target/$item.png" -PathType Leaf)){throw "Missing frame $item"}
     }

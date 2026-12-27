@@ -160,7 +160,8 @@ namespace Ac.Remix
                         Muted=true;Mix();
                         bool quiet=AudioListener.volume==0;
                         Master=98;Muted=false;Mix();
-                        if(!swap || !cancel || !quiet || Mathf.Abs(AudioListener.volume-.01f)>.000001f) {
+                        float expectedGain=Arg("-proofMute")=="1"?0:.01f;
+                        if(!swap || !cancel || !quiet || Mathf.Abs(AudioListener.volume-expectedGain)>.000001f) {
                             Debug.LogError("[proof] configuration mismatch");Application.Quit(4);return;
                         }
                         Debug.Log("[proof] rebind swap + cancel + mute + test gain cap verified");
@@ -323,9 +324,19 @@ namespace Ac.Remix
                 if(bench.Zoom>1.5f) Capture("bench-zoom-"+g);
                 return true;
             }
+            if(captured.Add("pan-"+g)) {
+                pointer.button=PointerEventData.InputButton.Right;
+                pointer.delta=new Vector2(-107,-41);
+                ExecuteEvents.Execute(bench.gameObject,pointer,ExecuteEvents.dragHandler);
+                return true;
+            }
+            if(!captured.Contains("bench-pan-"+g)) {
+                if(bench.Framing.sqrMagnitude>.01f) Capture("bench-pan-"+g);
+                return true;
+            }
             if(captured.Add("compare-"+g)) {
                 Show(Page.Gear);
-                if(ui.Bench.Zoom<1.5f) {
+                if(ui.Bench.Zoom<1.5f || ui.Bench.Framing.sqrMagnitude<=.01f) {
                     Debug.LogError("[proof] lost comparison angle");Application.Quit(4);
                 }
                 return true;
@@ -335,7 +346,7 @@ namespace Ac.Remix
                 ExecuteEvents.Execute(bench.gameObject,pointer,ExecuteEvents.pointerClickHandler);
                 return true;
             }
-            if(Mathf.Abs(bench.Zoom-1)>.01f) return true;
+            if(Mathf.Abs(bench.Zoom-1)>.01f || bench.Framing.sqrMagnitude>.00001f) return true;
             Debug.Log("[proof] bench fire, casing, drag, zoom and reset gun="+g);
             return false;
         }
