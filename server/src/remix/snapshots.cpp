@@ -53,6 +53,13 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u8(r.seals); w.u8(r.sector);
   w.u8(r.carried); w.u8(r.picked); w.u8(r.escorts); w.u16(r.pingTime); w.u8(r.pingOwner); w.pos(r.ping);
   for (const auto& p : r.players) member(w, p);
+  for (int cooldown : r.players[slot].stationLock) w.u16(cooldown);
+  int visible = 0;
+  for (const auto& pack : r.packs) if (!(pack.collected & (1 << slot))) ++visible;
+  w.u8(visible);
+  for (const auto& pack : r.packs) if (!(pack.collected & (1 << slot))) {
+    w.pos(pack.at); w.u8(pack.large);
+  }
   const auto count = static_cast<int>(std::min<std::size_t>(r.hazards.size(), 28));
   w.u8(count);
   for (int i = 0; i < count; ++i) {

@@ -63,8 +63,7 @@ void Run::evacuate() {
     p.channel = 0;
     p.loot = -1;
     for (auto& ally : players) if (ally.present) {
-      ally.body.reserve[1] += 20;
-      ally.body.reserve[2] += 3;
+      ally.stock(20, 3);
     }
     event(Fx::Pickup,i,layout().nodes[1+item],objective,item);
     if (transporting()) {

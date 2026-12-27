@@ -1,0 +1,75 @@
+using UnityEngine;
+using static Ac.Remix.Art;
+using V = UnityEngine.Vector3;
+
+namespace Ac.Remix
+{
+    internal sealed partial class RemixGame
+    {
+        static readonly string[] SupplyNames={"","小型弹药包","大型弹药包","补给站已补充弹药","弱点三杀  ·  主武器备弹提升"};
+        float supplyUntil;
+        string supplyMessage;
+        readonly Transform[] lockers=new Transform[2], drops=new Transform[24];
+        static Mesh AmmoCase(bool locker,bool ready)
+        {
+            string id=locker?(ready?"Armory online":"Armory empty"):"Ammo box";
+            return Cached(id,a=>{
+                int light=ready?Lit(Mint):Steel;
+                if(locker) {
+                    a.Ring(V.up*.045f,2.45f,.078f,light,36,true);
+                    a.Tube(V.zero,V.up*.13f,.93f,.84f,Ink,8);
+                    a.Box(V.up*.54f,At(1.15f,.94f,.76f),Steel,.09f);
+                    a.Box(V.up*.9f,At(1.21f,.09f,.8f),light,.02f);
+                    a.Tube(V.up,V.up*2.25f,.06f,.05f,Ink,8);
+                    a.Tube(V.up*2.25f,V.up*2.59f,.145f,.13f,light,8);
+                }
+                V center=V.up*(locker?1.31f:.3f);
+                a.Box(center,At(1.02f,.48f,.6f),Ink,.06f);
+                a.Box(center+V.up*.21f,At(1.06f,.1f,.65f),light,.015f);
+                for(int side=-1;side<=1;side+=2) {
+                    a.Box(center+V.right*side*.36f,At(.084f,.53f,.63f),Steel,.012f);
+                    for(int j=-1;j<=1;++j) {
+                        V round=center+At(.138f*j,-.12f,side*.306f);
+                        a.Tube(round,round+V.up*.17f,.049f,.049f,Gold,6);
+                        a.Tube(round+V.up*.17f,round+V.up*.245f,.049f,0,Lit(Cream),6);
+                    }
+                }
+                if(!locker) a.Ring(V.up*.018f,.76f,.052f,light,20,true);
+            });
+        }
+        void DrawSupplies(State s)
+        {
+            for(int i=0;i<2;i++) {
+                var mesh=AmmoCase(true,s.StationLock[i]==0);
+                if(!lockers[i]) lockers[i]=Put(arenaRoot,mesh);
+                var locker=lockers[i];
+                if(locker.name!=mesh.name) {
+                    locker.GetComponent<MeshFilter>().sharedMesh=mesh;
+                    locker.name=mesh.name;
+                }
+                locker.position=XZ(Data.Maps[s.Map].Stations[i]);
+            }
+            for(int i=0;i<drops.Length;++i) {
+                if(i>=s.PackCount) { if(drops[i]) drops[i].gameObject.SetActive(false); continue; }
+                if(!drops[i]) drops[i]=Put(arenaRoot,AmmoCase(false,true));
+                var pack=s.Packs[i];
+                var t=drops[i];
+                t.gameObject.SetActive(true);
+                t.position=XZ(pack.At,.06f+.04f*Mathf.Sin(Clock*4));
+                t.localScale=V.one*(pack.Large?1.14f:.75f);
+                t.rotation=Quaternion.Euler(0,Clock*56,0);
+            }
+        }
+        public string SupplyHint()
+        {
+            if(Clock<supplyUntil) return supplyMessage;
+            var state=session.State;
+            for(int i=0;i<2;i++) {
+                if((XZ(Data.Maps[state.Map].Stations[i])-feet).sqrMagnitude>6.25f) continue;
+                int ticks=state.StationLock[i];
+                return ticks>0?"补给站   "+Mathf.CeilToInt(ticks/(float)Data.Hz)+" 秒":Key(Bind.Use)+"   补充弹药";
+            }
+            return "";
+        }
+    }
+}

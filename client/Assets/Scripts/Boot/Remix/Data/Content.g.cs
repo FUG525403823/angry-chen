@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0xc8fd0493u;
+    public const uint Content = 0x9eccd48au;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -11,9 +11,9 @@ internal static class Data {
     public const float Sprint = 9.1f;
     public static readonly string[] Difficulties = { "休闲", "普通", "疯狂", "地狱" };
     public static readonly Gun[] Weapons = {
-        new Gun("闪电 · 手枪", 12, -1, 9, 49, 39, 1, 0, 54),
-        new Gun("风暴 · 步枪", 30, 180, 5, 72, 23, 1, 0.75f, 48),
-        new Gun("雷鸣 · 霰弹", 6, 42, 29, 21, 18, 9, 6, 22),
+        new Gun("闪电 · 手枪", 12, -1, 9, 46, 20, 1, 0, 54),
+        new Gun("风暴 · 步枪", 30, 180, 5, 65, 30, 1, 0.58f, 48),
+        new Gun("雷鸣 · 霰弹", 6, 42, 29, 19, 18, 9, 5.7f, 22),
     };
     public static readonly MapData[] Maps = {
         new MapData("疯狂牧场", "铁头领班", "引诱冲锋撞上草垛或电网，趁眩晕集中火力。", 1, 24, new Obstacle[] {
@@ -27,7 +27,7 @@ internal static class Data {
             new Obstacle(5, 2, 1.4f, 1.4f, 1.5f, 0),
             new Obstacle(-18, -14, 0.35f, 3, 1.5f, 2),
             new Obstacle(18, 13, 0.35f, 3, 1.5f, 2),
-        }, new Point[] { new Point(0, -16), new Point(5, -8), new Point(0, 0), new Point(-1, 8), new Point(0, 17) }, new Point[] { new Point(0, 0), new Point(-15, -5), new Point(15, -12), new Point(-13, 14), new Point(14, 13) }),
+        }, new Point[] { new Point(0, -16), new Point(5, -8), new Point(0, 0), new Point(-1, 8), new Point(0, 17) }, new Point[] { new Point(0, 0), new Point(-15, -5), new Point(15, -12), new Point(-13, 14), new Point(14, 13) }, new Point[] { new Point(-8, -14), new Point(13, 7) }),
         new MapData("咩叫游乐园", "小丑羊团长", "避开旋转木马和巡游列车，彩灯下的据点需要你。", 2, 24, new Obstacle[] {
             new Obstacle(5, 0, 1.65f, 1.65f, 5, 3),
             new Obstacle(-12, -6, 2, 1.3f, 2.75f, 4),
@@ -39,7 +39,7 @@ internal static class Data {
             new Obstacle(-17, -14, 1.5f, 1.5f, 2.5f, 5),
             new Obstacle(-19, 0, 1.35f, 2, 2.5f, 5),
             new Obstacle(18, 14, 2, 1.25f, 3, 4),
-        }, new Point[] { new Point(0, -16), new Point(-4, -7), new Point(-6, 1), new Point(0, 8), new Point(0, 17) }, new Point[] { new Point(-6, 1), new Point(-16, -9), new Point(15, -12), new Point(-12, 14), new Point(15, 11) }),
+        }, new Point[] { new Point(0, -16), new Point(-4, -7), new Point(-6, 1), new Point(0, 8), new Point(0, 17) }, new Point[] { new Point(-6, 1), new Point(-16, -9), new Point(15, -12), new Point(-12, 14), new Point(15, 11) }, new Point[] { new Point(-8, -15), new Point(15, 2) }),
         new MapData("烤全羊火山", "熔岩羊王", "亮红色的地缝会涨潮。靠近蓝色冷却喷口按 E，可暂时压住熔岩。", 3, 24, new Obstacle[] {
             new Obstacle(-13, -14, 2.5f, 2.5f, 3.3f, 6),
             new Obstacle(10, -14, 2.35f, 1.7f, 2.55f, 6),
@@ -51,7 +51,7 @@ internal static class Data {
             new Obstacle(16, 13, 2.5f, 1.5f, 3, 7),
             new Obstacle(-20, -7, 1, 2, 2, 6),
             new Obstacle(17, -5, 1, 2, 3, 6),
-        }, new Point[] { new Point(0, -16), new Point(-3, -8), new Point(1, 0), new Point(1, 9), new Point(0, 17) }, new Point[] { new Point(1, 0), new Point(-12, -6), new Point(12, -8), new Point(-15, 13), new Point(13, 8) }),
+        }, new Point[] { new Point(0, -16), new Point(-3, -8), new Point(1, 0), new Point(1, 9), new Point(0, 17) }, new Point[] { new Point(1, 0), new Point(-12, -6), new Point(12, -8), new Point(-15, 13), new Point(13, 8) }, new Point[] { new Point(-6, -13), new Point(12, 6) }),
         new MapData("午夜大卖场", "购物狂羊", "当心中间两条购物车通道。蓝色冷冻地砖会让羊群和你一起打滑。", 1, 24, new Obstacle[] {
             new Obstacle(-10, 0, 1.38f, 5, 3.13f, 8),
             new Obstacle(10, 0, 1.38f, 5, 3.13f, 8),
@@ -63,7 +63,7 @@ internal static class Data {
             new Obstacle(-13, 16, 3.4f, 1.4f, 1.55f, 9),
             new Obstacle(0, 3, 1.28f, 1.42f, 1.83f, 10),
             new Obstacle(0, -6, 1.25f, 1.58f, 1.8f, 10),
-        }, new Point[] { new Point(0, -16), new Point(-5, -8), new Point(-4, 0), new Point(-4, 8), new Point(0, 17) }, new Point[] { new Point(-4, 0), new Point(-14, -10), new Point(13, -10), new Point(-13, 11), new Point(14, 11) }),
+        }, new Point[] { new Point(0, -16), new Point(-5, -8), new Point(-4, 0), new Point(-4, 8), new Point(0, 17) }, new Point[] { new Point(-4, 0), new Point(-14, -10), new Point(13, -10), new Point(-13, 11), new Point(14, 11) }, new Point[] { new Point(-8, -12), new Point(7, 12) }),
         new MapData("巨型弹珠台", "弹力羊球", "撞上弹射柱可借力突进，诱羊碰撞会连击加分。提防底边的两块挡板。", 2, 24, new Obstacle[] {
             new Obstacle(-10, -6, 1.32f, 1.32f, 1.5f, 11),
             new Obstacle(10, -6, 1.32f, 1.32f, 1.5f, 11),
@@ -74,7 +74,7 @@ internal static class Data {
             new Obstacle(-17, 0, 1.52f, 3.6f, 1.72f, 12),
             new Obstacle(17, 0, 1.52f, 3.6f, 1.72f, 12),
             new Obstacle(0, -4, 1.37f, 1.37f, 1.61f, 11),
-        }, new Point[] { new Point(0, -16), new Point(5, -8), new Point(4, 0), new Point(2, 8), new Point(0, 18) }, new Point[] { new Point(0, 2), new Point(-14, -12), new Point(14, -12), new Point(-14, 14), new Point(14, 14) }),
+        }, new Point[] { new Point(0, -16), new Point(5, -8), new Point(4, 0), new Point(2, 8), new Point(0, 18) }, new Point[] { new Point(0, 2), new Point(-14, -12), new Point(14, -12), new Point(-14, 14), new Point(14, 14) }, new Point[] { new Point(-6, -10), new Point(6, 6) }),
         new MapData("月背咩咩空间站", "机械羊王", "闪避会短暂腾空。气闸亮起警示灯时，远离吸力区。", 3, 24, new Obstacle[] {
             new Obstacle(-10, -9, 2.7f, 1.36f, 2.15f, 13),
             new Obstacle(10, -9, 2.7f, 1.36f, 2.15f, 13),
@@ -86,7 +86,7 @@ internal static class Data {
             new Obstacle(17, 13, 1.22f, 2, 2.4f, 14),
             new Obstacle(15, -14, 1.83f, 1.55f, 1.44f, 13),
             new Obstacle(-15, 14, 1.83f, 1.55f, 1.44f, 13),
-        }, new Point[] { new Point(0, -16), new Point(-3, -8), new Point(0, 0), new Point(3, 8), new Point(0, 17) }, new Point[] { new Point(0, 0), new Point(-15, -5), new Point(15, -5), new Point(-15, 6), new Point(15, 6) }),
+        }, new Point[] { new Point(0, -16), new Point(-3, -8), new Point(0, 0), new Point(3, 8), new Point(0, 17) }, new Point[] { new Point(0, 0), new Point(-15, -5), new Point(15, -5), new Point(-15, 6), new Point(15, 6) }, new Point[] { new Point(-5, -12), new Point(5, 12) }),
     };
     public static readonly string[][] Cards = {
         new[] { "准星过载", "弱点伤害倍率 +0.8", "精准猎手" },

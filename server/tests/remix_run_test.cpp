@@ -249,6 +249,7 @@ AC_TEST(remix_maximum_datagrams_fit_and_charge_stuns_on_cover) {
   for(int i=0;i<36;++i) r.spawn(Breed::Tank,{0,4});
   for(int i=0;i<80;++i) r.event(Fx::Shot, 1, {0,5});
   r.hazards.resize(28);
+  r.packs.resize(kMaxPacks);
   AC_CHECK(statePacket(r,5,0).bytes.size() <= kMaxDatagram);
   AC_CHECK(herdPacket(r,5).bytes.size() <= kMaxDatagram);
   AC_CHECK(eventPacket(r,5).bytes.size() <= kMaxDatagram);

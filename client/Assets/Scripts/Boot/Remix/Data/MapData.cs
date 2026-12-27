@@ -20,12 +20,12 @@ namespace Ac.Remix
         public readonly int Act;
         public readonly float Limit;
         public readonly Obstacle[] Boxes;
-        public readonly Point[] Route, Nodes;
+        public readonly Point[] Route, Nodes, Stations;
         public MapData(string name, string boss, string tip, int act, float limit,
-                       Obstacle[] boxes, Point[] route, Point[] nodes)
+                       Obstacle[] boxes, Point[] route, Point[] nodes, Point[] stations)
         {
             Name = name; Boss = boss; Tip = tip; Act = act; Limit = limit;
-            Boxes = boxes; Route = route; Nodes = nodes;
+            Boxes = boxes; Route = route; Nodes = nodes; Stations = stations;
         }
         public bool Free(float x, float z, float r)
         {

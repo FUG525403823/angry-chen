@@ -9,7 +9,7 @@ if (-not $RoslynDirectory) {
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../..')).Path
 $src = Join-Path $root 'client/Assets/Scripts/Boot/Remix'
 $fixture = if ($NetworkReport) { 'network' } else { 'smoke' }
-$exe = Join-Path $root "build/scratch/remix-$fixture.exe"
+$exe = Join-Path $root "build/scratch/remix-$fixture-$PID.exe"
 if ($NetworkReport) {
     if ($OnlineConfig -or $HostTimeout) { throw 'Network simulation uses an isolated server and its own lifecycle tests' }
     $NetworkReport = [IO.Path]::GetFullPath($NetworkReport)
@@ -23,5 +23,10 @@ $options = @((Resolve-Path -LiteralPath $Server).Path)
 if ($OnlineConfig) { $options += (Resolve-Path -LiteralPath $OnlineConfig).Path }
 if ($NetworkReport) { $options += $NetworkReport }
 if ($HostTimeout) { $options += '--host-timeout' }
-& $exe @options
-exit $LASTEXITCODE
+try {
+    & $exe @options
+    $result=$LASTEXITCODE
+} finally {
+    Remove-Item -LiteralPath $exe -Force -ErrorAction SilentlyContinue
+}
+exit $result

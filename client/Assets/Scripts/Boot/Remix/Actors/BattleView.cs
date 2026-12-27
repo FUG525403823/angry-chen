@@ -50,6 +50,7 @@ namespace Ac.Remix
         void ResetView()
         {
             weapon.Reset();
+            supplyUntil=0;
             arenaRoot.gameObject.SetActive(false);
             // Pool between waves as well as between spawns. Only the boss
             // wears a map-specific outfit. A changed map needs a fresh one.
@@ -97,7 +98,7 @@ namespace Ac.Remix
         void PredictShot()
         {
             weapon.Fire(); shotTime=Clock;
-            kick=Mathf.Min(2.8f,kick+(session.Me.Gun==2?2.17f:.71f));
+            kick=Mathf.Min(2.8f,kick+(session.Me.Gun==2?2.24f:session.Me.Gun==0?.48f:.82f));
         }
         void InputStep()
         {
@@ -173,6 +174,10 @@ namespace Ac.Remix
         void OnEffect(Effect e)
         {
             audioRig.Emit(e,session.Slot);
+            if(e.Kind==Fx.Pickup && e.Slot==session.Slot && e.Flags>0 && e.Flags<SupplyNames.Length) {
+                supplyUntil=Clock+1.7f;
+                supplyMessage=SupplyNames[e.Flags];
+            }
             if (e.Kind==Fx.Hit && e.Slot==session.Slot) ui.Confirm(e);
             if (e.Kind==Fx.Pulse || e.Kind==Fx.Crash)
             {
@@ -289,6 +294,7 @@ namespace Ac.Remix
             if(page==Page.Battle) weapon.Animate(p,pose,dt,Clock);
             else weapon.Stow();
             DrawGoal(s);
+            DrawSupplies(s);
             Flocks(dt);
             for(int i=0;i<4;++i)
             {

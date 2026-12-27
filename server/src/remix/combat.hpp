@@ -51,7 +51,7 @@ struct Tuning {
 };
 struct Hit {
   int id = 0, amount = 0;
-  bool critical = false, killed = false;
+  bool critical = false, killed = false, weakKill = false;
   Vec at{};
 };
 struct Shot {

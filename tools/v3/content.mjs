@@ -46,12 +46,13 @@ for (const w of d.weapons) {
 }
 cpp += '}};\n';
 cs += '    };\n';
-cpp += '#MAP_HEADER#struct MapInfo { int act; float limit; std::span<const Box> boxes; std::array<Vec,5> route, nodes; };\n';
+cpp += '#MAP_HEADER#struct MapInfo { int act; float limit; std::span<const Box> boxes; std::array<Vec,5> route, nodes; std::array<Vec,2> stations; };\n';
 let maps = '';
 cs += '    public static readonly MapData[] Maps = {\n';
 d.maps.forEach((m, i) => {
   assert.equal(m.route.length, 5);
   assert.equal(m.nodes.length, 5);
+  assert.equal(m.stations.length, 2);
   assert(m.boxes.length && m.act >= 1 && m.act <= 3);
   const vec = p => '{'+p.map(literal).join(', ')+'}';
   const points = p => '{{'+p.map(vec).join(', ')+'}}';
@@ -65,9 +66,9 @@ d.maps.forEach((m, i) => {
     cs += '            new Obstacle('+b.map(literal).join(', ')+'),\n';
   }
   cpp += '}};\n';
-  maps += '  {'+m.act+', '+m.limit+', kBoxes'+i+', '+points(m.route)+', '+points(m.nodes)+'},\n';
-  cs += '        }, '+positions(m.route)+', '+positions(m.nodes)+'),\n';
-  for (const [x,z] of [...m.route,...m.nodes,[-3,-16],[-1,-16],[1,-16],[3,-16],[0,16]]) {
+  maps += '  {'+m.act+', '+m.limit+', kBoxes'+i+', '+points(m.route)+', '+points(m.nodes)+', '+points(m.stations)+'},\n';
+  cs += '        }, '+positions(m.route)+', '+positions(m.nodes)+', '+positions(m.stations)+'),\n';
+  for (const [x,z] of [...m.stations,...m.route,...m.nodes,[-3,-16],[-1,-16],[1,-16],[3,-16],[0,16]]) {
     assert(Math.max(Math.abs(x),Math.abs(z)) < m.limit);
     assert(!m.boxes.some(([a,b,w,h])=>Math.abs(x-a)<w+.9 && Math.abs(z-b)<h+.9), m.name+' spawn overlaps '+x+','+z);
   }

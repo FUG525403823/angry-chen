@@ -32,7 +32,8 @@ struct Member {
   int tool = 0, toolLock = 0, pingLock = 0, lastHit = 0;
   std::uint32_t cards = 0;
   int contract = 0, mods = 0, relics = 0, lastRelic = -1, bonus = 0;
-  int skin = 0, title = 0;
+  int skin = 0, title = 0, weakKills = 0;
+  std::array<int,2> stationLock{};
   bool endured = false;
   int mod(int gun) const { return (mods >> (gun * 2)) & 3; }
   bool card(int i) const { return (cards & (1u << i)) != 0; }
@@ -43,6 +44,13 @@ struct Member {
   void discover(int relic);
   void stock(int rifle, int shell);
 };
+struct AmmoPack {
+  Vec at{};
+  bool large = false;
+  int collected = 0;
+  int life = 45 * kHz;
+};
+constexpr int kMaxPacks = 24;
 struct Hazard {
   int kind = 0;
   Vec at{}, dir{};
@@ -80,6 +88,10 @@ struct Run {
   std::array<Paths,2> paths{};
   std::vector<Sheep> herd;
   std::vector<Hazard> hazards;
+  int ordinaryKills = 0;
+  std::deque<AmmoPack> packs;
+  void dropAmmo(const Sheep& sheep);
+  void supplies(int slot);
   std::deque<Event> events;
 
   const MapInfo& layout() const { return kMaps[map]; }

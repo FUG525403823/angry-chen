@@ -51,14 +51,14 @@ AC_TEST(remix_precision_marks_burn_refunds_and_piercing_change_real_shots) {
   f.gun = 0;
   r.herd = {dummy(1,{0,9},1000), dummy(2,{0,12}), dummy(3,{3,9})};
   for(int c : {6,8,9,10,14,16,18,20}) r.apply(0,c);
-  AC_CHECK_EQ(shot(r),70);
+  AC_CHECK_EQ(shot(r),36);
   AC_CHECK(r.herd[0].burn == 100 && r.herd[0].slow == 60 && r.herd[1].hp < 400);
-  AC_CHECK_EQ(shot(r),53);
-  AC_CHECK_EQ(shot(r,Aim),68);
+  AC_CHECK_EQ(shot(r),27);
+  AC_CHECK_EQ(shot(r,Aim),35);
   AC_CHECK(!r.herd[0].mark);
   shot(r);
   AC_CHECK(r.herd[0].mark == 100 && f.ammo[0] == 9 && f.hits == 4);
-  AC_CHECK(shot(r) > 80);
+  AC_CHECK(shot(r) > 40);
   AC_CHECK_EQ(r.herd[2].hp,400);
 }
 
@@ -68,8 +68,8 @@ AC_TEST(remix_switch_bonus_consumes_once_and_kills_extend_rage_ignite_neighbors)
   r.herd = {dummy(1,{0,9}), dummy(2,{3,9}), dummy(3,{8,9})};
   for(int c : {11,12,19}) r.apply(0,c);
   f.press({1,0,r.epoch,Op::Switch,0});
-  AC_CHECK_EQ(shot(r),64);
-  AC_CHECK_EQ(shot(r),39);
+  AC_CHECK_EQ(shot(r),33);
+  AC_CHECK_EQ(shot(r),20);
   r.herd[0].hp = 3; f.fury = 100;
   shot(r);
   AC_CHECK_EQ(f.fury,119);
@@ -187,4 +187,49 @@ AC_TEST(remix_all_elite_effects_and_historical_eye_height) {
   AC_CHECK(r.hazards.size()==2 && r.hazards.back().kind==7);
   f.history.record(231,{0,0},1.25f);
   AC_CHECK(f.history.past(235,231,{}).height==1.25f);
+}
+
+AC_TEST(remix_ammo_team_drops_are_personal_and_each_station_counts_45_seconds) {
+  auto r=prepared(2);
+  for (int i=0;i<5;++i) r.dropAmmo(dummy(i,{}));
+  AC_CHECK(r.packs.empty());
+  auto elite=dummy(6,{}); elite.elite=2; r.dropAmmo(elite);
+  r.dropAmmo(dummy(7,{}));
+  AC_CHECK(r.packs.size()==2 && r.packs.front().large && !r.packs.back().large);
+  auto& p=r.players[0]; auto& mate=r.players[1];
+  mate.body.at={};
+  r.supplies(0); r.supplies(0);
+  AC_CHECK(p.body.reserve[1]==240 && p.body.reserve[2]==54 && mate.body.reserve[1]==180);
+  r.supplies(1);
+  AC_CHECK(mate.body.reserve[1]==240 && r.packs[0].collected==3 && r.packs[1].collected==3);
+  for (const auto& m:kMaps) for(auto station:m.stations)
+    AC_CHECK((Arena{m.limit,m.boxes}).free(station,.8f));
+  p.body.at=mate.body.at=r.layout().stations[0];
+  p.input.controls.held=mate.input.controls.held=Use;
+  r.supplies(0);
+  AC_CHECK(p.body.reserve[1]==330 && !p.stationLock[1] && !mate.stationLock[0]);
+  r.supplies(1);
+  AC_CHECK(mate.body.reserve[1]==330);
+  for (int i=1;i<45*kHz;++i) r.supplies(0);
+  AC_CHECK(p.body.reserve[1]==330 && p.stationLock[0]==1);
+  r.supplies(0);
+  AC_CHECK(p.body.reserve[1]==420 && p.stationLock[0]==45*kHz);
+  r.load();
+  AC_CHECK(!p.stationLock[0] && r.packs.empty());
+}
+
+AC_TEST(remix_third_weak_kill_returns_half_a_primary_magazine_without_touching_pistol) {
+  auto r=prepared();
+  auto& p=r.players[0]; auto& f=p.body;
+  AC_CHECK(f.gun==1 && kWeapons[1].damage==30 && kWeapons[0].damage==20);
+  AC_CHECK(kWeapons[2].damage==18 && kWeapons[2].pellets==9);
+  f.gun=0;
+  for (int i=0;i<3;++i) {
+    r.herd={dummy(i+1,{0,9},17)};
+    f.cooldown=0;
+    f.press({1,0,r.epoch,Op::Fire,0,0,-2});
+    r.playerStep(0);
+    AC_CHECK_EQ(f.reserve[1],i==2?195:180);
+  }
+  AC_CHECK(f.reserve[0]==-1 && f.reserve[2]==42 && f.kills==3 && p.weakKills==3);
 }

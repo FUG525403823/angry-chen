@@ -19,6 +19,8 @@ void Member::equip(int slot) {
   cards = 0;
   relics = bonus = 0;
   lastRelic = -1;
+  weakKills = 0;
+  stationLock = {};
   body.owner = slot;
   auto& t = body.tune;
   switch (mod(0)) {
@@ -45,8 +47,14 @@ void Member::equip(int slot) {
 }
 
 void Member::stock(int rifle, int shell) {
-  body.reserve[1] = std::min(720, body.reserve[1] + rifle);
-  body.reserve[2] = std::min(168, body.reserve[2] + shell);
+  // Rewards are expressed in standard rounds and scale with the active magazines.
+  for (int i : {1, 2}) {
+    const int base = i == 1 ? rifle : shell;
+    if (base <= 0 || body.reserve[i] < 0) continue;
+    const int clip = kWeapons[i].clip;
+    const int amount = (base * body.tune.capacity[i] + clip - 1) / clip;
+    body.reserve[i] = std::min(kWeapons[i].reserve * 4, body.reserve[i] + amount);
+  }
 }
 void Member::discover(int id) {
   if (id < 0 || id >= kRelics || relic(id)) return;

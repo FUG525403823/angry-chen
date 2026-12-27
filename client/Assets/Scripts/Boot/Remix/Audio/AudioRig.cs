@@ -47,9 +47,9 @@ namespace Ac.Remix
                 switch(id)
                 {
                     case 0: case 1: case 2:
-                        double force=id==0?85:id==1?66:43;
+                        double force=id==0?119:id==1?59:42;
                         double ring=Wave(t*force+1.1*(1-Math.Exp(-t*63)));
-                        v=(hiss*.5+ring)*Math.Exp(-t*(id==2?14:26))+low*1.5*Math.Exp(-t*9);
+                        v=(hiss*.5+ring)*Math.Exp(-t*(id==2?14:id==1?22:38))+low*(id==0?.95:1.6)*Math.Exp(-t*10);
                         if (t>.045) v+=.23*Wave(1420*t)*Math.Exp(-(t-.045)*110);
                         break;
                     case 3: v=(low+Wave(57*t)+.4*Wave(125*t))*Math.Exp(-10*t); break;

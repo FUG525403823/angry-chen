@@ -48,8 +48,8 @@ namespace Ac.Remix
             Panel(page,0,0,4000,2600,Alpha(Dark,.95f));
             Label(page,"整备",-645,-363,51,Sun,312,TextAnchor.MiddleCenter,false,2,true);
             for(int i=0;i<6;++i) {
-                int k=i;bool on=i==tab;
-                PictButton(page,GearTypes[i],ArmoryTabs[i],-384+i*194,-355,172,56,
+                int k=i<3?(i+1)%3:i;bool on=k==tab;
+                PictButton(page,GearTypes[k],ArmoryTabs[k],-384+i*194,-355,172,56,
                     on?Sun:Slate,()=>{g.GearTab=k;g.Show(Page.Gear);},on);
             }
             void Pick(int v) {
@@ -74,6 +74,12 @@ namespace Ac.Remix
                 Bench.PreviewSound=()=>g.PreviewSound(gun);
                 var guide=Label(page,"拖动旋转   /   滚轮缩放",-477,214,18,Sub,341,TextAnchor.MiddleLeft);
                 Bench.ZoomHint=zoomed=>guide.text=zoomed?"右拖平移   /   右键复位":"拖动旋转   /   滚轮缩放";
+                if(tab!=5) {
+                    var specs=Data.Weapons[gun];
+                    string damage=specs.Damage+(specs.Pellets>1?" × "+specs.Pellets:"");
+                    Label(page,g.Key(Bind.Pistol+gun)+" 键   /   伤害 "+damage+"   /   弹匣 "+specs.Clip+
+                        (gun==0?"    无限备弹":""),-433,-164,18,Aqua,482,TextAnchor.MiddleLeft);
+                }
                 if(tab!=5) PictButton(page,Icon.Crosshair,"试射",-89,209,142,44,Aqua,Bench.Fire,true,19);
                 var reset=ActionButton(page,"",52,209,66,44,Slate,Bench.ResetAngle);
                 Mark(reset.transform,Icon.Reload,0,0,27,Paper);

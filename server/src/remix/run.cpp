@@ -89,6 +89,8 @@ void Run::resetMatch() {
   if (story()) map = 0;
   route = stage = played = score = team = 0;
   wave = 1;
+  ordinaryKills = 0;
+  packs.clear();
   integrity = 100;
   quota = spawned = slain = bossHp = bossMax = 0;
   progress = required = carried = picked = formations = escorts = 0;
@@ -139,6 +141,7 @@ void Run::load() {
   }
   change(Phase::Loading, 20 * kHz);
   ++instance;
+  packs.clear();
   paths[0].build(arena(), .77f);
   paths[1].build(arena(), 1.55f);
   herd.clear();
@@ -151,6 +154,7 @@ void Run::load() {
     f.at = {team == 1 ? 0.f : static_cast<float>(i * 2 - 3), -16};
     p.wantsOut = p.endured = f.switched = false;
     p.lastHit = 0;
+    p.stationLock = {};
     f.history = History{};
     f.yaw = f.pitch = 0;
     f.hp = std::min(f.maxHp, std::max(35, f.hp + (stage > 0 ? 30 : 0)));
@@ -352,6 +356,7 @@ void Run::playerStep(int slot) {
   auto& p = players[slot];
   if (!p.present || !p.online) return;
   rescue(slot);
+  supplies(slot);
   if (p.toolLock) --p.toolLock;
   if (p.pingLock) --p.pingLock;
   if (p.lastHit) --p.lastHit;
@@ -369,6 +374,10 @@ void Run::playerStep(int slot) {
       1 + std::clamp(static_cast<int>(shot->endHeight * 32.f + .5f), 0, 254);
   event(Fx::Shot, slot, shot->start, shot->end, shot->weapon, height);
   for (const auto& h : shot->hits) {
+    if (h.weakKill && ++p.weakKills % 3 == 0) {
+      p.stock(15, 0);
+      event(Fx::Pickup, slot, f.at, {}, 0, 4);
+    }
     event(Fx::Hit, slot, h.at, {}, h.amount, (h.critical ? 1 : 0) | (h.killed ? 2 : 0));
     for (auto& s : herd) if (s.id == h.id) s.killer = slot;
   }
@@ -409,6 +418,8 @@ void Run::step() {
       if (mode == Mode::Endless && evacuating()) { finish(Result::Evacuated); break; }
       ++played;
       if (pingTime) --pingTime;
+      for (auto& pack : packs) --pack.life;
+      std::erase_if(packs, [](const AmmoPack& pack) { return pack.life <= 0; });
       for (int i = 0; i < 4; ++i) playerStep(i);
       enemies();
       if (mode == Mode::Endless) endless();

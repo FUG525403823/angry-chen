@@ -84,6 +84,11 @@ namespace Ac.Remix
                 throw new InvalidDataException("Invalid player");
         }
     }
+    internal struct AmmoPack
+    {
+        public Point At;
+        public bool Large;
+    }
     internal struct Threat
     {
         public int Kind, Life, Delay;
@@ -105,6 +110,9 @@ namespace Ac.Remix
         public int Quota, Slain, Progress, Required, Integrity, Score, Carried, Picked, Escorts, PingTime, PingOwner;
         public Point Objective, Ping;
         public readonly Player[] Players = { new Player(), new Player(), new Player(), new Player() };
+        public readonly int[] StationLock = new int[2];
+        public readonly AmmoPack[] Packs = new AmmoPack[24];
+        public int PackCount;
         public readonly Threat[] Threats = new Threat[28];
         public int Count;
         public bool Read(Reader r, uint tick, uint epoch, uint instance)
@@ -121,6 +129,11 @@ namespace Ac.Remix
             if(Seals>4 || Sector>3) return false;
             Carried = r.Byte(); Picked = r.Byte(); Escorts = r.Byte(); PingTime = r.U16(); PingOwner = r.Byte(); Ping = r.Pos();
             foreach (var p in Players) p.Read(r);
+            StationLock[0] = r.U16(); StationLock[1] = r.U16();
+            PackCount = r.Byte();
+            if (PackCount > Packs.Length) return false;
+            for (int i = 0; i < PackCount; ++i)
+                Packs[i] = new AmmoPack { At = r.Pos(), Large = r.Byte() != 0 };
             Count = r.Byte();
             if (Count > Threats.Length) return false;
             for (int i = 0; i < Count; i++)

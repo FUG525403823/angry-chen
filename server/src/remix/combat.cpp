@@ -131,10 +131,11 @@ void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report) {
       hit.amount += dealt;
       hit.critical |= critical;
       hit.killed = s.hp == 0;
+      hit.weakKill = hit.killed && critical;
       return;
     }
   }
-  report.hits.push_back({s.id, dealt, critical, s.hp == 0, s.at});
+  report.hits.push_back({s.id, dealt, critical, s.hp == 0, critical && !s.hp, s.at});
 }
 
 Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<Sheep> herd) {

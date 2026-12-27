@@ -174,6 +174,8 @@ namespace Ac.Remix
             string hint="";
             GoalHint(game,view,ref hint);
             if (p.Ammo[p.Gun]==0 && p.Reload==0) hint=p.Reserve[p.Gun]==0?game.Key(Bind.Pistol)+"   切换手枪":game.Key(Bind.Reload)+"   装填";
+            string ammoHint=game.SupplyHint();
+            if(ammoHint.Length!=0) hint=ammoHint;
             if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 "+game.Key(Bind.Use)+" 自救":"等待救援";
             flash.color=Alpha(Coral,Mathf.Clamp01(p.LastHit/18f)*.22f);
             bool sight=p.Hp>0 && !game.Inspecting;

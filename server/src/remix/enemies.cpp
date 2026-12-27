@@ -223,6 +223,7 @@ void Run::enemies() {
     if (s.boss()) bossHp = std::max(0, s.hp);
     if (s.hp <= 0) {
       ++slain;
+      dropAmmo(s);
       score += s.boss() ? 2500 : s.elite ? 220 : 100;
       if (s.elite == 2 && hazards.size() < 24)
         hazards.push_back({7, s.at, {}, 3.5f, 12, 52, 21});

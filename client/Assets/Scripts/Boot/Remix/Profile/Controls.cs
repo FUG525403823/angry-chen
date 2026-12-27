@@ -8,7 +8,7 @@ namespace Ac.Remix
     internal enum Bind {
         Forward, Back, Left, Right, Sprint, Dash,
         Shoot, Aim, Reload, Next, Inspect, Ping,
-        Pistol, Rifle, Scatter, Rage, Tool, Use, Extract
+        Pistol, Primary, Secondary, Rage, Tool, Use, Extract
     }
 
     internal sealed partial class RemixGame
@@ -16,7 +16,7 @@ namespace Ac.Remix
         static readonly KeyCode[] DefaultKeys={
             KeyCode.W,KeyCode.S,KeyCode.A,KeyCode.D,KeyCode.LeftShift,KeyCode.Space,
             KeyCode.Mouse0,KeyCode.Mouse1,KeyCode.R,KeyCode.Q,KeyCode.V,KeyCode.Mouse2,
-            KeyCode.Alpha1,KeyCode.Alpha2,KeyCode.Alpha3,KeyCode.F,KeyCode.G,KeyCode.E,KeyCode.X
+            KeyCode.Alpha3,KeyCode.Alpha1,KeyCode.Alpha2,KeyCode.F,KeyCode.G,KeyCode.E,KeyCode.X
         };
         static readonly KeyCode[] Candidates=(KeyCode[])Enum.GetValues(typeof(KeyCode));
         readonly KeyCode[] keys=(KeyCode[])DefaultKeys.Clone();
@@ -41,6 +41,10 @@ namespace Ac.Remix
                     }
                     keys[i]=k;
                 }
+                // Keep the stored action indices. Only rewrite the complete 3.0 default trio.
+                if(PlayerPrefs.GetInt("ac4.slotOrder",0)==0 && keys[12]==KeyCode.Alpha1 &&
+                   keys[13]==KeyCode.Alpha2 && keys[14]==KeyCode.Alpha3)
+                    Array.Copy(DefaultKeys,12,keys,12,3);
                 MouseSpeed=PlayerPrefs.GetInt("ac4.speed",100);
                 AimSpeed=PlayerPrefs.GetInt("ac4.aim",100);
                 Invert=PlayerPrefs.GetInt("ac4.invert",0)!=0;
@@ -70,6 +74,7 @@ namespace Ac.Remix
         void SaveControls()
         {
             if(Testing) return;
+            PlayerPrefs.SetInt("ac4.slotOrder",1);
             for(int i=0;i<keys.Length;++i) PlayerPrefs.SetInt("ac4.key."+i,(int)keys[i]);
             PlayerPrefs.SetInt("ac4.speed",MouseSpeed); PlayerPrefs.SetInt("ac4.aim",AimSpeed);
             PlayerPrefs.SetInt("ac4.invert",Invert?1:0);PlayerPrefs.SetInt("ac4.fov",Fov);
@@ -127,7 +132,7 @@ namespace Ac.Remix
     {
         static readonly string[] BindNames={
             "向前","后退","向左","向右","冲刺","闪避","开火","瞄准","装填","换枪","检视","标记",
-            "手枪","步枪","霰弹枪","狂暴","工具","交互 / 救援","撤离投票"
+            "小手枪","主武器","第二武器","狂暴","工具","交互 / 救援","撤离投票"
         };
         static readonly string[] SettingsTabs={"声音","画面","鼠标","按键"};
         static readonly Icon[] TabIcons={Icon.Speaker,Icon.Spark,Icon.Target,Icon.Space};
@@ -173,11 +178,11 @@ namespace Ac.Remix
                     ()=>{game.Invert=!game.Invert;game.Show(Page.Settings);},false,22);
             } else {
                 for(int i=0;i<BindNames.Length;i++) {
-                    int bind=i;
+                    int bind=i>=12 && i<=14 ? 12+(i-11)%3 : i;
                     float x=(i/6-1)*473,y=-228+i%6*83;
                     if(i==18) { x=473;y=270; }
-                    Label(page,BindNames[i],x-103,y,22,Paper,186,TextAnchor.MiddleLeft);
-                    string key=game.Key((Bind)i);
+                    Label(page,BindNames[bind],x-103,y,22,Paper,186,TextAnchor.MiddleLeft);
+                    string key=game.Key((Bind)bind);
                     ActionButton(page,key,x+85,y,204,52,Slate,()=>game.Listen(bind),false,key.Length>10?16:21);
                 }
                 ActionButton(page,"还原按键",-557,350,283,58,Slate,game.ResetKeys,false,22);

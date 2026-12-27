@@ -123,7 +123,7 @@ namespace Ac.Remix
             bob=Mathf.Lerp(bob,pose.X!=0 || pose.Z!=0 ? 1:0,dt*10);
             lean=Mathf.Lerp(lean,pose.X,dt*9);
             sway=Mathf.SmoothDamp(sway,Mathf.Clamp(Input.GetAxisRaw("Mouse X"),-4,4),ref swaySpeed,.11f);
-            float f=1-focus, kick=recoil*(g==2?1.5f:g==0?1.2f:1);
+            float f=1-focus, kick=recoil*(g==2?1.55f:g==0?.86f:1.08f);
             float gait=Mathf.Sin(time*11)*bob*f;
             float run=Ease(sprint);
             float stride=run*Mathf.Sin(time*14);

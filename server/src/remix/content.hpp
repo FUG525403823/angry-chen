@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0xc8fd0493u;
+inline constexpr std::uint32_t kContent = 0x9eccd48au;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -21,11 +21,11 @@ inline constexpr std::array<Difficulty, 4> kDifficulties{{
 }};
 struct Weapon { int clip, reserve, interval, reload, damage, pellets; float spread, range; };
 inline constexpr std::array<Weapon, 3> kWeapons{{
-  {12, -1, 9, 49, 39, 1, 0, 54},
-  {30, 180, 5, 72, 23, 1, 0.75f, 48},
-  {6, 42, 29, 21, 18, 9, 6, 22},
+  {12, -1, 9, 46, 20, 1, 0, 54},
+  {30, 180, 5, 65, 30, 1, 0.58f, 48},
+  {6, 42, 29, 19, 18, 9, 5.7f, 22},
 }};
-struct MapInfo { int act; float limit; std::span<const Box> boxes; std::array<Vec,5> route, nodes; };
+struct MapInfo { int act; float limit; std::span<const Box> boxes; std::array<Vec,5> route, nodes; std::array<Vec,2> stations; };
 inline constexpr std::array<Box, 10> kBoxes0{{
   {{-11, -9}, {3, 1.3f}, 2.5f, 0},
   {{10, -8}, {1.4f, 3}, 2.15f, 0},
@@ -98,12 +98,12 @@ inline constexpr std::array<Box, 10> kBoxes5{{
   {{-15, 14}, {1.83f, 1.55f}, 1.44f, 13},
 }};
 inline constexpr std::array<MapInfo, 6> kMaps{{
-  {1, 24, kBoxes0, {{{0, -16}, {5, -8}, {0, 0}, {-1, 8}, {0, 17}}}, {{{0, 0}, {-15, -5}, {15, -12}, {-13, 14}, {14, 13}}}},
-  {2, 24, kBoxes1, {{{0, -16}, {-4, -7}, {-6, 1}, {0, 8}, {0, 17}}}, {{{-6, 1}, {-16, -9}, {15, -12}, {-12, 14}, {15, 11}}}},
-  {3, 24, kBoxes2, {{{0, -16}, {-3, -8}, {1, 0}, {1, 9}, {0, 17}}}, {{{1, 0}, {-12, -6}, {12, -8}, {-15, 13}, {13, 8}}}},
-  {1, 24, kBoxes3, {{{0, -16}, {-5, -8}, {-4, 0}, {-4, 8}, {0, 17}}}, {{{-4, 0}, {-14, -10}, {13, -10}, {-13, 11}, {14, 11}}}},
-  {2, 24, kBoxes4, {{{0, -16}, {5, -8}, {4, 0}, {2, 8}, {0, 18}}}, {{{0, 2}, {-14, -12}, {14, -12}, {-14, 14}, {14, 14}}}},
-  {3, 24, kBoxes5, {{{0, -16}, {-3, -8}, {0, 0}, {3, 8}, {0, 17}}}, {{{0, 0}, {-15, -5}, {15, -5}, {-15, 6}, {15, 6}}}},
+  {1, 24, kBoxes0, {{{0, -16}, {5, -8}, {0, 0}, {-1, 8}, {0, 17}}}, {{{0, 0}, {-15, -5}, {15, -12}, {-13, 14}, {14, 13}}}, {{{-8, -14}, {13, 7}}}},
+  {2, 24, kBoxes1, {{{0, -16}, {-4, -7}, {-6, 1}, {0, 8}, {0, 17}}}, {{{-6, 1}, {-16, -9}, {15, -12}, {-12, 14}, {15, 11}}}, {{{-8, -15}, {15, 2}}}},
+  {3, 24, kBoxes2, {{{0, -16}, {-3, -8}, {1, 0}, {1, 9}, {0, 17}}}, {{{1, 0}, {-12, -6}, {12, -8}, {-15, 13}, {13, 8}}}, {{{-6, -13}, {12, 6}}}},
+  {1, 24, kBoxes3, {{{0, -16}, {-5, -8}, {-4, 0}, {-4, 8}, {0, 17}}}, {{{-4, 0}, {-14, -10}, {13, -10}, {-13, 11}, {14, 11}}}, {{{-8, -12}, {7, 12}}}},
+  {2, 24, kBoxes4, {{{0, -16}, {5, -8}, {4, 0}, {2, 8}, {0, 18}}}, {{{0, 2}, {-14, -12}, {14, -12}, {-14, 14}, {14, 14}}}, {{{-6, -10}, {6, 6}}}},
+  {3, 24, kBoxes5, {{{0, -16}, {-3, -8}, {0, 0}, {3, 8}, {0, 17}}}, {{{0, 0}, {-15, -5}, {15, -5}, {-15, 6}, {15, 6}}}, {{{-5, -12}, {5, 12}}}},
 }};
 inline constexpr int kCards = 24;
 inline constexpr int kMods = 9;
