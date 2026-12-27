@@ -95,9 +95,9 @@ jobs:
         run: cmake --build build/server-windows --config Release --parallel 4
       - name: Execute complete server and harness contract tests
         run: ctest --test-dir build/server-windows -C Release --output-on-failure
-      - name: Exercise protocol 4 with four production C# sessions over UDP
+      - name: Verify four UDP sessions, graceful host exit and sudden host disconnection
         shell: powershell
-        run: ./tools/v3/tests/smoke.ps1 -Server build/server-windows/Release/ac_server.exe
+        run: ./tools/v3/tests/smoke.ps1 -Server build/server-windows/Release/ac_server.exe -HostTimeout
       - name: Check short taps under latency and loss, reconnect and replay
         shell: powershell
         timeout-minutes: 4

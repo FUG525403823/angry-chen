@@ -27,13 +27,63 @@ internal static class RoomTest
             Thread.Sleep(3);
         }
     }
+    static void VerifyHostTimeout(IPEndPoint endpoint, OnlineServer online)
+    {
+        // Withhold all traffic from the creator until the reservation has expired.
+        // Disposing the session earlier would send a clean exit and skip this path.
+        foreach (var session in team) session?.Dispose();
+        team = new Session[2];
+        using (var owner = team[0] = new Session(endpoint, "房主", 0, Mode.Endless, 0, 0, Now, online))
+        {
+            Until(() => owner.Connected);
+            int room = owner.Code;
+            var guest = team[1] = new Session(endpoint, "队友", room, Mode.Endless, 0, 0, Now, online);
+            Until(() => guest.Connected && owner.State.Players[1].Online);
+            if (guest.Slot != 1 || guest.State.Host != 0) throw new Exception("initial ownership");
+            foreach (var session in team) session.Press(Op.Ready, default, 1);
+            Until(() => Array.TrueForAll(team, s => s.State.Phase == Phase.Loading));
+            foreach (var session in team) session.Press(Op.Loaded, default);
+            Until(() => Array.TrueForAll(team, s => s.State.Phase == Phase.Fight && s.State.Played >= 10));
+            int start = guest.State.Played;
+            uint before = guest.State.Tick;
+            team[0] = null;
+            Until(() => !guest.State.Players[0].Online && guest.State.Played >= start + 100);
+            if (!guest.State.Players[0].Present || guest.State.Host != 0 || guest.State.Phase != Phase.Fight)
+                throw new Exception("no held host seat during fight");
+            guest.Press(Op.Fire, default);
+            Until(() => guest.Me.Shots == 1);
+            guest.Press(Op.Extract, default, 1);
+            Until(() => guest.State.Phase == Phase.Result);
+            if (guest.State.Result != Outcome.Evacuated || guest.State.Run != 1)
+                throw new Exception("guest cannot finish without host");
+            guest.Press(Op.Again, default, 1);
+            Until(() => guest.Me.Ready && guest.State.Phase == Phase.Result);
+            Until(() => guest.State.Phase == Phase.Loading, 36);
+            var fresh = guest.State;
+            if (fresh.Tick - before < 29 * Data.Hz || fresh.Players[0].Present || fresh.Host != 1 ||
+                fresh.Team != 1 || fresh.Run != 2 || guest.Me.Shots != 0 || guest.Code != room || guest.Slot != 1)
+                throw new Exception("room or seat changed after expiry");
+            uint elapsed = fresh.Tick - before;
+            guest.Press(Op.Loaded, default);
+            Until(() => guest.State.Phase == Phase.Fight && guest.State.Played > 10);
+            guest.Press(Op.Extract, default, 1);
+            Until(() => guest.State.Phase == Phase.Result);
+            if (guest.State.Result != Outcome.Evacuated || guest.State.Run != 2 || guest.Reconnections != 0)
+                throw new Exception("guest replay after expiry");
+            Console.WriteLine("REMIX host timeout PASS kept fighting, evacuated, inherited room after " +
+                elapsed + " ticks, replayed and evacuated without reconnecting");
+        }
+    }
+
     static void Main(string[] args)
     {
         if (Session.DisplayName("<> \n")!="陈sir" || Session.DisplayName("陈陈陈陈陈陈陈陈🐏")!="陈陈陈陈陈陈陈陈" ||
             Session.DisplayName("陈陈陈陈陈陈🐏A羊")!="陈陈陈陈陈陈🐏A") throw new Exception("name boundary");
         var start = new ProcessStartInfo(args[0], "--v3 --loopback --udp-port=0")
             { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true };
-        var online=args.Length>1 && !string.IsNullOrEmpty(args[1]) ? OnlineServer.Read(args[1]) : null;
+        bool timeoutTest = args[args.Length - 1] == "--host-timeout";
+        var online = args.Length > (timeoutTest ? 2 : 1) && !string.IsNullOrEmpty(args[1])
+            ? OnlineServer.Read(args[1]) : null;
         using (var server = online==null ? Process.Start(start) : null)
         try
         {
@@ -43,7 +93,7 @@ internal static class RoomTest
                 if (hello[2] != Data.Content.ToString("x8")) throw new Exception("content mismatch");
                 Console.WriteLine(string.Join(" ", hello));
                 endpoint = new IPEndPoint(IPAddress.Loopback, int.Parse(hello[1]));
-            } else Console.WriteLine("Online server authenticated via TLS + encrypted UDP");
+            } else Console.WriteLine("Testing TLS + encrypted UDP");
             for (int i = 0; i < 4; ++i)
             {
                 team[i] = new Session(endpoint, "陈sir " + i, i == 0 ? 0 : team[0].Code, Mode.Ranch, 0, 1, Now, online);
@@ -90,6 +140,7 @@ internal static class RoomTest
             team[0].Dispose(); team[0] = null;
             Until(() => team[1].State.Host == 1);
             Console.WriteLine("REMIX UDP PASS 4 players, loadouts, map ack, " + shots + " shots, " + hits + " hits, dash, reconnect and host migration");
+            if (timeoutTest) VerifyHostTimeout(endpoint, online);
         }
         catch (Exception ex)
         {

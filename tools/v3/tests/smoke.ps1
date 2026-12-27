@@ -1,5 +1,5 @@
 param([Parameter(Mandatory=$true)][string]$Server,[string]$RoslynDirectory = '',
-      [string]$NetworkReport = '', [string]$OnlineConfig = '')
+      [string]$NetworkReport = '', [string]$OnlineConfig = '', [switch]$HostTimeout)
 $ErrorActionPreference = 'Stop'
 if (-not $RoslynDirectory) {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -11,6 +11,7 @@ $src = Join-Path $root 'client/Assets/Scripts/Boot/Remix'
 $fixture = if ($NetworkReport) { 'network' } else { 'smoke' }
 $exe = Join-Path $root "build/scratch/remix-$fixture.exe"
 if ($NetworkReport) {
+    if ($OnlineConfig -or $HostTimeout) { throw 'Network simulation uses an isolated server and its own lifecycle tests' }
     $NetworkReport = [IO.Path]::GetFullPath($NetworkReport)
     New-Item -ItemType Directory -Force -Path (Split-Path $NetworkReport) | Out-Null
 }
@@ -18,10 +19,9 @@ New-Item -ItemType Directory -Force -Path (Split-Path $exe) | Out-Null
 $files = @('Data/Gun.cs','Data/MapData.cs','Data/Content.g.cs','Network/InputStream.cs','Network/Replication.cs','Network/Session.cs','Network/OnlineChannel.cs') | ForEach-Object { Join-Path $src $_ }
 & (Join-Path $RoslynDirectory 'csc.exe') /nologo /warnaserror /langversion:latest /out:$exe $files (Join-Path $PSScriptRoot "$fixture.cs")
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
-if($OnlineConfig) {
-    if($NetworkReport){throw 'Network simulation uses an isolated server'}
-    & $exe (Resolve-Path -LiteralPath $Server).Path (Resolve-Path -LiteralPath $OnlineConfig).Path
-} else {
-    & $exe (Resolve-Path -LiteralPath $Server).Path $NetworkReport
-}
+$options = @((Resolve-Path -LiteralPath $Server).Path)
+if ($OnlineConfig) { $options += (Resolve-Path -LiteralPath $OnlineConfig).Path }
+if ($NetworkReport) { $options += $NetworkReport }
+if ($HostTimeout) { $options += '--host-timeout' }
+& $exe @options
 exit $LASTEXITCODE

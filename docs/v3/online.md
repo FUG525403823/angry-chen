@@ -1,6 +1,6 @@
 # 联机服务维护
 
-所有人用同一个 Windows 安装包。普通玩家只需[四位房码](play.md)。没有账号、邀请码或单独的服务器版本。房码用于选房，任何知道房码的玩家都能在开战前加入。房主正常退出时，现有队员接手，战斗继续。断线座位最多保留 30 秒。
+所有人用同一个 Windows 安装包。普通玩家只需[四位房码](play.md)。没有账号、邀请码或单独的服务器版本。房码用于选房，任何知道房码的玩家都能在开战前加入。房主正常退出时，现有队员接手，战斗继续。房主突然掉线时，战斗也会继续。服务器为掉线玩家保留座位 30 秒，超时后再转交房主。如果这时已经结算，队友可以先点「再来一局」，等掉线玩家回来准备或座位释放后再开战。
 
 ## 结构
 
@@ -55,10 +55,12 @@ openssl x509 -in /opt/angry-chen-remix/server.crt -outform DER | openssl dgst -s
 
 ```powershell
 $game = 'build/v3/packages/preview/player'
-./tools/v3/tests/smoke.ps1 -Server "$game/ac_server.exe" -OnlineConfig "$game/online.cfg"
+./tools/v3/tests/smoke.ps1 -Server "$game/ac_server.exe" -OnlineConfig "$game/online.cfg" -HostTimeout
 ./tools/v3/tests/party.ps1 -Player $game -Output build/v3/checks/duo -Online -Players 2 -Mode Endless -Map 5
 ./tools/v3/tests/party.ps1 -Player $game -Output build/v3/checks/change -Online -Players 3 -Mode Endless -HostLeaves
 ./tools/v3/tests/party.ps1 -Player $game -Output build/v3/checks/quad -Online -Players 4 -Mode Tour -Route 7
 ```
+
+`-HostTimeout` 在四人联测后另开一个双人房。开战后房主停止收发，队友继续射击、投票撤离并请求再开。测试检查超时后队友接管原房间，无需重连即可开始第二局并再次撤离。省略 `-OnlineConfig` 时使用本机回环服。
 
 重启服务会中断所有房间。更新前确认没有正在进行的游戏，先在回环地址验证，再备份当前程序和单元，替换对应文件，重启 angry-chen-online.service。更新失败时恢复备份并重启同一单元。服务端协议或内容更新后，也要让玩家统一更新客户端。
