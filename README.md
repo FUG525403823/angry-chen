@@ -29,7 +29,7 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 
 | 路径 | 内容 |
 |---|---|
-| 发布/ | 本地唯一可分发的中文安装程序 |
+| 工作区外的安装包目录 | 仅放一份中文安装程序，位置由打包时指定 |
 | client/Assets/Scripts/Boot/Remix/ | 客户端入口和按功能组织的脚本 |
 | content/ | 地图、武器与两端共用参数 |
 | server/src/remix/ | 房间、战斗判定和快照 |
@@ -65,15 +65,22 @@ $setup = 'build/v3/installer/preview'
 python -X utf8 -B tools/v3/installer/build.py --package $run --screens $screens --compiler $compiler --output $setup
 ```
 
-从生成目录中打开安装包，选一个空目录实际安装。以安装目录为 `$installed`，先跑联机和房主退出测试，再验证游戏文件、快捷方式、依赖与校验值。发布脚本仅向本地「发布」目录复制一个安装包，遇到不同文件会停止。更新前先归档上一份。
+先用 `-Prepare` 把唯一的安装包复制到工作区外的专用目录，防止程序继承工作区的低完整性标签而无法创建临时文件。下例使用 F 盘，按实际情况选择其他可写磁盘。已有同名文件时校验摘要，遇到内容不同或混有其他文件的目录会停止。更新前先归档上一份。
 
 ```powershell
-$installed = Join-Path $env:LOCALAPPDATA 'Programs/陈sir Vs 羊问界'
-./tools/v3/tests/party.ps1 -Player $installed -Output "$screens/change" -Online -Players 3 -Mode Endless -HostLeaves
-./tools/v3/installer/verify.ps1 -Build $setup -Installation $installed -Publish
+$release = 'F:\游戏\安装包'
+./tools/v3/installer/verify.ps1 -Build $setup -Prepare -OutputDirectory $release
 ```
 
-桌面和开始菜单快捷方式按当前用户创建。受限环境如果不能注册应用，可从安装目录的游戏图标进入，卸载入口在「游戏说明」中。安装包未进行代码签名，服务器证书仅用于联机连接。
+在资源管理器中打开这个目录，双击安装包，在向导中选择安装目录。保持 Windows 默认临时目录设置。完成后将 `$installed` 设为实际安装目录，联测并核对同一个安装包、游戏文件、依赖及快捷方式。
+
+```powershell
+$installed = 'F:\游戏\陈sir Vs 羊问界'
+./tools/v3/tests/party.ps1 -Player $installed -Output "$screens/change" -Online -Players 3 -Mode Endless -HostLeaves
+./tools/v3/installer/verify.ps1 -Build $setup -Installation $installed -Publish -OutputDirectory $release
+```
+
+桌面和开始菜单快捷方式按当前用户创建。受限环境如果不能注册应用，可从安装目录的游戏图标进入，卸载入口在「游戏说明」中。安装包未进行代码签名，服务器证书仅用于联机连接。详见 [Windows 安装与联机验证](docs/evidence/v3-windows.md)。
 
 ## 验证
 

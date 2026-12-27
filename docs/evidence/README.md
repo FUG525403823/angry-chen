@@ -6,6 +6,7 @@
 
 - [重制路线与开发里程碑](../v3/README.md)
 - [操作与在线组队](../v3/play.md)
+- [Windows 安装与联机验证](v3-windows.md)
 - [两轮真人试玩记录](v3-playtest.md)
 
 ## 1. 早期 P1 记录
