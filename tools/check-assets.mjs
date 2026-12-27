@@ -3,7 +3,8 @@
 // 素材：按扩展名黑名单与二进制嗅探检查所有受版本控制的文件。
 // 依赖：自研与官方SDK；仅ADR-021登记的精确开发工具例外，发布另行审计。禁止Node工程与未知第三方包。
 import { existsSync, readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyAdmission } from './codely-dependencies.mjs';
@@ -19,10 +20,13 @@ const BANNED_ASSET =
 // Unity 官方包与模块白名单（C01 §5 冻结）
 const UNITY_ALLOWED = /^(com\.unity\.(render-pipelines\.universal|ugui|modules\..*|test-framework|ide\..*))$/;
 
-function trackedFiles() {
-  return execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' })
-    .split('\u0000')
-    .filter(Boolean);
+async function trackedFiles() {
+  // Drain the index listing while Git writes it, including repos larger than a pipe buffer.
+  const { stdout } = await promisify(execFile)('git', ['ls-files', '-z'], {
+    cwd: ROOT, encoding: 'utf8', windowsHide: true,
+    timeout: 30000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024,
+  });
+  return stdout.split('\u0000').filter(Boolean);
 }
 
 function checkAssets(listed) {
@@ -76,8 +80,10 @@ function checkDependencies() {
   }
 }
 
-const listed = trackedFiles();
+const listed = await trackedFiles();
+if (process.env.GITHUB_ACTIONS) console.log('扫描受控文件数', listed.length);
 checkAssets(listed);
+if (process.env.GITHUB_ACTIONS) console.log('正在检查客户端和服务端依赖');
 checkDependencies();
 
 console.log('=== check-assets ===');

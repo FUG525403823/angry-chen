@@ -28,6 +28,28 @@ try {
     assert.ok(!result.stdout.includes('全部在官方白名单内'));
     console.log(`PASS check-assets dependency summary rejected=${rejected}`);
   }
+  // Exercise a listing larger than 64 KiB and a non-ASCII name at the very end.
+  mkdirSync(join(fixture, 'sources'));
+  for (let i = 0; i < 720; i++) {
+    writeFileSync(join(fixture, 'sources', String(i).padStart(3, '0') + '-'.repeat(82) + '.cs'), '// ok');
+  }
+  const last = 'sources/末尾 记录.cs';
+  writeFileSync(join(fixture, last), 'invalid\0binary');
+  const added = spawnSync('git', ['add', '--', 'sources'], { cwd: fixture, encoding: 'utf8' });
+  assert.ifError(added.error);
+  assert.equal(added.status, 0, added.stderr);
+  writeFileSync(join(fixture, 'client/Packages/manifest.json'), '{"dependencies":{}}');
+  for (const expected of [1, 0]) {
+    if (!expected) writeFileSync(join(fixture, last), '// ok');
+    const scan = spawnSync(process.execPath, ['tools/check-assets.mjs'], {
+      cwd: fixture, encoding: 'utf8', timeout: 45000,
+    });
+    assert.ifError(scan.error);
+    assert.equal(scan.status, expected, scan.stderr + scan.stdout);
+    assert.ok(scan.stdout.includes('二进制嗅探 721 个'));
+    assert.equal(scan.stdout.includes(last), expected === 1);
+  }
+  console.log('PASS check-assets reads the full tracked list and rejects a binary tail file');
   mkdirSync(join(fixture, 'vendor'));
   writeFileSync(join(fixture, 'vendor/package.json'), JSON.stringify({ name: 'cn.tuanjie.codely.bridge', version: '1.0.87' }));
   const fp = treeFingerprint(join(fixture, 'vendor'));
