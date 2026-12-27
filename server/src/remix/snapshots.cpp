@@ -13,7 +13,7 @@ Writer header(Packet type, const Run& r, Token key) {
 void member(Writer& w, const Member& p) {
   const auto& f = p.body;
   const int flags = int(p.present) | (p.online << 1) | (p.ready << 2) | (p.loaded << 3) |
-                    (p.selfSave << 4) | (int(p.choice >= 0) << 5) | ((p.input.controls.held & Aim) << 5);
+                    (p.selfSave << 4) | (int(p.choice >= 0) << 5) | ((p.input.controls.held & Aim) << 5) | (p.wantsOut << 7);
   w.u8(flags);
   if (!p.present) return;
   w.str(p.name);
@@ -46,7 +46,7 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u8(r.map); w.u8(r.difficulty); w.u8(r.host); w.u8(r.team); w.u8(r.paused);
   w.u8(r.route); w.u8(r.stage); w.u16(r.wave); w.u32(r.timer); w.u32(r.elapsed); w.u32(r.played);
   w.u16(r.quota); w.u16(r.slain); w.u32(r.progress); w.u32(r.required);
-  w.u8(r.combo); w.u16(r.cooling); w.u8(r.contested);
+  w.u8(r.incident); w.u8(r.combo); w.u16(r.cooling); w.u8(r.contested);
   w.u16(r.integrity); w.u32(r.score); w.pos(r.objective);
   w.u8(r.carried); w.u8(r.picked); w.u8(r.escorts); w.u16(r.pingTime); w.u8(r.pingOwner); w.pos(r.ping);
   for (const auto& p : r.players) member(w, p);

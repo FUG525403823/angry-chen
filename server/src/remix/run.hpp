@@ -20,6 +20,7 @@ struct Event {
   Vec at{}, dest{};
 };
 struct Member {
+  bool wantsOut = false;
   bool present = false, online = false, ready = false, loaded = false, selfSave = true;
   Tick heard = 0;
   std::string name;
@@ -49,10 +50,12 @@ struct Run {
   int progress = 0, required = 0, integrity = 100, carried = 0, score = 0;
   int picked = 0, formations = 0, escorts = 0;
   void regroup();
+  void endless();
+  bool evacuating() const;
   Vec objective{}, ping{};
   int pingTime = 0, pingOwner = 0, cooling = 0;
   bool contested = false;
-  int combo = 0, chainClock = 0;
+  int combo = 0, chainClock = 0, incident = 0;
   Tick now = 0, epoch = 1, instance = 0, runId = 0, eventId = 0;
   std::uint32_t seed = 1;
   bool paused = false, local = false;

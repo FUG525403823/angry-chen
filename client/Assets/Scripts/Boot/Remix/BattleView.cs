@@ -100,6 +100,8 @@ namespace Ac.Remix
             pose.Seen=session.Seen;
             pose.X=HeldKey(KeyCode.D)-HeldKey(KeyCode.A);
             pose.Z=HeldKey(KeyCode.W)-HeldKey(KeyCode.S);
+            if (Down(KeyCode.X) && session.State.Mode==Mode.Endless)
+                Press(Op.Extract,session.Me.WantsOut?0:1);
             if (HeldKey(KeyCode.LeftShift)>0) pose.Held|=Held.Sprint;
             if (HeldKey(KeyCode.E)>0) pose.Held|=Held.Use;
             if (Input.GetMouseButton(1)) pose.Held|=Held.Aim;

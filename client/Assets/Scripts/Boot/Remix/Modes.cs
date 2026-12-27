@@ -17,7 +17,7 @@ namespace Ac.Remix
             "守在光圈内累计 68 秒，圈内羊多于守军会损失耐久。",
             "靠近运载车推进，赶走拦路的羊。",
             "收集四份补给，再返回撤离光圈。",
-            "守住一波又一波的羊群，可主动撤离。"
+            "每 3 波精英，每 5 波首领，每 10 波事件。按 X 投票撤离，半数以上同意即离场。"
         };
         static readonly string[] Difficulties={"休闲","普通","疯狂","地狱"};
         static string Summary(RemixGame g)
@@ -29,10 +29,10 @@ namespace Ac.Remix
         {
             Panel(page,0,0,3800,2400,Alpha(Dark,.94f));
             Label(page,"选择行动",0,-360,50,Paper,860,TextAnchor.MiddleCenter,false,2,true);
-            for(int i=0;i<6;i++)
+            for(int i=0;i<7;i++)
             {
                 int mode=i; bool on=(int)g.Mode==i;
-                ActionButton(page,ModeNames[i],(i-2.5f)*239,-242,216,64,on?Sun:C(0x303858),
+                ActionButton(page,ModeNames[i],(i-3)*213,-242,188,64,on?Sun:C(0x303858),
                     ()=>{g.Mode=(Mode)mode; g.Show(Page.Select);},on,24);
             }
             Label(page,ModeHelp[(int)g.Mode],0,-138,24,Sub);
@@ -47,6 +47,12 @@ namespace Ac.Remix
                 Label(page,Data.Maps[g.Map].Tip,0,75,21,Sub);
             }
             else Label(page,g.Mode==Mode.Tour?"牧场 / 卖场    →    乐园 / 弹珠台    →    火山 / 空间站":"疯狂牧场     /     清剿羊群   →   铁头领班",0,0,29,Aqua);
+            for(int i=0;i<4;i++)
+            {
+                int level=i; bool on=g.Difficulty==level;
+                ActionButton(page,Difficulties[i],(i-1.5f)*238,173,211,57,on?Sun:C(0x303858),
+                    ()=>{g.Difficulty=level;g.Show(Page.Select);},on,22);
+            }
             ActionButton(page,"返回", -188,300,280,69,C(0x313754),()=>g.Show(Page.Home));
             ActionButton(page,"确认选择",188,300,280,69,Sun,()=>g.Show(Page.Home),true);
         }

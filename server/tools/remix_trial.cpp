@@ -152,6 +152,15 @@ struct Trial {
 }  // namespace
 
 int main(int argc,char** argv) {
+  if (argc==2 && std::string_view(argv[1])=="--matrix") {
+    int failed=0;
+    for(int m=0;m<6;++m) for(int g=2;g<=6;++g) for(int n=1;n<=4;++n) {
+      Trial t;
+      if (!t.play(static_cast<Mode>(g),m,n,1,15007+m*500+g*8+n)) ++failed;
+    }
+    std::printf("MATRIX cases=120 failed=%d\n",failed);
+    return failed==0?0:1;
+  }
   if (argc==2 && std::string_view(argv[1])=="--routes") {
     int failed=0;
     for(int route=0;route<8;++route) for(int n=1;n<=4;++n) {
@@ -163,13 +172,13 @@ int main(int argc,char** argv) {
     return failed==0?0:1;
   }
   if(argc!=8) {
-    std::puts("ac_remix_trial --routes | mode map team difficulty seed route waves");
+    std::puts("ac_remix_trial --routes | --matrix | mode map team difficulty seed route waves");
     return 2;
   }
   const int mode=std::atoi(argv[1]),map=std::atoi(argv[2]),team=std::atoi(argv[3]),level=std::atoi(argv[4]);
   Trial t;
   t.route=std::atoi(argv[6]);t.exitAfter=std::atoi(argv[7]);
-  if(mode<0 || mode>5 || map<0 || map>5 || team<1 || team>4 || level<0 || level>3 ||
+  if(mode<0 || mode>6 || map<0 || map>5 || team<1 || team>4 || level<0 || level>3 ||
       t.route<0 || t.route>7 || t.exitAfter<1 || t.exitAfter>1000) return 2;
   return t.play(static_cast<Mode>(mode),map,team,level,std::atoi(argv[5]))?0:1;
 }

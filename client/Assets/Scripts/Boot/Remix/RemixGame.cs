@@ -52,6 +52,7 @@ namespace Ac.Remix
 
         void Start()
         {
+            LoadSound();
             Application.runInBackground = true;
             QualitySettings.vSyncCount = 0;
             var pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as
@@ -68,6 +69,8 @@ namespace Ac.Remix
             if (string.IsNullOrEmpty(Address)) Address="127.0.0.1:8788";
             if (Address=="127.0.0.1:8788") Address=PlayerPrefs.GetString("ac4.addr",Address);
             audioRig=new AudioRig(transform);
+            Mix(false);
+            Debug.Log("[remix] audio gain="+AudioListener.volume+" effects="+Effects+"% proof="+Testing);
             ui = new Overlay(transform);
             scenery = new Scenery(transform,0);
             hero = new Flock(transform,Breed.Boss,0);
@@ -151,7 +154,8 @@ namespace Ac.Remix
             else if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (page==Page.Pause) Resume();
-                else if (page==Page.Network || page==Page.Settings || page==Page.Select) Show(Page.Home);
+                else if (page==Page.Settings) ExitSettings();
+                else if (page==Page.Network || page==Page.Select) Show(Page.Home);
                 else if (page==Page.Connect || page==Page.Lobby || page==Page.End) Leave();
             }
             DriveCapture();

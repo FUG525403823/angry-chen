@@ -68,6 +68,7 @@ void Run::begin() {
     p.body = Fighter{};
     p.cards = 0;
     p.selfSave = true;
+    p.wantsOut = false;
     p.rescues = p.toolLock = p.pingLock = 0;
   }
   advance();
@@ -86,6 +87,9 @@ void Run::load() {
   if (mode == Mode::Ranch || mode == Mode::Tour) {
     goal = order[stage];
     map = stage / 2 + ((route >> (stage/2)) & 1) * 3;
+  } else if (mode == Mode::Endless) {
+    goal = wave%5==0 ? Goal::Captain : Goal::Cull;
+    incident = wave%10==0 ? (wave/10-1)%3+1 : 0;
   } else {
     constexpr Goal goals[] = {Goal::Cull, Goal::Hold, Goal::Escort, Goal::Evac};
     goal = goals[static_cast<int>(mode) - static_cast<int>(Mode::Cull)];
@@ -102,6 +106,7 @@ void Run::load() {
     auto& p = players[i];
     auto& f = p.body;
     f.at = {team == 1 ? 0.f : static_cast<float>(i * 2 - 3), -16};
+    p.wantsOut = false;
     f.history = History{};
     f.yaw = f.pitch = 0;
     f.hp = std::min(f.maxHp, std::max(35, f.hp + (stage > 0 ? 30 : 0)));
@@ -140,10 +145,20 @@ void Run::fight() {
     quota = 65 + 21 * (team - 1);
     required = 22 * kHz;
   }
+  if (mode == Mode::Endless) {
+    timer = (bossRound() ? 118 : 65)*kHz;
+    quota = (bossRound() ? 10 : 14) + (team-1)*9 + std::min(wave,24);
+    required = quota;
+  }
   if (bossRound()) spawn(Breed::Boss, {0, 16});
 }
 void Run::complete() {
-  if (stage == lastStage()) { finish(Result::Victory); return; }
+  if (mode == Mode::Endless) {
+    score += 500 * team;
+    ++wave;
+    if (stage >= 5) { load(); return; }
+  }
+  if (mode != Mode::Endless && stage == lastStage()) { finish(Result::Victory); return; }
   change(Phase::Draft, 18 * kHz);
   for (auto& p : players) {
     if (!p.present) continue;
@@ -195,6 +210,11 @@ void Run::action(int slot, const Action& a) {
   if (phase == Phase::Vote && a.op == Op::Vote && (a.value == 0 || a.value == 1)) p.vote = a.value;
   if (phase == Phase::Result && a.op == Op::Again) p.ready = a.value != 0;
   if (phase != Phase::Fight) return;
+  if (mode == Mode::Endless && a.op == Op::Extract) {
+    p.wantsOut = a.value != 0;
+    if (evacuating()) finish(Result::Evacuated);
+    return;
+  }
   if (local && a.op == Op::Pause) paused = a.value != 0;
   auto& f = p.body;
   if (paused || f.hp <= 0) return;
@@ -227,6 +247,8 @@ void Run::wound(int slot, int damage, Vec source, Vec impulse) {
   auto& p = players[slot];
   auto& f = p.body;
   if (f.hp <= 0 || f.immune > 0) return;
+  constexpr float harm[] = {.60f, 1.f, 1.35f, 1.74f};
+  damage = static_cast<int>(std::lround(static_cast<float>(damage) * harm[difficulty]));
   const int absorbed = std::min(damage, f.shield);
   f.shield -= absorbed;
   f.hp = std::max(0, f.hp - (damage - absorbed));
@@ -305,6 +327,7 @@ void Run::step() {
       if (pingTime) --pingTime;
       for (int i = 0; i < 4; ++i) playerStep(i);
       enemies();
+      if (mode == Mode::Endless) endless();
       mechanisms();
       hazardsStep();
       bool alive = false;
@@ -339,6 +362,25 @@ void Run::step() {
       break;
     }
   }
+}
+bool Run::evacuating() const {
+  int votes = 0;
+  for (const auto& p : players) if (p.online && p.wantsOut) ++votes;
+  return votes > people(true) / 2;
+}
+void Run::endless() {
+  if (incident==1 && elapsed%(8*kHz)==1) {
+    for (const auto& p:players) if(p.online && p.body.hp>0 && hazards.size()<22)
+      hazards.push_back({5,p.body.at,{},3.4f,15,84,16});
+  }
+  if (incident==2 && elapsed%(6*kHz)==1)
+    for (auto& s:herd) if (!s.boss()) { s.impulse=s.heading*21.f; s.cooldown=0; }
+  if (incident==3 && elapsed%(9*kHz)==1)
+    for (auto& p:players) if (p.online) {
+      p.body.rage=100;
+      p.body.reserve[1]+=30;
+      event(Fx::Pickup,host,p.body.at);
+    }
 }
 void Run::objectiveStep() {
   if (goal == Goal::Hold) return hold();

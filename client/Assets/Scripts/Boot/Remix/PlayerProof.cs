@@ -19,9 +19,11 @@ namespace Ac.Remix
             proof=Arg("-remixProof");
             if (proof==null) return;
             if (int.TryParse(Arg("-proofMode"),out int mode) && mode>=0 && mode<=6) Mode=(Mode)mode;
+            if (int.TryParse(Arg("-proofDifficulty"),out int diff) && diff>=0 && diff<4) Difficulty=diff;
             if (int.TryParse(Arg("-proofMap"),out int map) && map>=0 && map<Data.Maps.Length) Map=map;
             Directory.CreateDirectory(proof);
             proofStart=Clock;
+            if(AudioListener.volume>.010001f) { Debug.LogError("[proof] volume cap"); Application.Quit(2); return; }
             Debug.Log("[proof] started "+proof);
         }
         void Capture(string name)
@@ -66,13 +68,15 @@ namespace Ac.Remix
         {
             if(proof==null) return;
             float elapsed=Clock-proofStart;
-            if(elapsed>900 || !string.IsNullOrEmpty(error)) { Debug.LogError("[proof] failed "+error); Application.Quit(2); return; }
+            if(elapsed>(Mode==Mode.Endless?7600:900) || !string.IsNullOrEmpty(error)) { Debug.LogError("[proof] failed "+error); Application.Quit(2); return; }
             if (page==Page.Home)
             {
                 if(!captured.Contains("home")) { Capture("home"); return; }
+                if(!captured.Contains("settings")) { Settings(); Capture("settings"); return; }
                 if(elapsed>2) Enter(true);
                 return;
             }
+            if(page==Page.Settings) { ExitSettings(); return; }
             if(session==null || !session.Connected) return;
             var s=session.State;
             if (page==Page.Vote)
@@ -94,11 +98,17 @@ namespace Ac.Remix
                 if (s.Elapsed>85)
                 {
                     Debug.Log("[proof] "+s.Result+" shots="+session.Me.Shots+" hits="+session.Me.Hits+" kills="+session.Me.Kills);
-                    Application.Quit(s.Result==Outcome.Victory?0:3);
+                    Application.Quit(s.Result==Outcome.Victory || s.Result==Outcome.Evacuated?0:3);
                 }
                 return;
             }
             if (page!=Page.Battle) return;
+            if(s.Mode==Mode.Endless)
+            {
+                if(!int.TryParse(Arg("-proofWaves"),out int limit)) limit=3;
+                if(s.Wave>limit) Press(Op.Extract,1);
+                if(s.Elapsed>180 && (s.Wave==3 || s.Wave==5 || s.Wave%10==0)) Capture("wave-"+s.Wave);
+            }
             if (s.Elapsed>55) Capture("battle-"+s.Stage);
             if (s.Escorts>0) Capture("guards-"+s.Stage);
             if (s.Elapsed>450) Capture("close-"+s.Stage);

@@ -14,7 +14,13 @@ namespace Ac.Remix
         readonly AudioClip[] clips=new AudioClip[15];
         readonly System.Random noise=new System.Random(47421);
         int voice;
-        public float Effects=.72f;
+        readonly float[] levels=new float[28];
+        float effects;
+        public void SetEffects(float gain)
+        {
+            effects=gain;
+            for(int i=0;i<voices.Length;++i) voices[i].volume=levels[i]*effects;
+        }
         public AudioRig(Transform root)
         {
             for(int i=0;i<voices.Length;++i)
@@ -66,12 +72,13 @@ namespace Ac.Remix
         }
         public void Play(int id,V at,bool local,float volume)
         {
-            var source=voices[voice++%voices.Length];
+            int i=voice++%voices.Length;
+            var source=voices[i];
             source.Stop();
             source.transform.position=at;
             source.spatialBlend=local?0:1;
             source.pitch=.96f+(float)noise.NextDouble()*.08f;
-            source.clip=clips[id]; source.volume=volume*Effects;
+            levels[i]=volume; source.clip=clips[id]; source.volume=volume*effects;
             source.Play();
         }
         public void Emit(Effect e,int slot)

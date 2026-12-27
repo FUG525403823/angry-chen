@@ -45,7 +45,7 @@ namespace Ac.Remix
     }
     internal sealed class Player
     {
-        public bool Present, Online, Ready, Loaded, SelfSave, Aiming;
+        public bool Present, Online, Ready, Loaded, SelfSave, Aiming, WantsOut;
         public string Name;
         public Point At;
         public float Yaw, Pitch, Speed, Height;
@@ -58,7 +58,7 @@ namespace Ac.Remix
         {
             int f = r.Byte();
             Present = (f & 1) != 0; Online = (f & 2) != 0; Ready = (f & 4) != 0;
-            Loaded = (f & 8) != 0; SelfSave = (f & 16) != 0; Aiming = (f & 64) != 0;
+            Loaded = (f & 8) != 0; SelfSave = (f & 16) != 0; Aiming = (f & 64) != 0; WantsOut = (f & 128) != 0;
             if (!Present) return;
             Name = r.Text(); At = r.Pos(); Height = r.Fixed(); Yaw = r.Fixed(); Pitch = r.Fixed();
             Hp = r.U16(); MaxHp = r.U16(); Shield = r.U16();
@@ -92,7 +92,7 @@ namespace Ac.Remix
         public Outcome Result;
         public int Map, Difficulty, Host, Team, Route, Stage, Wave, Time, Elapsed, Played;
         public bool Paused, Contested;
-        public int Cooling, Combo;
+        public int Cooling, Combo, Incident;
         public int Quota, Slain, Progress, Required, Integrity, Score, Carried, Picked, Escorts, PingTime, PingOwner;
         public Point Objective, Ping;
         public readonly Player[] Players = { new Player(), new Player(), new Player(), new Player() };
@@ -106,7 +106,7 @@ namespace Ac.Remix
             Map = r.Byte(); Difficulty = r.Byte(); Host = r.Byte(); Team = r.Byte(); Paused = r.Byte() != 0;
             Route = r.Byte(); Stage = r.Byte(); Wave = r.U16(); Time = (int)r.U32(); Elapsed = (int)r.U32(); Played = (int)r.U32();
             Quota = r.U16(); Slain = r.U16(); Progress = (int)r.U32(); Required = (int)r.U32();
-            Combo = r.Byte(); Cooling = r.U16(); Contested = r.Byte()!=0;
+            Incident = r.Byte(); Combo = r.Byte(); Cooling = r.U16(); Contested = r.Byte()!=0;
             Integrity = r.U16(); Score = (int)r.U32(); Objective = r.Pos();
             Carried = r.Byte(); Picked = r.Byte(); Escorts = r.Byte(); PingTime = r.U16(); PingOwner = r.Byte(); Ping = r.Pos();
             foreach (var p in Players) p.Read(r);

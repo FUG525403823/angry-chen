@@ -30,10 +30,12 @@ namespace Ac.Remix
                 case Page.Cards: Draft(game); break;
                 case Page.Vote: RouteVote(game); break;
                 case Page.End: Results(game); break;
+                case Page.Settings: Settings(game); break;
                 case Page.Pause:
                     Curtain(game.Solo ? "暂停中" : "队友仍在战斗","ESC   返回战场");
                     ActionButton(page,"继续战斗",0,98,320,68,Sun,game.Resume,true);
-                    ActionButton(page,"退出本局",0,193,320,58,Coral,()=>game.Leave()); break;
+                    ActionButton(page,"设置",0,191,320,58,C(0x343b5a),game.Settings);
+                    ActionButton(page,"退出本局",0,275,320,58,Coral,()=>game.Leave()); break;
             }
             network=Label(page,"",0,-250,24,Sun,800,TextAnchor.MiddleCenter,false,2);
         }
@@ -63,6 +65,7 @@ namespace Ac.Remix
             ActionButton(page,"联机组队",-519,187,391,72,C(0x31476d),()=>game.Show(Page.Network),false,28);
             ActionButton(page,"选择行动",-486,273,275,57,C(0x303758),()=>game.Show(Page.Select),false,22);
             ActionButton(page,"退出",-703,273,104,57,C(0x242941),()=>Application.Quit(),false,22);
+            ActionButton(page,"设置",-558,345,267,53,C(0x313b5f),game.Settings,false,21);
             Label(page,"V3    /    PROTOCOL  04",-587,398,16,Sub,450,TextAnchor.MiddleCenter,true);
             Panel(page,504,340,460,75,Dark,20);
             Panel(page,289,340,12,75,Coral,20);
@@ -138,10 +141,10 @@ namespace Ac.Remix
         {
             var s=game.Link.State;
             bool won=s.Result==Outcome.Victory || s.Result==Outcome.Evacuated;
-            var reason=won?"行动成功！":s.Result==Outcome.Time?"时间耗尽":s.Result==Outcome.Lost?"未能完成目标":"全员倒下";
+            var reason=s.Result==Outcome.Evacuated?"成功撤离！":won?"行动成功！":s.Result==Outcome.Time?"时间耗尽":s.Result==Outcome.Lost?"未能完成目标":"全员倒下";
             Panel(page,0,0,3400,2300,Alpha(Dark,.9f));
             Label(page,reason,0,-326,65,won?Sun:Coral,1100,TextAnchor.MiddleCenter,false,3,true);
-            Label(page,Data.Maps[s.Map].Name+"    /    "+TimeText(s.Played)+"    /    总分 "+s.Score,0,-236,23,Sub);
+            Label(page,Data.Maps[s.Map].Name+(s.Mode==Mode.Endless?"   第 "+s.Wave+" 波":"")+"    /    "+TimeText(s.Played)+"    /    总分 "+s.Score,0,-236,23,Sub);
             string[] titles={"队员","击杀","伤害","命中率","救援"};
             for (int k=0;k<5;k++) Label(page,titles[k],(k-2)*216,-160,22,Sub);
             for (int i=0;i<4;i++)

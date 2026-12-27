@@ -88,6 +88,7 @@ target_compile_definitions(ac_tests PRIVATE "AC_EVIDENCE_FIXTURE_DIR=\"${CMAKE_C
 enable_testing()
 add_test(NAME unit COMMAND ac_tests)
 add_test(NAME remix_routes COMMAND ac_remix_trial --routes)
+add_test(NAME remix_matrix COMMAND ac_remix_trial --matrix)
 
 add_executable(ac_test_harness "${CMAKE_CURRENT_SOURCE_DIR}/tests/harness/runner.cpp")
 target_include_directories(ac_test_harness PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")

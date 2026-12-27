@@ -8,7 +8,8 @@ namespace Ac.Remix
 {
     internal sealed partial class Overlay
     {
-        Text health, gun, ammo, rage, dash, tool, target, clock, tip, damage, boss, score;
+        Text health, gun, ammo, rage, dash, tool, target, clock, tip, damage, boss, score, exitVotes;
+        static readonly string[] News={"","流星雨  ·  远离落点","突袭  ·  羊群加速","狂欢  ·  周期补弹和怒气"};
         Bar hpBar, rageBar, progressBar;
         PanelInk flash;
         readonly Text[] tags=new Text[4];
@@ -26,7 +27,10 @@ namespace Ac.Remix
             flash=Panel(page,0,0,3200,2100,Color.clear);
             Panel(page,-559,-366,400,101,Alpha(Dark,.9f),19);
             Panel(page,-754,-366,9,101,Aqua,19);
-            Label(page,level.Name,-538,-391,20,Aqua,364,TextAnchor.MiddleLeft);
+            string meta=s.Mode==Mode.Endless?"   /   第 "+s.Wave+" 波"+(s.Wave%3==0?"  精英":""):
+                s.Mode==Mode.Tour?"   /   第 "+(s.Stage/2+1)+" 幕":"";
+            Label(page,level.Name+meta,-538,-391,20,Aqua,364,TextAnchor.MiddleLeft);
+            exitVotes=Label(page,"",567,-301,20,Paper,440,TextAnchor.MiddleCenter,false,2);
             target=Label(page,"",-539,-351,25,Paper,364,TextAnchor.MiddleLeft);
             Panel(page,0,-392,185,63,Dark,19);
             clock=Label(page,"",0,-393,35,Paper,200,TextAnchor.MiddleCenter,true);
@@ -111,6 +115,12 @@ namespace Ac.Remix
                 reticle[i].anchoredPosition=new Vector2(0,(game.Pose.Held&Held.Aim)!=0?11:17);
             }
             if(p.Revive>0) hint="救援中   "+(p.Revive*100/150)+"%";
+            if(s.Mode==Mode.Endless) {
+                int votes=0, online=0;
+                foreach(var mate in s.Players) if(mate.Online) { ++online; if(mate.WantsOut) ++votes; }
+                exitVotes.text=(p.WantsOut?"X  取消撤离":"X  投票撤离")+"    "+votes+" / "+(online/2+1);
+                if(s.Incident>0 && s.Incident<News.Length) tipLava.text=News[s.Incident];
+            }
             tip.text=hint;
             damage.gameObject.SetActive(since<.38f);
             damage.rectTransform.anchoredPosition=new Vector2(83,45+Mathf.Min(.4f,since)*126);
@@ -123,11 +133,11 @@ namespace Ac.Remix
                 var projected=view.WorldToViewportPoint(point);
                 if (projected.z>0 && projected.x>.03f && projected.x<.97f && projected.y>.08f && projected.y<.94f)
                 {
-                    if(row.Intent!=Intent.Windup && row.Intent!=Intent.Dizzy && (row.Flags&32)==0) continue;
+                    if(row.Intent!=Intent.Windup && row.Intent!=Intent.Dizzy && (row.Flags&32)==0 && row.Elite==0) continue;
                     var label=threats[n++];
                     label.rectTransform.anchoredPosition=new Vector2((projected.x-.5f)*Screen.width/Root.lossyScale.x,
                         (projected.y-.5f)*Screen.height/Root.lossyScale.y);
-                    label.text=row.Intent==Intent.Windup?"冲锋！":(row.Flags&32)!=0?"护卫":"破绽";
+                    label.text=row.Intent==Intent.Windup?"冲锋！":(row.Flags&32)!=0?"护卫":row.Elite>0?"精英":"破绽";
                     label.color=row.Intent==Intent.Windup?Coral:Sun;
                 }
                 else {

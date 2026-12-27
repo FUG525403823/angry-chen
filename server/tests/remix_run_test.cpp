@@ -421,3 +421,40 @@ AC_TEST(remix_market_shelf_endpoints_inside_graph_clearance_still_detour) {
   }
   AC_CHECK((p.at-s.at).len()<2.f);
 }
+
+AC_TEST(remix_endless_three_five_ten_and_strict_majority) {
+  auto r=team(4);
+  r.mode=Mode::Endless;
+  r.wave=3;r.load();r.fight();
+  r.spawn(Breed::Wool,{0,2});
+  AC_CHECK(r.herd[0].elite>0);
+  r.wave=5;r.load();r.fight();
+  AC_CHECK(r.bossRound() && r.herd[0].boss() && !r.incident);
+  r.wave=10;r.load();r.fight();
+  AC_CHECK(r.bossRound() && r.incident==1);
+  r.elapsed=1;r.endless();
+  AC_CHECK_EQ(r.hazards.size(),4u);
+  for (int i=0;i<2;++i) r.action(i,{1,0,r.epoch,Op::Extract,1});
+  AC_CHECK(r.phase==Phase::Fight);
+  r.action(1,{2,0,r.epoch,Op::Extract,0});
+  r.action(2,{1,0,r.epoch,Op::Extract,1});
+  AC_CHECK(r.phase==Phase::Fight);
+  r.action(3,{1,0,r.epoch,Op::Extract,1});
+  AC_CHECK(r.result==Result::Evacuated);
+  r.load();r.fight();
+  AC_CHECK(!r.evacuating());
+  for(const auto& p:r.players) AC_CHECK(!p.wantsOut);
+}
+
+AC_TEST(remix_difficulty_increases_pressure_without_changing_loadout) {
+  int hp=0, damage=0; float speed=0;
+  for(int i=0;i<4;++i) {
+    Run r=team(1);
+    r.difficulty=i;r.spawn(Breed::Ram,{0,7});
+    auto& p=r.players[0].body;
+    p.immune=0;r.wound(0,20,{});
+    AC_CHECK(p.maxHp==100 && p.ammo[1]==kWeapons[1].clip);
+    AC_CHECK(r.herd[0].hp>hp && r.herd[0].speed>speed && 100-p.hp>damage);
+    hp=r.herd[0].hp;speed=r.herd[0].speed;damage=100-p.hp;
+  }
+}

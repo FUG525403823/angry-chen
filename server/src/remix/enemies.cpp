@@ -33,6 +33,16 @@ void Run::spawn(Breed breed, Vec position) {
       s.speed = 3.35f;
       break;
   }
+  constexpr float vitality[] = {.74f,1.f,1.24f,1.51f};
+  constexpr float pace[] = {.81f,1.f,1.12f,1.26f};
+  const float waveBonus=mode==Mode::Endless ? .018f*static_cast<float>(std::min(30,wave-1)) : 0.f;
+  s.speed *= pace[difficulty] + waveBonus*.38f;
+  hp=static_cast<int>(std::lround(static_cast<float>(hp)*(vitality[difficulty]+waveBonus)));
+  if (mode==Mode::Endless && wave%3==0 && !s.boss() && spawned%7==0) {
+    s.elite=1;
+    hp=hp*2;
+    s.speed*=1.16f;
+  }
   s.hp = s.maxHp = hp;
   if (s.boss()) bossHp = bossMax = hp;
   s.history.record(now, position);
@@ -143,7 +153,9 @@ void Run::attack(Sheep& s, int slot) {
 }
 
 void Run::enemies() {
-  const int spacing = (goal == Goal::Evac ? 109 : bossRound() ? 90 : (goal == Goal::Hold || goal == Goal::Escort) ? 82 : 60) * kHz / std::max(1, quota - 3);
+  int seconds = goal == Goal::Evac ? 109 : bossRound() ? 90 : (goal == Goal::Hold || goal == Goal::Escort) ? 82 : 60;
+  if (mode==Mode::Endless && !bossRound()) seconds=std::min(38,20+wave);
+  const int spacing = seconds*kHz/std::max(1,quota-3);
   if (spawned < quota && elapsed >= std::max(0, spawned - 3) * spacing &&
       herd.size() < 36 && elapsed % 4 == 0) {
     for (int tries = 0; tries < 12; ++tries) {
