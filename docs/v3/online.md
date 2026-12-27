@@ -1,10 +1,10 @@
 # 联机服务维护
 
-所有人用同一个 Windows 安装包。普通玩家只需[四位房码](v3-start.md)。没有账号、邀请码或单独的服务器版本。房码用于选房，任何知道房码的玩家都能在开战前加入。房主正常退出时，现有队员接手，战斗继续。断线座位最多保留 30 秒。
+所有人用同一个 Windows 安装包。普通玩家只需[四位房码](play.md)。没有账号、邀请码或单独的服务器版本。房码用于选房，任何知道房码的玩家都能在开战前加入。房主正常退出时，现有队员接手，战斗继续。断线座位最多保留 30 秒。
 
 ## 结构
 
-- mygo 上的 [angry-chen-online.service](../deploy/online/angry-chen-online.service) 同时监听 TCP 与 UDP 8789。[入口程序](../deploy/online/gateway.py) 启动 `ac_server --v3 --loopback --udp-port=0`。外部只访问入口，战斗、票选、结算和重连仍由 C++ 服务器处理。独立的旧项目服务不参与此流程。
+- mygo 上的 [angry-chen-online.service](../../deploy/online/angry-chen-online.service) 同时监听 TCP 与 UDP 8789。[入口程序](../../deploy/online/gateway.py) 启动 `ac_server --v3 --loopback --udp-port=0`。外部只访问入口，战斗、票选、结算和重连仍由 C++ 服务器处理。独立的旧项目服务不参与此流程。
 - 客户端读取游戏目录中的 `online.cfg`。第一行为服务器 IPv4 加冒号和端口，第二行为服务器证书 DER 的 SHA-256 摘要（Base64）。两行都是公开连接参数。不要将部署机地址、服务器私钥或真实配置提交到 Git。
 - 每次连接先以 TLS 验证固定证书、名称和有效期。客户端用 TCP 接收 16 字节连接标识及两个独立的随机 AES-256-GCM 密钥。UDP 数据包沿用 1200 字节上限，封装额外 40 字节。两个方向独立计数，64 包接收窗口允许乱序并忽略重复。重连会获取新密钥。认证失败时关闭连接，绝不回退到明文。
 - 入口最多保留 24 个进行中的 TLS 握手和 96 个会话（包含重连和待激活会话）。握手最多 5 秒，未使用的会话保留 10 秒，无输入的活跃会话保留 36 秒。每个来源地址 10 秒内最多开始 24 次握手。客户端无需持有任何长期密钥。
@@ -49,10 +49,10 @@ journalctl -u angry-chen-online.service --no-pager -n 10
 
 ```powershell
 $game = 'build/v3/packages/preview/player'
-./tools/remix-smoke.ps1 -Server "$game/ac_server.exe" -OnlineConfig "$game/online.cfg"
-./tools/remix-party.ps1 -Player $game -Output build/v3/checks/duo -Online -Players 2 -Mode Endless -Map 5
-./tools/remix-party.ps1 -Player $game -Output build/v3/checks/change -Online -Players 3 -Mode Endless -HostLeaves
-./tools/remix-party.ps1 -Player $game -Output build/v3/checks/quad -Online -Players 4 -Mode Tour -Route 7
+./tools/v3/tests/smoke.ps1 -Server "$game/ac_server.exe" -OnlineConfig "$game/online.cfg"
+./tools/v3/tests/party.ps1 -Player $game -Output build/v3/checks/duo -Online -Players 2 -Mode Endless -Map 5
+./tools/v3/tests/party.ps1 -Player $game -Output build/v3/checks/change -Online -Players 3 -Mode Endless -HostLeaves
+./tools/v3/tests/party.ps1 -Player $game -Output build/v3/checks/quad -Online -Players 4 -Mode Tour -Route 7
 ```
 
 重启服务会中断所有房间。更新前确认没有正在进行的游戏，先在回环地址验证，再备份当前程序和单元，替换对应文件，重启 angry-chen-online.service。更新失败时恢复备份并重启同一单元。服务端协议或内容更新后，也要让玩家统一更新客户端。

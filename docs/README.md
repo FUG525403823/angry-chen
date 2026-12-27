@@ -1,6 +1,6 @@
 # 文档地图
 
-[试玩与操作](v3-start.md) · [重制路线与阶段验证](v3.md) · [构建与验证](../README.md#从源码构建) · [真人试玩记录](evidence/v3-playtest.md)
+[试玩与操作](v3/play.md) · [重制路线与阶段验证](v3/README.md) · [构建与验证](../README.md#从源码构建) · [联机服务维护](v3/online.md) · [真人试玩记录](evidence/v3-playtest.md)
 
 ## 早期增强方案与旧版资料
 

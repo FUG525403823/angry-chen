@@ -1,4 +1,4 @@
-// Generated from content/remix.json by node tools/remix-content.mjs.
+// Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
     public const uint Content = 0x427eca76u;

@@ -18,8 +18,8 @@ foreach ($test in $report.tests) { if (-not $test.passed) { throw "Offline clien
 Write-Output 'OFFLINE CLIENT PASS: compiled production slices and two checks; not Unity acceptance'
 $remix = Join-Path $root 'client/Assets/Scripts/Boot/Remix'
 $exe = Join-Path $root 'build/scratch/client-baseline/RemixCheck.exe'
-$sources = @('Gun.cs','MapData.cs','Content.g.cs','InputStream.cs','Replication.cs','Session.cs','OnlineChannel.cs','Score.cs') | ForEach-Object { Join-Path $remix $_ }
-& (Join-Path $RoslynDirectory 'csc.exe') /nologo /warnaserror /langversion:latest /out:$exe $sources (Join-Path $root 'tools/remix-client-check.cs')
+$sources = @('Data/Gun.cs','Data/MapData.cs','Data/Content.g.cs','Network/InputStream.cs','Network/Replication.cs','Network/Session.cs','Network/OnlineChannel.cs','Audio/Score.cs') | ForEach-Object { Join-Path $remix $_ }
+& (Join-Path $RoslynDirectory 'csc.exe') /nologo /warnaserror /langversion:latest /out:$exe $sources (Join-Path $root 'tools/v3/tests/client-check.cs')
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 & $exe
 exit $LASTEXITCODE

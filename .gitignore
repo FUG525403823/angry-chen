@@ -1,6 +1,11 @@
 # 本地产物统一落在根 build/：reports/<scenario>/ 报告、runtime/<scenario>/ 数据；不入库
 /build/
-# Private playtest material is generated locally per deployment.
+# Machine-specific deployment configuration and local release output.
+/发布/
+online.cfg
+server.key
+__pycache__/
+*.pyc
 *.acinvite
 *.msi
 *.wixpdb

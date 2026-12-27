@@ -1,8 +1,24 @@
 # 陈sir Vs 羊问界 · 客户端
 
-[操作与联机](../docs/v3-start.md) · [Windows 整包构建](../README.md#从源码构建) · [阶段记录](../docs/v3.md)
+[操作与联机](../docs/v3/play.md) · [Windows 整包构建](../README.md#从源码构建) · [阶段记录](../docs/v3/README.md)
 
 默认启动场景为 `Assets/Scenes/Remix.unity`。主要逻辑在 [Boot/Remix](Assets/Scripts/Boot/Remix)，全局启动分流在 [GameBootstrap.cs](Assets/Scripts/Boot/GameBootstrap.cs)。运行单人需要同目录的 ac_server.exe。编辑器可用环境变量 `AC_REMIX_SERVER` 指定服务端。
+
+## 当前客户端目录
+
+从 `Assets/Scripts/Boot/Remix/RemixGame.cs` 进入。脚本按功能分组，移动时保留配套的 .meta 文件。
+
+| 子目录 | 职责 |
+|---|---|
+| Actors | 玩家视角、队友、羊群和精英标识 |
+| Audio | 音量设置、音效和配乐 |
+| Data | 生成的内容表、地图数据和武器定义 |
+| Network | 单人启动、在线会话、输入与快照 |
+| Profile | 个人档案、控制设置与恢复 |
+| Proof | 播放器自动操作、组队回归与性能采样 |
+| UI | 菜单、图标、地图预览、投票和战斗界面 |
+| Weapons | 枪械几何、运动、换弹、抛壳与整备 |
+| World | 六张地图和场景绘制 |
 
 ## 旧版客户端工程和协议回归
 

@@ -1,8 +1,8 @@
 # 陈sir Vs 羊问界 · C++ 权威服务器
 
-重制逻辑在 [src/remix](src/remix)，协议 4，模拟频率 50 Hz。客户端统一连接[在线服务](../docs/v3-host.md)，战斗由服务端判定。单人模式自动启动本机的 `ac_server.exe --v3 --solo`。开发联测仅在本机使用 `--v3 --loopback --udp-port=0`。
+重制逻辑在 [src/remix](src/remix)，协议 4，模拟频率 50 Hz。客户端统一连接[在线服务](../docs/v3/online.md)，战斗由服务端判定。单人模式自动启动本机的 `ac_server.exe --v3 --solo`。开发联测仅在本机使用 `--v3 --loopback --udp-port=0`。
 
-[构建与回放](../README.md#从源码构建) · [操作与联机](../docs/v3-start.md) · [重制记录](../docs/v3.md) · [确定性回放工具](tools/remix_trial.cpp)
+[构建与回放](../README.md#从源码构建) · [操作与联机](../docs/v3/play.md) · [重制记录](../docs/v3/README.md) · [确定性回放工具](tools/remix_trial.cpp)
 
 ## 旧版服务端资料
 

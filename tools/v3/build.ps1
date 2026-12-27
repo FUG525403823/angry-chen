@@ -1,5 +1,6 @@
 [CmdletBinding()]
 param(
+    [string]$OnlineConfig = 'build/v3/config/online.cfg',
     [string]$Editor = $env:AC_UNITY,
     [ValidateSet('Release','RelWithDebInfo','Debug')][string]$Configuration = 'Release',
     [string]$Run = (Get-Date -Format 'yyyyMMdd-HHmmss'),
@@ -8,13 +9,15 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($Run -notmatch '^[A-Za-z0-9_-]+$') { throw 'Run must be a simple identifier' }
-$repo=Split-Path -Parent $PSScriptRoot
+$repo=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $oldTemp=$env:TEMP
 $oldTmp=$env:TMP
 $oldPath=$env:Path
 $oldEditor=$env:AC_UNITY
 Push-Location $repo
 try {
+    $OnlineConfig=(Resolve-Path -LiteralPath $OnlineConfig).Path
+    if((Split-Path -Leaf $OnlineConfig) -ne 'online.cfg'){throw 'Provide the public online.cfg'}
     if(!$Editor){$Editor=Join-Path $env:ProgramFiles 'Tuanjie/Hub/Editor/2022.3.62t16/Editor/Tuanjie.exe'}
     if(!(Test-Path -LiteralPath $Editor -PathType Leaf)) { throw 'Set AC_UNITY to the Tuanjie executable' }
     $env:AC_UNITY=(Resolve-Path -LiteralPath $Editor).Path
@@ -52,7 +55,7 @@ try {
     }
     Write-Host "Building $head in $folder"
     Set-Location -LiteralPath $source
-    node tools/remix-content.mjs --check
+    node tools/v3/content.mjs --check
     if ($LASTEXITCODE) { throw 'Regenerate content before building' }
     cmake -G 'Visual Studio 17 2022' -A x64 -S server -B $native -DAC_WERROR=ON '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>'
     if ($LASTEXITCODE) { throw 'Configure failed' }
@@ -61,7 +64,7 @@ try {
     ctest --test-dir $native -C $Configuration --output-on-failure
     if ($LASTEXITCODE) { throw 'Native tests failed' }
     $server=Join-Path $native "$Configuration/ac_server.exe"
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/remix-smoke.ps1 -Server $server -RoslynDirectory $roslyn
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/smoke.ps1 -Server $server -RoslynDirectory $roslyn
     if ($LASTEXITCODE) { throw 'UDP smoke failed' }
     node tools/p0-project.mjs "out=$project"
     if ($LASTEXITCODE) { throw 'Projection failed' }
@@ -80,7 +83,7 @@ try {
     if ($Development) { $options += '-Development' }
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/p0-engine-local.ps1 @options
     if ($LASTEXITCODE) { throw "Player failed. See $folder/build.log" }
-    & ./tools/remix-package.ps1 -Folder $folder -Server $server -Commit $head -BuildTime $buildTime -Development:$Development
+    & ./tools/v3/stage.ps1 -Folder $folder -OnlineConfig $OnlineConfig -Server $server -Commit $head -BuildTime $buildTime -Development:$Development
     $admission=Get-Content -LiteralPath "$repo/tools/codely-admission.json" -Raw -Encoding utf8|ConvertFrom-Json
     $absent=@($admission.packages | Where-Object {!(Test-Path -LiteralPath (Join-Path $repo $_.path))})
     if($absent.Count -eq 0) {

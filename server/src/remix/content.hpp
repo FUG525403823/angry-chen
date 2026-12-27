@@ -1,4 +1,4 @@
-// Generated from content/remix.json by node tools/remix-content.mjs.
+// Generated from content/remix.json by node tools/v3/content.mjs.
 #pragma once
 #include "remix/geometry.hpp"
 #include <array>

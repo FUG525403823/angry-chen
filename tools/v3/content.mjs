@@ -15,7 +15,7 @@ const literal = v => {
   assert(Number.isFinite(v));
   return Number.isInteger(v) ? String(v) : v+'f';
 };
-const header = '// Generated from content/remix.json by node tools/remix-content.mjs.\n';
+const header = '// Generated from content/remix.json by node tools/v3/content.mjs.\n';
 let cpp = header + '#pragma once\n#include <array>\n#include <cstdint>\nnamespace ac::remix {\n' +
   'inline constexpr std::uint32_t kContent = 0x'+revision+'u;\n';
 let cs = header + 'namespace Ac.Remix {\ninternal static class Data {\n    public const uint Content = 0x'+revision+'u;\n';
@@ -89,5 +89,5 @@ function emit(file, body) {
   }
 }
 emit('server/src/remix/content.hpp', cpp+'}  // namespace ac::remix\n');
-emit('client/Assets/Scripts/Boot/Remix/Content.g.cs', cs+'}\n}\n');
+emit('client/Assets/Scripts/Boot/Remix/Data/Content.g.cs', cs+'}\n}\n');
 console.log('Remix protocol '+d.protocol+' content '+revision+' maps '+d.maps.length);

@@ -6,16 +6,16 @@ if (-not $RoslynDirectory) {
     $install = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -property installationPath
     $RoslynDirectory = Join-Path $install 'MSBuild/Current/Bin/Roslyn'
 }
-$root = Split-Path -Parent $PSScriptRoot
+$root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../..')).Path
 $src = Join-Path $root 'client/Assets/Scripts/Boot/Remix'
-$fixture = if ($NetworkReport) { 'remix-network' } else { 'remix-smoke' }
-$exe = Join-Path $root "build/scratch/$fixture.exe"
+$fixture = if ($NetworkReport) { 'network' } else { 'smoke' }
+$exe = Join-Path $root "build/scratch/remix-$fixture.exe"
 if ($NetworkReport) {
     $NetworkReport = [IO.Path]::GetFullPath($NetworkReport)
     New-Item -ItemType Directory -Force -Path (Split-Path $NetworkReport) | Out-Null
 }
 New-Item -ItemType Directory -Force -Path (Split-Path $exe) | Out-Null
-$files = @('Gun.cs','MapData.cs','Content.g.cs','InputStream.cs','Replication.cs','Session.cs','OnlineChannel.cs') | ForEach-Object { Join-Path $src $_ }
+$files = @('Data/Gun.cs','Data/MapData.cs','Data/Content.g.cs','Network/InputStream.cs','Network/Replication.cs','Network/Session.cs','Network/OnlineChannel.cs') | ForEach-Object { Join-Path $src $_ }
 & (Join-Path $RoslynDirectory 'csc.exe') /nologo /warnaserror /langversion:latest /out:$exe $files (Join-Path $PSScriptRoot "$fixture.cs")
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 if($OnlineConfig) {

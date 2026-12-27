@@ -12,8 +12,9 @@ param(
 )
 $ErrorActionPreference='Stop'
 $folder=(Resolve-Path -LiteralPath $Player).Path
-$exe=Join-Path $folder 'angry-chen.exe'
-if(!(Test-Path -LiteralPath $exe -PathType Leaf)){ $exe=Join-Path $folder '陈sir Vs 羊问界.exe' }
+if(Test-Path -LiteralPath (Join-Path $folder '游戏文件') -PathType Container){ $folder=Join-Path $folder '游戏文件' }
+$exe=Join-Path $folder '陈sir Vs 羊问界.exe'
+if(!(Test-Path -LiteralPath $exe -PathType Leaf)){ $exe=Join-Path $folder 'angry-chen.exe' }
 $server=Join-Path $folder 'ac_server.exe'
 foreach($path in @($exe,$server)) {
     if(!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "File not found $path" }
