@@ -71,7 +71,20 @@ void Run::begin() {
   }
   load();
 }
+int Run::lastStage() const {
+  if (mode == Mode::Ranch) return 1;
+  if (mode == Mode::Tour) return 2;
+  return 0;
+}
 void Run::load() {
+  constexpr Goal order[] = {Goal::Cull, Goal::Captain, Goal::Hold, Goal::Escort, Goal::Evac, Goal::King};
+  if (mode == Mode::Ranch || mode == Mode::Tour) {
+    goal = order[stage];
+    map = stage / 2;
+  } else {
+    constexpr Goal goals[] = {Goal::Cull, Goal::Hold, Goal::Escort, Goal::Evac};
+    goal = goals[static_cast<int>(mode) - static_cast<int>(Mode::Cull)];
+  }
   change(Phase::Loading, 20 * kHz);
   ++instance;
   paths[0].build(arena(), .77f);
@@ -80,7 +93,6 @@ void Run::load() {
   hazards.clear();
   events.clear();
   pingTime = 0;
-  goal = stage == 0 ? Goal::Cull : Goal::Captain;
   for (int i = 0; i < 4; ++i) {
     auto& p = players[i];
     auto& f = p.body;
@@ -98,17 +110,22 @@ void Run::load() {
   }
 }
 void Run::fight() {
-  change(Phase::Fight, (bossRound() ? 105 : 75) * kHz);
+  constexpr int duration[] = {75,105,100,105,125,150};
+  change(Phase::Fight, duration[static_cast<int>(goal)] * kHz);
   spawned = slain = bossHp = bossMax = picked = progress = carried = 0;
   formations = escorts = 0;
   quota = (bossRound() ? 16 : 32) + (team - 1) * 17;
   required = quota;
   integrity = 100;
   objective = layout().nodes[0];
+  if (goal == Goal::Hold) {
+    required = 68 * kHz;
+    quota = 54 + 19 * (team - 1);
+  }
   if (bossRound()) spawn(Breed::Boss, {0, 16});
 }
 void Run::complete() {
-  if (stage == 1) { finish(Result::Victory); return; }
+  if (stage == lastStage()) { finish(Result::Victory); return; }
   change(Phase::Draft, 18 * kHz);
   for (auto& p : players) {
     if (!p.present) continue;
@@ -259,6 +276,7 @@ void Run::step() {
       if (pingTime) --pingTime;
       for (int i = 0; i < 4; ++i) playerStep(i);
       enemies();
+      mechanisms();
       hazardsStep();
       bool alive = false;
       for (auto& p : players)
@@ -282,6 +300,7 @@ void Run::step() {
   }
 }
 void Run::objectiveStep() {
+  if (goal == Goal::Hold) return hold();
   if (bossRound()) {
     regroup();
     progress = bossMax - bossHp;

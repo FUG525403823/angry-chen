@@ -18,6 +18,8 @@ namespace Ac.Remix
         {
             proof=Arg("-remixProof");
             if (proof==null) return;
+            if (int.TryParse(Arg("-proofMode"),out int mode) && mode>=0 && mode<=6) Mode=(Mode)mode;
+            if (int.TryParse(Arg("-proofMap"),out int map) && map>=0 && map<Data.Maps.Length) Map=map;
             Directory.CreateDirectory(proof);
             proofStart=Clock;
             Debug.Log("[proof] started "+proof);
@@ -63,7 +65,7 @@ namespace Ac.Remix
         {
             if(proof==null) return;
             float elapsed=Clock-proofStart;
-            if(elapsed>260 || !string.IsNullOrEmpty(error)) { Debug.LogError("[proof] failed "+error); Application.Quit(2); return; }
+            if(elapsed>900 || !string.IsNullOrEmpty(error)) { Debug.LogError("[proof] failed "+error); Application.Quit(2); return; }
             if (page==Page.Home)
             {
                 if(!captured.Contains("home")) { Capture("home"); return; }
@@ -95,6 +97,13 @@ namespace Ac.Remix
             if (s.Elapsed>940) Capture("combat-"+s.Stage);
             if(Arg("-proofShort")=="1" && s.Elapsed>553) { Debug.Log("[proof] short complete"); Application.Quit(); return; }
             Pilot();
+            if (s.Goal==Goal.Hold)
+            {
+                V to=XZ(s.Objective)-feet;
+                V dir=Quaternion.Euler(0,-pose.Yaw,0)*to.normalized;
+                pose.X=to.magnitude<1.25f ? 0:Math.Sign(Mathf.Round(dir.x));
+                pose.Z=to.magnitude<1.25f ? 0:Math.Sign(Mathf.Round(dir.z));
+            }
         }
         void Pilot()
         {

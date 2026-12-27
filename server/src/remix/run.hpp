@@ -81,6 +81,10 @@ struct Run {
   void enemies();
   void attack(Sheep& sheep, int target);
   void hazardsStep();
+  void mechanisms();
+  void carnival();
+  void hold();
+  int lastStage() const;
   void objectiveStep();
   bool bossRound() const { return goal == Goal::Captain || goal == Goal::King; }
   int nearest(Vec position) const;

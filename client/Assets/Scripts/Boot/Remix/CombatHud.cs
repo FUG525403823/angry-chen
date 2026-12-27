@@ -21,6 +21,7 @@ namespace Ac.Remix
             var link=g.Link;
             var s=link.State;
             var level=Data.Maps[s.Map];
+            beacon=Label(page,"",0,0,27,Aqua,240,TextAnchor.MiddleCenter,false,2);
             flash=Panel(page,0,0,3200,2100,Color.clear);
             Panel(page,-559,-366,400,101,Alpha(Dark,.9f),19);
             Panel(page,-754,-366,9,101,Aqua,19);
@@ -93,6 +94,7 @@ namespace Ac.Remix
             tool.text="G  急救  "+Cool(p.ToolLock);
             score.text="击杀 "+p.Kills+"     得分 "+s.Score;
             string hint=s.Elapsed<350?Data.Maps[s.Map].Tip:"";
+            GoalHint(game,view,ref hint);
             if (s.Escorts>0) hint="击倒标记护卫解除护盾，获得弹药与治疗";
             if (p.Ammo[p.Gun]==0 && p.Reload==0) hint=p.Reserve[p.Gun]==0?"弹药耗尽   按 1 切手枪":"按 R 装填";
             if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 E 自救   ·   本局仅一次":"已倒下，等待队友救援";

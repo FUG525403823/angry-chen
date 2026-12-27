@@ -245,6 +245,7 @@ namespace Ac.Remix
             float fov=(pose.Held&Held.Aim)!=0?52:p.Dash>0?86:p.Fury>0?79:71;
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,dt*17);
             weapon.Animate(p,pose,dt,Clock);
+            DrawGoal(s);
             Flocks(dt);
             for(int i=0;i<4;++i)
             {

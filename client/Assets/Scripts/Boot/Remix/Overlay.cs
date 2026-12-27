@@ -17,6 +17,7 @@ namespace Ac.Remix
             switch(kind)
             {
                 case Page.Home: Home(game); break;
+                case Page.Select: SelectMode(game); break;
                 case Page.Network: Join(game); break;
                 case Page.Connect:
                     Curtain("建立连接", game.Solo ? "正在启动本机专用服" : "正在联系房间服务器");
@@ -56,10 +57,11 @@ namespace Ac.Remix
             Label(brand,"疯羊大作战",-10,48,84,Sun,700,TextAnchor.MiddleCenter,false,3,true);
             Panel(brand,16,116,397,8,Aqua,28);
             Panel(brand,192,129,63,6,Coral,24);
-            Label(page,"疯狂牧场    /    双战速玩   ·   1 至 4 人",-509,0,21,Sub);
+            Label(page,Summary(game),-509,0,21,Sub);
             ActionButton(page,"单人开战      ▶",-505,87,391,82,Sun,()=>game.Enter(true),true,35);
             ActionButton(page,"联机组队",-519,187,391,72,C(0x31476d),()=>game.Show(Page.Network),false,28);
-            ActionButton(page,"退出游戏",-531,279,390,60,C(0x242941),()=>Application.Quit(),false,22);
+            ActionButton(page,"选择行动",-486,273,275,57,C(0x303758),()=>game.Show(Page.Select),false,22);
+            ActionButton(page,"退出",-703,273,104,57,C(0x242941),()=>Application.Quit(),false,22);
             Label(page,"V3    /    PROTOCOL  04",-587,398,16,Sub,450,TextAnchor.MiddleCenter,true);
             Panel(page,504,340,460,75,Dark,20);
             Panel(page,289,340,12,75,Coral,20);
@@ -97,7 +99,7 @@ namespace Ac.Remix
         void Lobby(RemixGame game)
         {
             Panel(page,-503,0,827,2000,Alpha(Dark,.94f),180);
-            Label(page,"牧 场 小 队",-440,-332,39,Paper);
+            Label(page,ModeNames[(int)game.Link.State.Mode],-440,-332,39,Paper);
             room=Label(page,"房码    "+game.Link.Code,-440,-254,45,Sun,800,TextAnchor.MiddleCenter,false,2,true);
             for (int i=0;i<4;i++)
             {
@@ -135,7 +137,7 @@ namespace Ac.Remix
         {
             var s=game.Link.State;
             bool won=s.Result==Outcome.Victory || s.Result==Outcome.Evacuated;
-            var reason=won?"牧场保住了！":s.Result==Outcome.Time?"时间耗尽":s.Result==Outcome.Lost?"未能完成目标":"全员倒下";
+            var reason=won?"行动成功！":s.Result==Outcome.Time?"时间耗尽":s.Result==Outcome.Lost?"未能完成目标":"全员倒下";
             Panel(page,0,0,3400,2300,Alpha(Dark,.9f));
             Label(page,reason,0,-326,65,won?Sun:Coral,1100,TextAnchor.MiddleCenter,false,3,true);
             Label(page,Data.Maps[s.Map].Name+"    /    "+TimeText(s.Played)+"    /    总分 "+s.Score,0,-236,23,Sub);

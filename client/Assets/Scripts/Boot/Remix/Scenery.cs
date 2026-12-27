@@ -37,6 +37,7 @@ namespace Ac.Remix
             rng = new System.Random(map + 4608);
             switch (map)
             {
+                case 1: Fairground(); break;
                 default: Ranch(); break;
             }
         }

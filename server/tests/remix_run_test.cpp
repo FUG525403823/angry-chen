@@ -139,3 +139,62 @@ AC_TEST(remix_routes_around_cover_without_walking_through_it) {
   }
   AC_CHECK((r.players[0].body.at-s.at).len() < 2.f);
 }
+
+AC_TEST(remix_two_players_wait_for_the_new_map_after_captain) {
+  auto r = team(2);
+  r.mode = Mode::Tour;
+  r.stage = 1;
+  r.load();
+  const auto before = r.instance;
+  r.complete();
+  r.players[0].choice = 0;
+  r.players[1].choice = 1;
+  r.step();
+  AC_CHECK(r.phase == Phase::Loading && r.goal == Goal::Hold);
+  AC_CHECK_EQ(r.instance, before + 1);
+  AC_CHECK_EQ(r.map, 1);
+  r.action(0,{1,0,r.epoch,Op::Loaded});
+  r.action(1,{1,0,r.epoch-1,Op::Loaded});
+  r.step();
+  AC_CHECK(r.phase == Phase::Loading);
+  r.action(1,{2,0,r.epoch,Op::Loaded});
+  r.step();
+  AC_CHECK(r.phase == Phase::Fight && r.timer == 100*kHz);
+  AC_CHECK(r.players[1].cards);
+}
+
+AC_TEST(remix_hold_requires_presence_and_intruders_break_the_post) {
+  auto r = team(1);
+  r.mode = Mode::Hold;
+  r.map = 1;
+  r.load(); r.fight();
+  r.hold();
+  AC_CHECK_EQ(r.progress,0);
+  r.players[0].body.at = r.objective;
+  r.hold();
+  AC_CHECK_EQ(r.progress,1);
+  for (int i=0;i<2;++i) r.spawn(Breed::Wool,r.objective);
+  r.integrity = 1;
+  r.hold();
+  AC_CHECK(r.result == Result::Lost);
+  r.begin(); r.fight();
+  r.players[0].body.at = r.objective;
+  r.progress = r.required - 1;
+  r.hold();
+  AC_CHECK(r.result == Result::Victory);
+}
+
+AC_TEST(remix_carousel_and_train_push_both_factions) {
+  auto r = team(1);
+  r.map = 1;
+  auto& p = r.players[0].body;
+  p.immune = 0; p.at = {5,4};
+  r.spawn(Breed::Ram, {5,-4});
+  r.elapsed = 0;
+  r.carnival();
+  AC_CHECK(p.hp < 100 && p.force.x > 0);
+  AC_CHECK(r.herd[0].impulse.x < 0);
+  p.immune = 0; p.at = {-2,-10}; r.elapsed = 100;
+  r.carnival();
+  AC_CHECK(p.force.x > 15);
+}
