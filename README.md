@@ -2,7 +2,7 @@
 
 Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线组队。联机由独立的 C++20 服务器主持。重制版使用协议 4，服务端每秒更新 50 次。
 
-[试玩与操作](docs/v3/play.md) · [重制路线与阶段记录](docs/v3/README.md) · [验收索引](docs/evidence/README.md) · [开发文档](docs/README.md)
+[试玩与操作](docs/v3/play.md) · [重制路线与阶段记录](docs/v3/README.md) · [验收索引](docs/evidence/README.md) · [组队与连续对局检查](docs/evidence/v3-party.md) · [开发文档](docs/README.md)
 
 ## 开战
 

@@ -112,6 +112,32 @@ internal static class RoomTest
             Until(() => Array.TrueForAll(team, s => s.State.Result == Outcome.Evacuated));
         }
         Console.WriteLine("REMIX room PASS five matches, two map/difficulty changes, same room, zero reconnects");
+
+        // Both connections can disappear during the result screen. The server
+        // must wait for them and must not replay a pre-outage decision.
+        team[0].Press(Op.Again, default, 2);
+        Until(() => team[1].State.Players[0].BackToLobby);
+        var tick = team[0].State.Tick;
+        int[] ports = Array.ConvertAll(team, s => s.LocalPort);
+        Thread.Sleep(2450);
+        foreach (var s in team) s.Poll(Now);
+        Until(() => Array.TrueForAll(team, s => s.State.Tick > tick && !s.Resuming &&
+            s.Me.Online && s.State.Players[1 - s.Slot].Online), 9);
+        for (int i = 0; i < team.Length; ++i) {
+            var s = team[i];
+            if (s.Slot != i || s.LocalPort == ports[i] || s.Code != room || s.Reconnections != 1 ||
+                s.State.Run != 5 || s.State.Phase != Phase.Result || s.Me.Ready || s.Me.BackToLobby)
+                throw new Exception("simultaneous reconnect lost identity or replayed a prior choice");
+            s.Press(Op.Again, default, 2);
+        }
+        Until(() => Array.TrueForAll(team, s => s.State.Phase == Phase.Lobby));
+        foreach (var s in team) s.Press(Op.Ready, default, 1);
+        Until(() => Array.TrueForAll(team, s => s.State.Phase == Phase.Loading));
+        foreach (var s in team) s.Press(Op.Loaded, default);
+        Until(() => Array.TrueForAll(team, s => s.State.Phase == Phase.Fight && s.State.Run == 6));
+        foreach (var s in team) s.Press(Op.Extract, default, 1);
+        Until(() => Array.TrueForAll(team, s => s.State.Result == Outcome.Evacuated));
+        Console.WriteLine("REMIX dual outage PASS both seats resumed, reconfirmed, fought and evacuated in match six");
     }
     static void VerifyHostTimeout(IPEndPoint endpoint, OnlineServer online)
     {

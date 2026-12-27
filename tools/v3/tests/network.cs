@@ -301,6 +301,14 @@ internal static class NetworkTrial
             using (var replacement=new Session(endpoint,"归队",lobby[1].Code,Mode.Cull,1,0,Now)) {
                 Wait(()=>{ Pump(replacement); return replacement.Connected; },"released seat");
                 Require(replacement.Slot==0 && replacement.State.Host==1,"replacement seat");
+                lobby[1].Press(Op.Configure,default,RoomSelection.Pack(Mode.Hold,4,2));
+                Wait(()=>{
+                    Pump(replacement);
+                    return replacement.State.Map==4 && replacement.State.Difficulty==2 &&
+                        replacement.State.Mode==Mode.Hold && lobby[2].State.Map==4 && lobby[3].State.Map==4;
+                },"new host selects map");
+                Require(replacement.State.Host==1 && replacement.State.Phase==Phase.Lobby,
+                    "replacement cannot take ownership");
             }
             Console.WriteLine("REMIX lifecycle PASS 3 unanimous restarts and exits, 28.5s resume, 31.5s expiry, migration, replacement");
         } finally {

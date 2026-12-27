@@ -70,6 +70,9 @@ def paint(home, out):
 
 
 def guide(home, frames, path):
+    log = (frames / 'player.log').read_text(encoding='utf-8-sig')
+    require('[proof] online server=True' in log and '[proof] party=True' in log,
+            'Use a completed online party run for the public guide')
     im = Image.new('RGB', (1200, 1510), NAVY)
     d = ImageDraw.Draw(im)
     fonts = Path(os.environ['WINDIR']) / 'Fonts'
@@ -114,7 +117,7 @@ def guide(home, frames, path):
             if i == 1:
                 d.rounded_rectangle((749, y + 136, 1050, y + 180), 8, outline=color, width=3)
         else:
-            panel(lobby, (.045, .042, .395, .183), (556, y + 20), (586, 126))
+            panel(lobby, (.045, .056, .395, .197), (556, y + 20), (586, 126))
             panel(lobby, (.065, .657, .380, .785), (556, y + 155), (586, 129))
     write(60, 1362, '全员点「再来一局」直接重开，想换关就一起选「返回房间」。', 28, CREAM)
     write(60, 1431, '房主离开后还能继续    /    短暂断网会自动重连    /    初始音量 1%', 24, SUB, False)
