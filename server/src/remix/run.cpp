@@ -54,7 +54,8 @@ void Run::change(Phase next, int ticks) {
     p.body.clicks.clear();
     p.choice = p.vote = -1;
     p.ready = p.loaded = false;
-    p.revive = 0;
+    p.revive = p.channel = 0;
+    p.loot = -1;
   }
 }
 void Run::begin() {
@@ -73,7 +74,7 @@ void Run::begin() {
 }
 int Run::lastStage() const {
   if (mode == Mode::Ranch) return 1;
-  if (mode == Mode::Tour) return 3;
+  if (mode == Mode::Tour) return 5;
   return 0;
 }
 void Run::load() {
@@ -128,6 +129,11 @@ void Run::fight() {
     required = 66 * kHz;
     quota = 48 + 17 * (team - 1);
   }
+  if (goal == Goal::Evac) {
+    objective = layout().route[0];
+    quota = 65 + 21 * (team - 1);
+    required = 22 * kHz;
+  }
   if (bossRound()) spawn(Breed::Boss, {0, 16});
 }
 void Run::complete() {
@@ -167,6 +173,10 @@ void Run::apply(int slot, int card) {
       for (int& n : t.capacity) n += n / 2;
       break;
     case 5: t.rageGain += .7f; t.rageTicks += 150; break;
+    case 6: t.burn = 100; break;
+    case 7: t.onDash = 12; break;
+    case 8: t.pierce = 1; break;
+    case 9: t.slow = 60; break;
   }
 }
 void Run::action(int slot, const Action& a) {
@@ -308,6 +318,7 @@ void Run::step() {
 void Run::objectiveStep() {
   if (goal == Goal::Hold) return hold();
   if (goal == Goal::Escort) return escort();
+  if (goal == Goal::Evac) return evacuate();
   if (bossRound()) {
     regroup();
     progress = bossMax - bossHp;

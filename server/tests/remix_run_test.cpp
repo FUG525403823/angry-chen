@@ -247,3 +247,65 @@ AC_TEST(remix_all_cart_segments_clear_static_cover) {
     }
   }
 }
+
+AC_TEST(remix_recovery_interrupted_loot_shared_once_and_waits_for_everyone) {
+  Run r = team(2);
+  r.mode = Mode::Evac; r.map = 2;
+  r.load(); r.fight();
+  for (auto& p : r.players) {
+    p.body.at = r.layout().nodes[1]; p.input.controls.held = Use;
+  }
+  for (int i=0; i<49; ++i) r.evacuate();
+  AC_CHECK_EQ(r.picked,0);
+  for (auto& p : r.players) p.input.controls.held = 0;
+  r.evacuate();
+  for (auto& p : r.players) AC_CHECK_EQ(p.channel,0);
+  for (int j=1;j<=4;++j) {
+    for (auto& p : r.players) {
+      p.body.at = r.layout().nodes[j]; p.input.controls.held = Use;
+    }
+    for (int i=0; i<50; ++i) r.evacuate();
+    AC_CHECK_EQ(r.carried,j);
+  }
+  AC_CHECK_EQ(r.picked,15);
+  r.players[0].body.at = r.objective;
+  r.evacuate();
+  AC_CHECK(r.contested && r.progress==0);
+  r.players[1].body.at = r.objective;
+  for (int i=0; i<r.required; ++i) r.evacuate();
+  AC_CHECK(r.phase==Phase::Result && r.result==Result::Victory);
+}
+
+AC_TEST(remix_tour_six_objectives_five_personal_upgrades_and_only_one_final_result) {
+  for (int size=1;size<=4;++size) {
+    Run r;
+    r.mode = Mode::Tour;
+    for(int i=0;i<size;i++) r.add("Chen");
+    r.begin();
+    for (int stage=0;stage<6;++stage) {
+      AC_CHECK(r.phase==Phase::Loading);
+      for (auto& p:r.players) p.loaded=true;
+      r.step();
+      AC_CHECK_EQ(static_cast<int>(r.goal),stage);
+      AC_CHECK_EQ(r.map,stage/2);
+      AC_CHECK_EQ(r.stage,stage);
+      AC_CHECK(r.phase==Phase::Fight);
+      if (stage==5) AC_CHECK(r.bossMax>=10000);
+      r.complete();
+      if(stage==5) break;
+      AC_CHECK(r.phase==Phase::Draft);
+      for (int i=0;i<size;++i) {
+        auto& p=r.players[i];
+        for(int card:p.offer) AC_CHECK((p.cards&(1u<<card))==0);
+        r.action(i,{1,r.now,r.epoch,Op::Pick,(stage+i)%3});
+      }
+      r.step();
+    }
+    AC_CHECK(r.phase==Phase::Result && r.result==Result::Victory);
+    for (int i=0;i<size;++i) {
+      int n=0;
+      for(int j=0;j<kCards;++j) if(r.players[i].cards&(1u<<j)) ++n;
+      AC_CHECK_EQ(n,5);
+    }
+  }
+}

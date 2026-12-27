@@ -51,7 +51,7 @@ namespace Ac.Remix
         public float Yaw, Pitch, Speed;
         public int Hp, MaxHp, Shield, Gun, Rage, Fury, Dash, DashLock, Immune, Reload, Cooldown;
         public int Shots, Hits, Kills, Damage, Rescues, Revive, Target, Tool, ToolLock, LastHit, Choice, Vote;
-        public int DashTicks, DashCooldown;
+        public int DashTicks, DashCooldown, Loot, Channel;
         public uint Cards;
         public readonly int[] Ammo = new int[3], Capacity = new int[3], Reserve = new int[3], Offer = new int[3];
         public void Read(Reader r)
@@ -66,6 +66,7 @@ namespace Ac.Remix
             Dash = r.Byte(); DashLock = r.U16(); Immune = r.U16(); Reload = r.U16(); Cooldown = r.Byte();
             for (int i = 0; i < 3; i++) { Ammo[i] = r.Byte(); Capacity[i] = r.Byte(); Reserve[i] = (short)r.U16(); }
             Shots = (int)r.U32(); Hits = (int)r.U32(); Kills = (int)r.U32(); Damage = (int)r.U32();
+            Loot = r.Byte()-1; Channel = r.Byte();
             Rescues = r.U16(); Revive = r.Byte(); Target = r.Byte() - 1;
             Tool = r.Byte(); ToolLock = r.U16(); LastHit = r.Byte();
             Cards = r.U32(); Choice = r.Byte() - 1; Vote = r.Byte() - 1;

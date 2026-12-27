@@ -87,7 +87,7 @@ namespace Ac.Remix
                 case Fx.Ping: Play(7,at,false,.75f); break;
                 case Fx.Charge: Play(8,at,false,.85f); break;
                 case Fx.Crash: Play(9,at,false,.85f); break;
-                case Fx.Heal: case Fx.Tool: case Fx.Roar: Play(6,at,own,.62f); break;
+                case Fx.Pickup: case Fx.Heal: case Fx.Tool: case Fx.Roar: Play(6,at,own,.62f); break;
                 case Fx.Hazard: Play(12,at,false,.35f); break;
             }
         }

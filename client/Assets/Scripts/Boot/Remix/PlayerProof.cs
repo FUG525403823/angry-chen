@@ -61,6 +61,7 @@ namespace Ac.Remix
                 captureName=null;
             }
         }
+        readonly PracticePath autoPath=new PracticePath();
         void DriveCapture()
         {
             if(proof==null) return;
@@ -76,7 +77,7 @@ namespace Ac.Remix
             var s=session.State;
             if (page==Page.Cards)
             {
-                Capture("draft");
+                Capture("draft-"+s.Stage);
                 if(s.Elapsed>82) Press(Op.Pick,0);
                 return;
             }
@@ -97,6 +98,16 @@ namespace Ac.Remix
             if (s.Elapsed>940) Capture("combat-"+s.Stage);
             if(Arg("-proofShort")=="1" && s.Elapsed>553) { Debug.Log("[proof] short complete"); Application.Quit(); return; }
             Pilot();
+            if (s.Goal==Goal.Evac)
+            {
+                int index=ClosestCache();
+                V dest=index<0?XZ(s.Objective):XZ(Data.Maps[s.Map].Nodes[index+1]);
+                float distance=(dest-feet).magnitude;
+                V step=autoPath.Waypoint(s.Map,feet,dest)-feet;
+                V local=Quaternion.Euler(0,-pose.Yaw,0)*step.normalized;
+                if(distance<1.85f) { pose.Held|=Held.Use; pose.X=pose.Z=0; }
+                else { pose.X=Math.Sign(Mathf.Round(local.x)); pose.Z=Math.Sign(Mathf.Round(local.z)); pose.Held|=Held.Sprint; }
+            }
             if (s.Goal==Goal.Hold || s.Goal==Goal.Escort)
             {
                 V to=XZ(s.Objective)-feet;
@@ -140,6 +151,7 @@ namespace Ac.Remix
             if(p.Hp<72 && p.ToolLock==0) Press(Op.Tool);
             if(p.Rage==100) Press(Op.Rage);
             if(p.DashLock==0 && victim.Intent==Intent.Windup && victim.Timer<13) Press(Op.Dash);
+            if(p.Gun==0 && p.Reserve[1]>30) Press(Op.Switch,1);
             if(p.Gun==1 && p.Reserve[1]==0 && p.Ammo[1]==0) Press(Op.Switch,0);
             if(p.Gun==0 && aim && p.Cooldown<=4) Press(Op.Fire);
             if(p.Ammo[p.Gun]==0 && p.Reload==0) Press(Op.Reload);

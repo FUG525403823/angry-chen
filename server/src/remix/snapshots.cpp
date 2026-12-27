@@ -26,6 +26,7 @@ void member(Writer& w, const Member& p) {
     w.u8(f.ammo[i]); w.u8(f.tune.capacity[i]); w.u16(f.reserve[i]);
   }
   w.u32(f.shots); w.u32(f.hits); w.u32(f.kills); w.u32(f.damage);
+  w.u8(p.loot + 1); w.u8(p.channel);
   w.u16(p.rescues); w.u8(p.revive); w.u8(p.target + 1);
   w.u8(p.tool); w.u16(p.toolLock); w.u8(p.lastHit);
   w.u32(p.cards);

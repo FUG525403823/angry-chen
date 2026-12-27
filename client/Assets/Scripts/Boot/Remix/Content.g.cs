@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/remix-content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x1fc6dc06u;
+    public const uint Content = 0x24490ab6u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -59,6 +59,10 @@ internal static class Data {
         new[] { "暖羊急救", "击杀回 3 生命 · 生命上限 +20", "援护工程" },
         new[] { "快装弹匣", "装填时间 -35% · 弹匣容量 +50%", "精准猎手" },
         new[] { "狂热追击", "怒气获取 +70% · 狂暴延长 3 秒", "破阵冲锋" },
+        new[] { "灼热弹头", "子弹附加 2 秒灼烧", "控场连锁" },
+        new[] { "破阵护盾", "每次闪避额外获取 12 点护盾", "援护工程" },
+        new[] { "贯穿弹", "弹丸可贯穿 1 个额外目标", "精准猎手" },
+        new[] { "寒霜战术", "命中减速 1.2 秒", "控场连锁" },
     };
 }
 }

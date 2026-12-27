@@ -12,7 +12,7 @@ namespace Ac.Remix
         static readonly string[] Goals={"清剿羊群","击倒领班","据点防守","护送行动","收集撤离","击败羊王"};
         static readonly string[] ModeHelp={
             "疯狂牧场两战，一轮三选一，迎战铁头领班。",
-            "连续作战，穿过牧场，在游乐园守点并护送载具。",
+            "三幕六战、五次强化，从牧场一路打到熔岩羊王。",
             "限时清空羊群，利用地图机关能节省弹药。",
             "守在光圈内累计 68 秒，圈内羊多于守军会损失耐久。",
             "靠近运载车推进，赶走拦路的羊。",
@@ -29,10 +29,10 @@ namespace Ac.Remix
         {
             Panel(page,0,0,3800,2400,Alpha(Dark,.94f));
             Label(page,"选择行动",0,-360,50,Paper,860,TextAnchor.MiddleCenter,false,2,true);
-            for(int i=0;i<5;i++)
+            for(int i=0;i<6;i++)
             {
                 int mode=i; bool on=(int)g.Mode==i;
-                ActionButton(page,ModeNames[i],(i-2f)*296,-242,267,64,on?Sun:C(0x303858),
+                ActionButton(page,ModeNames[i],(i-2.5f)*239,-242,216,64,on?Sun:C(0x303858),
                     ()=>{g.Mode=(Mode)mode; g.Show(Page.Select);},on,24);
             }
             Label(page,ModeHelp[(int)g.Mode],0,-138,24,Sub);
@@ -46,7 +46,7 @@ namespace Ac.Remix
                 }
                 Label(page,Data.Maps[g.Map].Tip,0,75,21,Sub);
             }
-            else Label(page,g.Mode==Mode.Tour?"第一幕   疯狂牧场     →     第二幕   咩叫游乐园":"疯狂牧场     /     清剿羊群   →   铁头领班",0,0,29,Aqua);
+            else Label(page,g.Mode==Mode.Tour?"疯狂牧场     →     咩叫游乐园     →     烤全羊火山":"疯狂牧场     /     清剿羊群   →   铁头领班",0,0,29,Aqua);
             ActionButton(page,"返回", -188,300,280,69,C(0x313754),()=>g.Show(Page.Home));
             ActionButton(page,"确认选择",188,300,280,69,Sun,()=>g.Show(Page.Home),true);
         }
@@ -59,6 +59,7 @@ namespace Ac.Remix
                 bool near=Vector3.Distance(XZ(nodes[1]),game.Feet)<2.75f || Vector3.Distance(XZ(nodes[4]),game.Feet)<2.75f;
                 tipLava.text=near?"按 E 喷气冷却":s.Elapsed%850<575?"熔岩即将上涨！":"避开地面熔岩";
             } else tipLava.text="";
+            if(s.Goal==Goal.Evac) { RecoveryHint(game,camera,ref hint); return; }
             if(s.Goal==Goal.Escort)
             {
                 float meters=Vector3.Distance(XZ(s.Objective),game.Feet);
@@ -92,6 +93,7 @@ namespace Ac.Remix
         void DrawGoal(State s)
         {
             scenery.Effects(s);
+            DrawCaches(s);
             if(s.Goal==Goal.Escort)
             {
                 if(!cart) cart=Put(arenaRoot,Cached("Rescue cart",a=>{
@@ -117,7 +119,7 @@ namespace Ac.Remix
                 cart.rotation=Quaternion.LookRotation(XZ(path[segment+1])-XZ(path[segment]));
             }
             if(cart) cart.gameObject.SetActive(s.Goal==Goal.Escort && (cart.position-feet).sqrMagnitude>1.75f);
-            bool visible=s.Goal==Goal.Hold || s.Goal==Goal.Escort;
+            bool visible=s.Goal==Goal.Hold || s.Goal==Goal.Escort || (s.Goal==Goal.Evac && s.Picked==15);
             if(visible && !objective) {
                 objective=Put(arenaRoot,Cached("Capture zone",a=>{
                     a.Ring(V.zero,4.8f,.19f,Lit(Mint));

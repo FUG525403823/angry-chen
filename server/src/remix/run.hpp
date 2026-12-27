@@ -26,6 +26,7 @@ struct Member {
   Inbox input{};
   Fighter body{};
   std::array<int,3> offer{};
+  int loot = -1, channel = 0;
   int choice = -1, vote = -1, revive = 0, target = -1, rescues = 0;
   int tool = 0, toolLock = 0, pingLock = 0, lastHit = 0;
   std::uint32_t cards = 0;
@@ -86,6 +87,7 @@ struct Run {
   void carnival();
   void hold();
   void escort();
+  void evacuate();
   void volcano();
   int lastStage() const;
   void objectiveStep();

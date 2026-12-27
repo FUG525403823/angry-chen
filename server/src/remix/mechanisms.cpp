@@ -24,6 +24,45 @@ void Run::mechanisms() {
   }
 }
 
+void Run::evacuate() {
+  if (picked == 15) {
+    bool occupied = false;
+    contested = false;
+    for (const auto& p : players) if (p.online && p.body.hp > 0) {
+      if ((p.body.at - objective).len() > 4.6f) contested = true;
+      else occupied = true;
+    }
+    if (occupied && !contested) ++progress;
+    if (progress >= required) complete();
+    return;
+  }
+  for (int i = 0; i < 4; ++i) {
+    auto& p = players[i];
+    int item = -1;
+    if (p.online && p.body.hp > 0 && p.revive == 0 && (p.input.controls.held & Use)) {
+      for (int j = 0; j < 4; ++j)
+        if (!(picked & (1 << j)) && (p.body.at - layout().nodes[1+j]).len() < 2.5f) item = j;
+    }
+    if (p.loot != item || item == -1) p.channel = 0;
+    p.loot = item;
+    if (item == -1 || ++p.channel < kHz) continue;
+    picked |= 1 << item;
+    ++carried;
+    score += 350;
+    p.channel = 0;
+    p.loot = -1;
+    for (auto& ally : players) if (ally.present) {
+      ally.body.reserve[1] += 20;
+      ally.body.reserve[2] += 3;
+    }
+    event(Fx::Pickup,i,layout().nodes[1+item],objective,item);
+    for (int j=0;j<team+1 && herd.size()<36;++j) {
+      const auto pos = layout().nodes[1+(item+1+j)%4];
+      spawn(j%2 == 0 ? Breed::Runner : Breed::Ram, pos);
+    }
+  }
+}
+
 void Run::escort() {
   bool near = false;
   contested = false;

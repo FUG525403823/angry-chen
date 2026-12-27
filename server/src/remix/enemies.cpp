@@ -123,7 +123,7 @@ void Run::attack(Sheep& s, int slot) {
 }
 
 void Run::enemies() {
-  const int spacing = (bossRound() ? 90 : (goal == Goal::Hold || goal == Goal::Escort) ? 82 : 60) * kHz / std::max(1, quota - 3);
+  const int spacing = (goal == Goal::Evac ? 109 : bossRound() ? 90 : (goal == Goal::Hold || goal == Goal::Escort) ? 82 : 60) * kHz / std::max(1, quota - 3);
   if (spawned < quota && elapsed >= std::max(0, spawned - 3) * spacing &&
       herd.size() < 36 && elapsed % 4 == 0) {
     for (int tries = 0; tries < 12; ++tries) {
