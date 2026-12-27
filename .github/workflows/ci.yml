@@ -2,6 +2,7 @@ name: ci
 
 on:
   push:
+    branches: ['**'] # Tag the same verified commit without duplicating its jobs.
   pull_request:
 
 jobs:

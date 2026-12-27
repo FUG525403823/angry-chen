@@ -1,5 +1,7 @@
 # 文档地图
 
+[重制路线与阶段验证](v3.md)
+
 ## 完整增强方案
 
 - [玩法、Roguelite、UI/交互与防回归计划](enhancement-plan.md)
