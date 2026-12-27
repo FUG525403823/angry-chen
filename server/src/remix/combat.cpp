@@ -1,0 +1,185 @@
+#include "remix/combat.hpp"
+#include <algorithm>
+#include <cmath>
+
+namespace ac::remix {
+namespace {
+int scaled(int base, float scale) {
+  return std::max(1, static_cast<int>(std::lround(static_cast<float>(base) * scale)));
+}
+void reduce(int& ticks) { if (ticks > 0) --ticks; }
+}  // namespace
+
+Fighter::Fighter() {
+  for (std::size_t i = 0; i < kWeapons.size(); ++i) {
+    ammo[i] = tune.capacity[i] = kWeapons[i].clip;
+    reserve[i] = kWeapons[i].reserve;
+  }
+}
+
+bool Fighter::startReload() {
+  if (reload > 0 || ammo[gun] >= tune.capacity[gun] || reserve[gun] == 0) return false;
+  reload = scaled(kWeapons[gun].reload, tune.reload);
+  return true;
+}
+
+bool Fighter::press(const Action& a) {
+  if (hp <= 0) return false;
+  switch (a.op) {
+    case Op::Fire:
+      if (clicks.size() >= 3) return false;
+      clicks.push_back(a);
+      return true;
+    case Op::Switch:
+      if (a.value < 0 || a.value >= 3 || gun == a.value) return false;
+      gun = a.value;
+      reload = 0;
+      clicks.clear();
+      cooldown = std::max(5, cooldown);
+      return true;
+    case Op::Reload: return startReload();
+    case Op::Dash:
+      if (dashLock > 0) return false;
+      dashDir = forward(a.yaw);
+      if (a.x || a.z) dashDir = (dashDir * static_cast<float>(a.z) +
+                                  dashDir.right() * static_cast<float>(a.x)).unit();
+      dash = tune.dashTicks;
+      dashLock = tune.dashCooldown;
+      immune = std::max(immune, dash + 2);
+      shield = std::min(100, shield + tune.onDash);
+      return true;
+    case Op::Rage:
+      if (rage < 100 || fury > 0) return false;
+      fury = tune.rageTicks;
+      rage = 0;
+      return true;
+    default: return false;
+  }
+}
+
+void Fighter::walk(const Controls& c, const Arena& arena, float speedScale) {
+  yaw = c.yaw;
+  pitch = c.pitch;
+  const float speed = (c.held & Aim) ? kWalk * .68f : (c.held & Sprint) ? kSprint : kWalk;
+  Vec delta = c.direction() * (speed * tune.speed * speedScale / kHz);
+  if (dash > 0) delta = dashDir * (static_cast<float>(kDashMeters) / kDashTicks);
+  at = arena.move(at, delta + force * (1.f / kHz), .38f);
+  force = force * .84f;
+  reduce(dash);
+  reduce(dashLock);
+  reduce(immune);
+}
+
+std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& arena,
+                                  std::span<Sheep> herd, float speedScale) {
+  if (hp <= 0) { clicks.clear(); return {}; }
+  walk(input, arena, speedScale);
+  history.record(now, at);
+  reduce(cooldown);
+  reduce(fury);
+  if (reload > 0 && --reload == 0) {
+    int count = gun == 2 ? 1 : tune.capacity[gun] - ammo[gun];
+    if (reserve[gun] >= 0) {
+      count = std::min(count, reserve[gun]);
+      reserve[gun] -= count;
+    }
+    ammo[gun] += count;
+    if (gun == 2) startReload();
+  }
+  if (cooldown > 0) return {};
+  const bool autoFire = gun == 1 && (input.held & Automatic) != 0;
+  if (clicks.empty() && !autoFire) return {};
+  if (ammo[gun] == 0) {
+    startReload();
+    clicks.clear();
+    return {};
+  }
+  if (reload > 0 && gun != 2) { clicks.clear(); return {}; }
+  reload = 0;
+  Action a{0, input.seen, 0, Op::Fire, 0, input.yaw, input.pitch};
+  if (!clicks.empty()) {
+    a = clicks.front();
+    clicks.pop_front();
+  }
+  --ammo[gun];
+  ++shots;
+  cooldown = scaled(kWeapons[gun].interval, tune.rate * (fury > 0 ? .69f : 1.f));
+  return shoot(now, a, arena, herd);
+}
+
+void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report) {
+  if (s.hp <= 0 || amount <= 0) return;
+  const int dealt = std::min(s.hp, amount);
+  s.hp -= dealt;
+  s.flashes = 5;
+  damage += dealt;
+  if (s.hp == 0) {
+    ++kills;
+    hp = std::min(maxHp, hp + tune.heal);
+  }
+  if (fury == 0) rage = std::min(100, rage + scaled((s.hp == 0 ? 8 : 0) + (critical ? 2 : 1), tune.rageGain));
+  for (auto& hit : report.hits) {
+    if (hit.id == s.id) {
+      hit.amount += dealt;
+      hit.critical |= critical;
+      hit.killed = s.hp == 0;
+      return;
+    }
+  }
+  report.hits.push_back({s.id, dealt, critical, s.hp == 0, s.at});
+}
+
+Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<Sheep> herd) {
+  const auto& weapon = kWeapons[gun];
+  const Vec origin = history.rewind(now, a.seen, at);
+  Shot report{gun, origin, origin + forward(a.yaw) * weapon.range, {}};
+  for (int i = 0; i < weapon.pellets; ++i) {
+    // One pellet through the reticle, eight around it. Repeatable for replays.
+    const float arc = static_cast<float>(i) * .78539816f + static_cast<float>(shots % 7) * .16f;
+    const float spread = weapon.spread * tune.spread * (i == 0 ? (gun == 1 ? .43f : 0.f) : 1.f);
+    const Vec dir = forward(a.yaw + std::sin(arc) * spread);
+    const float slope = std::tan(std::clamp(a.pitch + std::cos(arc) * spread, -85.f, 85.f) * kRad);
+    float stop = arena.trace(origin, dir, weapon.range, 1.55f, slope);
+    if (slope < 0) stop = std::min(stop, -1.55f / slope);
+    float after = -.001f;
+    for (int penetration = 0; penetration <= tune.pierce; ++penetration) {
+      Sheep* victim = nullptr;
+      float nearest = stop;
+      bool crit = false;
+      for (auto& s : herd) {
+        if (s.hp <= 0) continue;
+        const Vec offset = s.history.rewind(now, a.seen, s.at) - origin;
+        const float along = offset.dot(dir);
+        const float side = offset.dot(dir.right());
+        const float above = 1.55f + slope * along - s.centerY();
+        const float radius = s.radius + .09f;
+        if (along <= after || along >= nearest || side * side + above * above > radius * radius) continue;
+        nearest = along;
+        victim = &s;
+        crit = above > s.radius * .36f || s.state == Intent::Dizzy || s.mark > 0;
+      }
+      if (i == 0 && penetration == 0) report.end = origin + dir * nearest;
+      if (!victim) break;
+      after = nearest;
+      const float falloff = gun == 2 && nearest > 10 ? .68f : 1.f;
+      const float mult = (crit ? tune.critical : 1.f) * (fury > 0 ? 1.55f : 1.f) * falloff;
+      hurt(*victim, scaled(weapon.damage, mult * tune.damage), crit, report);
+      victim->slow = std::max(victim->slow, tune.slow);
+      victim->burn = std::max(victim->burn, tune.burn);
+      if (gun == 2 && !victim->boss())
+        victim->impulse = victim->impulse + dir * (2.f * tune.knockback);
+      if (i == 0) {
+        int hops = tune.chain + (fury > 0 ? 2 : 0);
+        for (auto& other : herd) {
+          if (hops == 0) break;
+          if (other.id == victim->id || other.hp <= 0 || (other.at - victim->at).len() > 5.f) continue;
+          hurt(other, scaled(weapon.damage, .6f * tune.damage), false, report);
+          --hops;
+        }
+      }
+    }
+  }
+  if (!report.hits.empty()) ++hits;
+  return report;
+}
+}  // namespace ac::remix

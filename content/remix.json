@@ -1,0 +1,15 @@
+{
+  "protocol": 4,
+  "hz": 50,
+  "dashTicks": 10,
+  "dashCooldown": 100,
+  "dashMeters": 4,
+  "walk": 6.4,
+  "sprint": 9.1,
+  "weapons": [
+    {"name":"闪电 · 手枪","clip":12,"reserve":-1,"interval":9,"reload":49,"damage":39,"pellets":1,"spread":0,"range":54},
+    {"name":"风暴 · 步枪","clip":30,"reserve":180,"interval":5,"reload":72,"damage":23,"pellets":1,"spread":0.75,"range":48},
+    {"name":"雷鸣 · 霰弹","clip":6,"reserve":42,"interval":29,"reload":21,"damage":18,"pellets":9,"spread":6,"range":22}
+  ],
+  "maps": []
+}

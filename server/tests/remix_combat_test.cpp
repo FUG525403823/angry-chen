@@ -1,0 +1,136 @@
+#include "tiny_test.hpp"
+#include "remix/combat.hpp"
+#include "remix/wire.hpp"
+
+using namespace ac::remix;
+namespace {
+Writer clickPacket(Tick seq, Tick sample, int x = -1) {
+  Writer w(Packet::Input);
+  w.token(9); w.u32(sample); w.u32(1); w.u32(12);
+  w.fixed(30); w.fixed(-12.5f); w.u8(x); w.u8(1); w.u8(Sprint); w.u8(1);
+  w.u32(seq); w.u32(1); w.u32(12); w.u8(1); w.u8(0);
+  w.fixed(15); w.fixed(5); w.u8(0); w.u8(1);
+  return w;
+}
+bool parse(const Writer& w, Inbox& q) {
+  Reader r{w.bytes};
+  Packet k{};
+  return r.header(k) && k == Packet::Input && r.token() == 9 && acceptInput(r, 7, 12, q);
+}
+}  // namespace
+
+AC_TEST(remix_ordered_clicks_and_independent_latest_axis) {
+  Inbox q;
+  AC_CHECK(parse(clickPacket(2, 2), q));
+  AC_CHECK(!q.pop());
+  AC_CHECK(parse(clickPacket(1, 1, 1), q));
+  AC_CHECK_EQ(q.controls.x, -1);
+  AC_CHECK_EQ(q.pop()->seq, 1u);
+  AC_CHECK_EQ(q.pop()->seq, 2u);
+  AC_CHECK(parse(clickPacket(1, 3), q));
+  AC_CHECK(!q.pop());
+  q.idle(23);
+  AC_CHECK_EQ(q.controls.held, 0);
+}
+
+AC_TEST(remix_wire_rejects_partial_extra_wrong_version_before_mutation) {
+  Inbox q;
+  auto w = clickPacket(1, 1);
+  w.bytes.push_back(0);
+  AC_CHECK(!parse(w, q));
+  w.bytes.pop_back();
+  w.bytes[2] = 3;
+  AC_CHECK(!parse(w, q));
+  w.bytes[2] = 4;
+  w.bytes[4] ^= 1;
+  AC_CHECK(!parse(w, q));
+  w.bytes[4] ^= 1;
+  while (!w.bytes.empty()) {
+    w.bytes.pop_back();
+    AC_CHECK(!parse(w, q));
+  }
+  AC_CHECK(!parse(clickPacket(1, 1, 127), q));
+  AC_CHECK(!q.pop());
+  AC_CHECK_EQ(q.controls.frame, 0u);
+}
+
+AC_TEST(remix_100_pistol_taps_repeated_after_loss_are_100_shots) {
+  Fighter p;
+  p.gun = 0;
+  Inbox q;
+  Tick now = 1;
+  for (Tick i = 1; i <= 100; ++i) {
+    if (p.ammo[0] == 0) {
+      AC_CHECK(p.startReload());
+      while (p.reload) p.step(now++, {}, {}, {});
+    }
+    for (int j = 0; j < 10; ++j) {
+      if (j < 3 && !(i % 5 == 0 && j == 0)) AC_CHECK(parse(clickPacket(i, now), q));
+      q.sample({now + 1}, now);
+      while (auto edge = q.pop()) AC_CHECK(p.press(*edge));
+      p.step(now++, {}, {}, {});
+    }
+  }
+  AC_CHECK_EQ(q.ack, 100u);
+  AC_CHECK_EQ(p.shots, 100);
+  AC_CHECK_EQ(p.reserve[0], -1);
+}
+
+AC_TEST(remix_dash_four_metres_cooldown_slide_and_reload_interruption) {
+  Fighter p;
+  Action a{1, 0, 1, Op::Dash, 0, 0, 0, 1, 0};
+  AC_CHECK(p.press(a));
+  for (int t = 1; t <= 10; ++t) p.step(t, {}, {}, {});
+  AC_CHECK(std::abs(p.at.x - 4.f) < .001f && std::abs(p.at.z) < .001f);
+  AC_CHECK(!p.press(a));
+  for (int t = 11; t <= 100; ++t) p.step(t, {}, {}, {});
+  AC_CHECK(p.press(a));
+  const Box wall{{5, 0}, {.1f, 5}, 2, 1};
+  for (int t = 101; t <= 110; ++t) p.step(t, {}, {24, {&wall, 1}}, {});
+  AC_CHECK(p.at.x < 4.6f);
+  p.gun = 2;
+  p.ammo[2] = 0;
+  AC_CHECK(p.startReload());
+  for (int t = 111; t < 111 + kWeapons[2].reload; ++t) p.step(t, {}, {}, {});
+  AC_CHECK(p.reload > 0 && p.ammo[2] == 1);
+  AC_CHECK(p.press({1, 0, 1, Op::Fire}));
+  AC_CHECK(p.step(140, {}, {}, {}));
+  AC_CHECK(p.reload == 0 && p.ammo[2] == 0);
+}
+
+AC_TEST(remix_rewinds_moving_sheep_to_200ms_and_respects_solid_cover) {
+  Sheep sheep;
+  sheep.at = {6, 9};
+  sheep.history.record(90, {0, 9});
+  sheep.history.record(91, {4, 9});
+  Fighter p;
+  p.gun = 0;
+  AC_CHECK(p.press({1, 90, 1, Op::Fire, 0, 0, -5}));
+  const auto hit = p.step(100, {}, {}, {&sheep, 1});
+  AC_CHECK(hit && hit->hits.size() == 1);
+  const int hp = sheep.hp;
+  p.cooldown = 0;
+  AC_CHECK(p.press({2, 80, 1, Op::Fire, 0, 0, -5}));
+  AC_CHECK(p.step(101, {}, {}, {&sheep, 1})->hits.empty());
+  AC_CHECK_EQ(sheep.hp, hp);
+  const Box wall{{0, 5}, {4, .5f}, 2, 1};
+  sheep.at = {0, 9};
+  p.cooldown = 0;
+  AC_CHECK(p.press({3, 105, 1, Op::Fire, 0, 0, -5}));
+  AC_CHECK(p.step(105, {}, {24, {&wall, 1}}, {&sheep, 1})->hits.empty());
+  AC_CHECK_EQ(sheep.hp, hp);
+}
+
+AC_TEST(remix_fury_chains_and_auto_held_has_bounded_rate) {
+  Fighter p;
+  p.rage = 100;
+  AC_CHECK(p.press({1, 0, 1, Op::Rage}));
+  AC_CHECK(!p.press({2, 0, 1, Op::Rage}));
+  Sheep herd[2];
+  herd[0].at = {0, 9}; herd[1].at = {3, 9}; herd[1].id = 1;
+  Controls s{}; s.held = Automatic; s.pitch = -5;
+  AC_CHECK(p.step(1, s, {}, herd)->hits.size() == 2);
+  for (Tick i = 2; i <= 400; ++i) p.step(i, s, {}, herd);
+  AC_CHECK_EQ(p.fury, 0);
+  AC_CHECK(p.shots > 30 && p.shots < 100);
+}

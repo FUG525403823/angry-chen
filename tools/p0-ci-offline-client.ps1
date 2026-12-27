@@ -16,4 +16,10 @@ $report = Get-Content -Raw -LiteralPath (Join-Path $root 'build/scratch/client-b
 if (@($report.tests).Count -ne 2) { throw 'Offline client must execute both targeted production checks' }
 foreach ($test in $report.tests) { if (-not $test.passed) { throw "Offline client failed: $($test.name): $($test.error)" } }
 Write-Output 'OFFLINE CLIENT PASS: compiled production slices and two checks; not Unity acceptance'
-exit 0
+$remix = Join-Path $root 'client/Assets/Scripts/Boot/Remix'
+$exe = Join-Path $root 'build/scratch/client-baseline/RemixCheck.exe'
+$sources = @('Gun.cs','Content.g.cs','InputStream.cs') | ForEach-Object { Join-Path $remix $_ }
+& (Join-Path $RoslynDirectory 'csc.exe') /nologo /warnaserror /langversion:latest /out:$exe $sources (Join-Path $root 'tools/remix-client-check.cs')
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+& $exe
+exit $LASTEXITCODE

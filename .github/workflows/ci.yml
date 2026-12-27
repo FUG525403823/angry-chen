@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: '24'
       - run: node tools/check-docs.mjs
+      - run: node tools/remix-content.mjs --check
       - run: node tools/test-check-assets.mjs
       - run: node tools/p0-ci-test-project.mjs
       - run: node client/tools/test-frame-bench-pair.mjs

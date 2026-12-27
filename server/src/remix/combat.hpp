@@ -1,0 +1,72 @@
+#pragma once
+#include "remix/input.hpp"
+#include <deque>
+#include <vector>
+
+namespace ac::remix {
+
+constexpr int kRewind = kHz / 5;
+struct History {
+  struct Pose { Tick time = 0; Vec at{}; };
+  std::array<Pose, kRewind + 1> samples{};
+  void record(Tick now, Vec at) { samples[now % samples.size()] = {now, at}; }
+  Vec rewind(Tick now, Tick seen, Vec fallback) const {
+    if (seen == 0 || seen >= now) return fallback;
+    const Tick when = now - std::min<Tick>(now - seen, kRewind);
+    const auto& p = samples[when % samples.size()];
+    return p.time == when ? p.at : fallback;
+  }
+};
+enum class Breed { Wool, Ram, Runner, Tank, Spitter, Boss };
+enum class Intent { Chase, Windup, Rush, Dizzy, Cast, Leap };
+struct Sheep {
+  int id = 0;
+  Breed breed = Breed::Wool;
+  Vec at{}, heading{0, -1}, impulse{}, target{};
+  int hp = 80, maxHp = 80;
+  float radius = .64f, speed = 2.4f;
+  int elite = 0, timer = 0, cooldown = 0, slow = 0, burn = 0, mark = 0;
+  int killer = -1, flashes = 0;
+  Intent state = Intent::Chase;
+  History history{};
+  bool boss() const { return breed == Breed::Boss; }
+  float centerY() const { return radius * 1.15f; }
+};
+struct Tuning {
+  float speed = 1, damage = 1, reload = 1, rate = 1, critical = 1.6f;
+  float rageGain = 1, knockback = 1, spread = 1;
+  int dashCooldown = kDashCooldown, dashTicks = kDashTicks, rageTicks = 8 * kHz;
+  int chain = 0, burn = 0, slow = 0, pierce = 0, heal = 0, onDash = 0;
+  std::array<int, 3> capacity{12, 30, 6};
+};
+struct Hit {
+  int id = 0, amount = 0;
+  bool critical = false, killed = false;
+  Vec at{};
+};
+struct Shot {
+  int weapon = 0;
+  Vec start{}, end{};
+  std::vector<Hit> hits;
+};
+struct Fighter {
+  Vec at{}, dashDir{}, force{};
+  float yaw = 0, pitch = 0;
+  int hp = 100, maxHp = 100, shield = 0;
+  int dash = 0, dashLock = 0, immune = 0, rage = 0, fury = 0;
+  int gun = 1, reload = 0, cooldown = 0, shots = 0, hits = 0, damage = 0, kills = 0;
+  std::array<int, 3> ammo{}, reserve{};
+  Tuning tune{};
+  History history{};
+  std::deque<Action> clicks;
+  Fighter();
+  bool startReload();
+  bool press(const Action& action);
+  void walk(const Controls& input, const Arena& arena, float speedScale = 1);
+  std::optional<Shot> step(Tick now, const Controls& input, const Arena& arena,
+                           std::span<Sheep> herd, float speedScale = 1);
+  void hurt(Sheep& sheep, int amount, bool critical, Shot& report);
+ private:
+  Shot shoot(Tick now, const Action& action, const Arena& arena, std::span<Sheep> herd);
+};
+}  // namespace ac::remix
