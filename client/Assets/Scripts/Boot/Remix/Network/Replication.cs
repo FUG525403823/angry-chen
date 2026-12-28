@@ -135,6 +135,7 @@ namespace Ac.Remix
         public int Cooling, Combo, Incident;
         public int Quota, Slain, Progress, Required, Integrity, Score, Carried, Picked, Escorts, PingTime, PingOwner;
         public Point Objective, Ping, Force;
+        public float RecoilYaw, RecoilPitch, Spread;
         public int Hunt,Surge,Frost,Emergency;
         public readonly Player[] Players = { new Player(), new Player(), new Player(), new Player() };
         public readonly int[] StationLock = new int[2];
@@ -180,6 +181,8 @@ namespace Ac.Remix
                 if(p.Present && p.Choice>=3 && Phase!=Phase.Opening) return false;
             }
             Force = r.Pos();
+            RecoilYaw=r.Fixed(); RecoilPitch=r.Fixed(); Spread=r.Fixed();
+            if(Math.Abs(RecoilYaw)>Data.DriftLimit+.01f || RecoilPitch<0 || RecoilPitch>Data.PitchLimit+.01f || Spread<0 || Spread>30) return false;
             Hunt=r.Byte(); Surge=r.Byte(); Frost=r.Byte(); Emergency=r.U16();
             StationLock[0] = r.U16(); StationLock[1] = r.U16();
             PackCount = r.Byte();
@@ -223,11 +226,20 @@ namespace Ac.Remix
             return r.Done;
         }
     }
+    internal struct Pellet
+    {
+        public Point At;
+        public float Height;
+        public bool Solid;
+    }
     internal struct Effect
     {
         public uint Id;
         public Fx Kind;
         public int Slot, Amount, Flags;
         public Point At, Dest;
+        public float Height;
+        public int Count;
+        public Pellet[] Extra;
     }
 }

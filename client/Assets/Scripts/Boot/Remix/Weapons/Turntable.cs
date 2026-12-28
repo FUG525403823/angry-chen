@@ -168,8 +168,9 @@ namespace Ac.Remix
             idleOrbit=manual?0:Mathf.Clamp01(t-released-2)*Mathf.Sin(t*.75f)*9;
             if(actor!=null) actor.Pose(dressed,Time.unscaledDeltaTime,t,true);
             float age=t-shotAt;
-            float kick=melee?0:Mathf.Clamp01(1-age*5);
-            holder.localRotation=Quaternion.Euler(pitch+(actor==null?6:0)-kick*kick*10,yaw+idleOrbit,actor==null?-4:0);
+            float kick=melee || actor!=null?0:Mathf.Clamp01(1-age*5);
+            kick*=Mathf.Sqrt(Data.Weapons[id].Recoil)*.82f;
+            holder.localRotation=Quaternion.Euler(pitch+(actor==null?6:0)-kick*10,yaw+idleOrbit,actor==null?-4:0);
             if(melee && actor==null) {
                 float phase=age/Strike.Duration(strikeStep,false);
                 var rest=new Strike.Pose(V.zero,id==6?At(-32,10,6):At(-34,-12,9));

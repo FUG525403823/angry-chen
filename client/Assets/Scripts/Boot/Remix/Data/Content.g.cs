@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0xf54e93ccu;
+    public const uint Content = 0xffd3922fu;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -35,6 +35,12 @@ internal static class Data {
     public const float CacheRadius = 0.76f;
     public const float CartRadius = 0.91f;
     public const float CartOffset = 0.41f;
+    public const float AimRecoil = 0.72f;
+    public const float BraceStep = 0.0625f;
+    public const float RecoilTaper = 0.074f;
+    public const float PitchLimit = 6.3f;
+    public const float DriftLimit = 1.35f;
+    public const float DriftDegrees = 78.75f;
     public const float Offstage = 5;
     public const float CarouselX = 5;
     public const float CarouselZ = 0;
@@ -56,15 +62,15 @@ internal static class Data {
     public const float BoostWidth = 2;
     public static readonly string[] Difficulties = { "休闲", "普通", "疯狂", "地狱" };
     public static readonly Gun[] Weapons = {
-        new Gun("闪电 · 手枪", 12, -1, 9, 46, 20, 1, 0, 54),
-        new Gun("风暴 · 步枪", 30, 180, 5, 65, 30, 1, 0.58f, 48),
-        new Gun("雷鸣 · 霰弹", 6, 42, 29, 19, 18, 9, 5.7f, 22),
-        new Gun("压阵 · 重机枪", 75, 300, 5, 111, 32, 1, 1.95f, 52),
-        new Gun("掠火 · 短管霰弹枪", 4, 36, 21, 18, 16, 8, 8.4f, 17),
-        new Gun("归刃 · 武士刀", 0, -1, 15, 0, 108, 1, 62, 2.76f),
-        new Gun("破阵 · 重锤", 0, -1, 37, 0, 212, 1, 180, 3.42f),
-        new Gun("长夜 · 狙击枪", 8, 64, 24, 81, 98, 1, 0, 86),
-        new Gun("萤光 · 冲锋枪", 40, 240, 3, 56, 18, 1, 1.3f, 33),
+        new Gun("闪电 · 手枪", 12, -1, 9, 46, 20, 1, 0.57f, 54, 0.32f, 1.46f, 0.28f, 0.67f, 1.92f),
+        new Gun("风暴 · 步枪", 30, 180, 5, 65, 30, 1, 0.76f, 48, 0.34f, 1.23f, 0.31f, 0.5f, 2.65f),
+        new Gun("雷鸣 · 霰弹", 6, 42, 29, 19, 18, 9, 5.7f, 22, 0.76f, 3.52f, 0.38f, 0.87f, 1.1f),
+        new Gun("压阵 · 重机枪", 75, 300, 5, 111, 32, 1, 1.95f, 52, 0.52f, 1.55f, 0.48f, 0.39f, 1.18f),
+        new Gun("掠火 · 短管霰弹枪", 4, 36, 21, 18, 16, 8, 8.4f, 17, 0.82f, 4.13f, 0.59f, 1.1f, 1.45f),
+        new Gun("归刃 · 武士刀", 0, -1, 15, 0, 108, 1, 62, 2.76f, 1, 0, 0, 0, 0),
+        new Gun("破阵 · 重锤", 0, -1, 37, 0, 212, 1, 180, 3.42f, 1, 0, 0, 0, 0),
+        new Gun("长夜 · 狙击枪", 8, 64, 24, 81, 98, 1, 2.96f, 86, 0.062f, 3.78f, 0.29f, 0.75f, 1.36f),
+        new Gun("萤光 · 冲锋枪", 40, 240, 3, 56, 18, 1, 1.3f, 33, 0.51f, 0.81f, 0.38f, 0.41f, 2.84f),
     };
     public static readonly string[][] Roles = {
         new[] { "陈sir", "男", "全能突击", "快速切枪", "保留弹药换弹更快，适合切换武器应对突袭。", "初始角色" },

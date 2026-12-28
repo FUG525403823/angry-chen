@@ -260,8 +260,18 @@ namespace Ac.Remix
                 int count = r.Byte();
                 if (count > effects.Length) return;
                 for (int i = 0; i < count; i++)
-                    effects[i] = new Effect { Id = r.U32(), Kind = (Fx)r.Byte(), Slot = r.Byte(), Amount = (int)r.U32(),
-                        Flags = r.Byte(), At = r.Pos(), Dest = r.Pos() };
+                {
+                    ref var e = ref effects[i];
+                    e.Id=r.U32(); e.Kind=(Fx)r.Byte(); e.Slot=r.Byte(); e.Amount=(int)r.U32();
+                    e.Flags=r.Byte(); e.At=r.Pos(); e.Dest=r.Pos(); e.Count=0;
+                    if(e.Kind!=Fx.Shot) continue;
+                    e.Height=r.U16()/32f;
+                    e.Count=r.Byte();
+                    if((uint)e.Amount>=Data.Weapons.Length || e.Count>8 || e.Count+1!=Data.Weapons[e.Amount].Pellets) return;
+                    if(e.Count>0 && e.Extra==null) e.Extra=new Pellet[8];
+                    for(int j=0;j<e.Count;++j)
+                        e.Extra[j]=new Pellet { At=r.Pos(), Height=r.U16()/32f, Solid=r.Byte()!=0 };
+                }
                 if (!r.Done) return;
                 for (int i = 0; i < count; i++)
                 {

@@ -10,7 +10,7 @@ assert.equal(d.protocol, 4);
 assert.equal(d.hz, 50);
 assert.equal(d.weapons.length, 9);
 assert.equal(d.roles.length, 4);
-const fields = ['clip', 'reserve', 'interval', 'reload', 'damage', 'pellets', 'spread', 'range'];
+const fields = ['clip', 'reserve', 'interval', 'reload', 'damage', 'pellets', 'spread', 'range', 'aimScale', 'recoil', 'drift', 'bloom', 'maxBloom'];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const literal = v => {
   assert(Number.isFinite(v));
@@ -26,7 +26,8 @@ for (const key of nums) {
   cpp += 'inline constexpr '+type+' k'+tail;
   cs += '    public const '+type+' '+tail;
 }
-for (const [key,value] of Object.entries(d.collision)) {
+assert(d.ballistics.braceStep * 12 < 1 && d.ballistics.recoilTaper * d.ballistics.pitchLimit < 1);
+for (const [key,value] of Object.entries({...d.collision,...d.ballistics})) {
   assert(Number.isFinite(value) && value>0);
   cpp += 'inline constexpr float k'+cap(key)+' = '+literal(value)+';\n';
   cs += '    public const float '+cap(key)+' = '+literal(value)+';\n';
@@ -48,10 +49,13 @@ for (const t of d.difficulties) {
   cpp += '  {'+[t.health,t.speed,t.damage].map(literal).join(', ')+'},\n';
 }
 cpp += '}};\n';
-cpp += 'struct Weapon { int clip, reserve, interval, reload, damage, pellets; float spread, range; };\ninline constexpr std::array<Weapon, 9> kWeapons{{\n';
+cpp += 'struct Weapon { int clip, reserve, interval, reload, damage, pellets; float spread, range, aimScale, recoil, drift, bloom, maxBloom; };\ninline constexpr std::array<Weapon, 9> kWeapons{{\n';
 cs += '    public static readonly Gun[] Weapons = {\n';
 for (const w of d.weapons) {
   assert(w.interval > 0 && w.pellets > 0 && (w.clip > 0 ? w.reload > 0 : w.reserve === -1 && w.reload === 0));
+  assert(Number.isInteger(w.pellets) && w.pellets <= 9 && w.aimScale > 0 && w.aimScale <= 1);
+  assert(w.spread > 0 && w.maxBloom >= w.bloom && w.drift >= 0);
+  assert(w.clip ? w.recoil > 0 && w.bloom > 0 : w.recoil === 0 && w.bloom === 0);
   const row = fields.map(k => literal(w[k])).join(', ');
   cpp += '  {'+row+'},\n';
   cs += '        new Gun('+JSON.stringify(w.name)+', '+row+'),\n';

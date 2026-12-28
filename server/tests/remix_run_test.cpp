@@ -248,12 +248,16 @@ AC_TEST(remix_maximum_datagrams_fit_and_charge_stuns_on_cover) {
   Run r = team(4);
   for (auto& p : r.players) p.name = "123456789012345678901234";
   for(int i=0;i<36;++i) r.spawn(Breed::Tank,{0,4});
-  for(int i=0;i<80;++i) r.event(Fx::Shot, 1, {0,5});
+  for(int i=0;i<80;++i) {
+    r.event(Fx::Shot, 1, {0,5}, {0,10}, 2);
+    r.events.back().pattern.count = 8;
+  }
   r.hazards.resize(28);
   r.packs.resize(kMaxPacks);
   AC_CHECK(statePacket(r,5,0).bytes.size() <= kMaxDatagram);
   AC_CHECK(herdPacket(r,5).bytes.size() <= kMaxDatagram);
-  AC_CHECK(eventPacket(r,5).bytes.size() <= kMaxDatagram);
+  const auto effects = eventPacket(r,5);
+  AC_CHECK(effects.bytes.size() + 40 <= kMaxDatagram && effects.bytes.size() > 1000);
   auto& ram = r.herd[0];
   ram.at = {-11,-11.4f}; ram.state = Intent::Rush; ram.heading = {0,1};
   r.attack(ram,0);

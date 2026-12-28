@@ -37,6 +37,10 @@
     ["宿三", "男", "近战反击", "冲撞弹反", "三段连斩，重锤震地。近战击杀回复 5 点生命。", "首次参与成功破盾", 0, 5, 6],
     ["莉掩邱", "女", "精准狙击", "弱点标记", "生命 80，弱点倍率 2.2。瞄准命中后标记敌人，部位伤害更高。", "首次胜利", 0, 7, 8]
   ],
+  "ballistics": {
+    "aimRecoil": 0.72, "braceStep": 0.0625, "recoilTaper": 0.074,
+    "pitchLimit": 6.3, "driftLimit": 1.35, "driftDegrees": 78.75
+  },
   "weapons": [
     {
       "name": "闪电 · 手枪",
@@ -46,7 +50,12 @@
       "reload": 46,
       "damage": 20,
       "pellets": 1,
-      "spread": 0,
+      "spread": 0.57,
+      "aimScale": 0.32,
+      "recoil": 1.46,
+      "drift": 0.28,
+      "bloom": 0.67,
+      "maxBloom": 1.92,
       "range": 54
     },
     {
@@ -57,7 +66,12 @@
       "reload": 65,
       "damage": 30,
       "pellets": 1,
-      "spread": 0.58,
+      "spread": 0.76,
+      "aimScale": 0.34,
+      "recoil": 1.23,
+      "drift": 0.31,
+      "bloom": 0.5,
+      "maxBloom": 2.65,
       "range": 48
     },
     {
@@ -69,14 +83,19 @@
       "damage": 18,
       "pellets": 9,
       "spread": 5.7,
+      "aimScale": 0.76,
+      "recoil": 3.52,
+      "drift": 0.38,
+      "bloom": 0.87,
+      "maxBloom": 1.1,
       "range": 22
     },
-    {"name": "压阵 · 重机枪", "clip": 75, "reserve": 300, "interval": 5, "reload": 111, "damage": 32, "pellets": 1, "spread": 1.95, "range": 52},
-    {"name": "掠火 · 短管霰弹枪", "clip": 4, "reserve": 36, "interval": 21, "reload": 18, "damage": 16, "pellets": 8, "spread": 8.4, "range": 17},
-    {"name": "归刃 · 武士刀", "clip": 0, "reserve": -1, "interval": 15, "reload": 0, "damage": 108, "pellets": 1, "spread": 62, "range": 2.76},
-    {"name": "破阵 · 重锤", "clip": 0, "reserve": -1, "interval": 37, "reload": 0, "damage": 212, "pellets": 1, "spread": 180, "range": 3.42},
-    {"name": "长夜 · 狙击枪", "clip": 8, "reserve": 64, "interval": 24, "reload": 81, "damage": 98, "pellets": 1, "spread": 0, "range": 86},
-    {"name": "萤光 · 冲锋枪", "clip": 40, "reserve": 240, "interval": 3, "reload": 56, "damage": 18, "pellets": 1, "spread": 1.3, "range": 33}
+    {"name": "压阵 · 重机枪", "clip": 75, "reserve": 300, "interval": 5, "reload": 111, "damage": 32, "pellets": 1, "spread": 1.95, "aimScale": 0.52, "recoil": 1.55, "drift": 0.48, "bloom": 0.39, "maxBloom": 1.18, "range": 52},
+    {"name": "掠火 · 短管霰弹枪", "clip": 4, "reserve": 36, "interval": 21, "reload": 18, "damage": 16, "pellets": 8, "spread": 8.4, "aimScale": 0.82, "recoil": 4.13, "drift": 0.59, "bloom": 1.1, "maxBloom": 1.45, "range": 17},
+    {"name": "归刃 · 武士刀", "clip": 0, "reserve": -1, "interval": 15, "reload": 0, "damage": 108, "pellets": 1, "spread": 62, "aimScale": 1, "recoil": 0, "drift": 0, "bloom": 0, "maxBloom": 0, "range": 2.76},
+    {"name": "破阵 · 重锤", "clip": 0, "reserve": -1, "interval": 37, "reload": 0, "damage": 212, "pellets": 1, "spread": 180, "aimScale": 1, "recoil": 0, "drift": 0, "bloom": 0, "maxBloom": 0, "range": 3.42},
+    {"name": "长夜 · 狙击枪", "clip": 8, "reserve": 64, "interval": 24, "reload": 81, "damage": 98, "pellets": 1, "spread": 2.96, "aimScale": 0.062, "recoil": 3.78, "drift": 0.29, "bloom": 0.75, "maxBloom": 1.36, "range": 86},
+    {"name": "萤光 · 冲锋枪", "clip": 40, "reserve": 240, "interval": 3, "reload": 56, "damage": 18, "pellets": 1, "spread": 1.3, "aimScale": 0.51, "recoil": 0.81, "drift": 0.38, "bloom": 0.41, "maxBloom": 2.84, "range": 33}
   ],
   "bossShapes": [
     [1.68, 1.76, 1.26, 1.42, 2.03, 0.98, 1.78, 2.49, 2.16, 3.14, 0.63],

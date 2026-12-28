@@ -127,14 +127,14 @@ AC_TEST(remix_first_trace_retains_ground_cover_and_empty_sky_height) {
   AC_CHECK(p.press({1, 0, 1, Op::Fire, 0, 0, -45}));
   const auto ground = p.step(1, {}, {}, {});
   AC_CHECK(ground && std::abs(ground->endHeight) < .01f && std::abs(ground->end.z-1.55f) < .01f);
-  p.cooldown = 0;
+  for (Tick t = 2; t <= 25; ++t) p.step(t, {}, {}, {});
   const Box wall{{0, 5}, {4, .5f}, 2, 1};
   AC_CHECK(p.press({2, 0, 1, Op::Fire, 0, 0, 0}));
-  const auto cover = p.step(2, {}, {24, {&wall, 1}}, {});
+  const auto cover = p.step(26, {}, {24, {&wall, 1}}, {});
   AC_CHECK(cover && std::abs(cover->endHeight - 1.55f) < .01f && std::abs(cover->end.z - 4.5f) < .01f);
-  p.cooldown = 0;
+  for (Tick t = 27; t <= 50; ++t) p.step(t, {}, {}, {});
   AC_CHECK(p.press({3, 0, 1, Op::Fire, 0, 0, 40}));
-  const auto sky = p.step(3, {}, {}, {});
+  const auto sky = p.step(51, {}, {}, {});
   AC_CHECK(sky && sky->endHeight < 0.f);
 }
 
@@ -150,4 +150,68 @@ AC_TEST(remix_fury_chains_and_auto_held_has_bounded_rate) {
   for (Tick i = 2; i <= 400; ++i) p.step(i, s, {}, herd);
   AC_CHECK_EQ(p.fury, 0);
   AC_CHECK(p.shots > 30 && p.shots < 100);
+}
+
+AC_TEST(remix_rifle_pattern_recoil_control_and_recovery) {
+  Fighter hip, braced;
+  Controls shoot{}, aim{};
+  shoot.held = Automatic;
+  aim.held = Automatic | Aim;
+  const Box wall{{0, 12}, {10, .05f}, 10, 1};
+  const Arena range{24, {&wall, 1}};
+  const float resting = hip.cone();
+  float left = 0, right = 0, high = 0, controlled = 0;
+  for (Tick t = 1; t <= 51; ++t) {
+    aim.pitch = -braced.recoil.pitch;
+    aim.yaw = -braced.recoil.yaw;
+    auto a = hip.step(t, shoot, range, {});
+    auto b = braced.step(t, aim, range, {});
+    AC_CHECK(bool(a) == bool(b));
+    if (!a) continue;
+    if (t == 1) {
+      AC_CHECK(std::abs(b->end.x) < .001f && std::abs(b->endHeight - 1.55f) < .001f);
+      AC_CHECK(hip.recoil.pitch > 1 && hip.cone() > resting);
+    }
+    left = std::min(left, a->end.x);
+    right = std::max(right, a->end.x);
+    high = std::max(high, a->endHeight);
+    controlled = std::max(controlled, std::abs(b->endHeight - 1.55f));
+  }
+  AC_CHECK(left < -.1f && right > .1f && high > 2.3f && controlled < .35f);
+  AC_CHECK(hip.recoil.pitch > 3 && braced.recoil.pitch < hip.recoil.pitch);
+  AC_CHECK(hip.cone() > 3 * resting && braced.cone() < hip.cone());
+  AC_CHECK(braced.press({1, 0, 1, Op::Switch, 0}));
+  AC_CHECK(!braced.recoil.pitch && !braced.recoil.yaw && !braced.recoil.bloom);
+  for (Tick t = 52; t <= 76; ++t) hip.step(t, {}, range, {});
+  AC_CHECK(!hip.recoil.pitch && !hip.recoil.yaw && hip.cone() == resting);
+  Controls moving{}; moving.x = 1;
+  hip.step(77, moving, range, {});
+  const float walking = hip.cone();
+  moving.held = Sprint;
+  hip.step(78, moving, range, {});
+  AC_CHECK(hip.cone() > walking && walking > resting);
+}
+
+AC_TEST(remix_shotgun_one_impulse_and_machine_gun_bracing) {
+  Fighter shotgun, heavy;
+  shotgun.gun = 2;
+  AC_CHECK(shotgun.press({1, 0, 1, Op::Fire}));
+  auto shot = shotgun.step(1, {}, {}, {});
+  AC_CHECK(shot && shot->pattern.count == 8 && shotgun.shots == 1);
+  AC_CHECK(shotgun.ammo[2] == 5 && shotgun.recoil.pitch == kWeapons[2].recoil);
+  float lo = 0, hi = 0;
+  for (const auto& pellet : shot->pattern.extra) {
+    lo = std::min(lo, pellet.at.x);
+    hi = std::max(hi, pellet.at.x);
+  }
+  AC_CHECK(lo < -.5f && hi > .5f);
+  heavy.choose(1);
+  const float initial = heavy.cone();
+  Controls held{}; held.held = Automatic;
+  float peak = 0;
+  for (Tick t = 1; t <= 106; ++t) {
+    heavy.step(t, held, {}, {});
+    peak = std::max(peak, heavy.recoil.pitch);
+  }
+  AC_CHECK(heavy.sustained == 12 && heavy.cone() < initial && heavy.recoil.pitch < peak);
 }

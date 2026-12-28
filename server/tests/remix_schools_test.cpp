@@ -15,7 +15,9 @@ void specialize(Run& r) {
     if(kCardSchool[i]==r.players[0].build.primary) r.apply(0,i);
 }
 void attack(Run& r) {
+  // Compare the same body hit at each tier without advancing build timers.
   r.players[0].body.cooldown=0;
+  r.players[0].body.recoil={};
   r.action(0,{1,0,r.epoch,Op::Fire,0,0,-6.8f});
   r.playerStep(0);
 }

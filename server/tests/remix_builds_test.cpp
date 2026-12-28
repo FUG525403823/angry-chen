@@ -19,7 +19,8 @@ Sheep dummy(int id, Vec at, int hp = 400) {
 }
 int shot(Run& r, int held = 0) {
   auto& f = r.players[0].body;
-  f.cooldown = 0;
+  // Isolate the per-card damage at a fixed body point between taps.
+  f.cooldown = 0; f.recoil = {};
   f.press({1,0,r.epoch,Op::Fire,0,0,-5});
   Controls input; input.held = held;
   auto report = f.step(++r.now, input, {}, r.herd);
@@ -278,7 +279,7 @@ AC_TEST(remix_third_weak_kill_returns_half_a_primary_magazine_without_touching_p
   f.gun=0;
   for (int i=0;i<3;++i) {
     r.herd={dummy(i+1,{0,9},17)};
-    f.cooldown=0;
+    for (int tick=0; tick<kHz/2; ++tick) f.step(++r.now, {}, {}, {});
     f.press({1,0,r.epoch,Op::Fire,0,0,-2});
     r.playerStep(0);
     AC_CHECK_EQ(f.reserve[1],i==2?195:180);

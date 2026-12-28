@@ -16,7 +16,6 @@ namespace Ac.Remix
         public int ShellCount => brass.Count;
         public bool Firing => flash.gameObject.activeSelf;
         public float LoadFraction => loader.Fraction;
-        public float Bloom => recoil*11+spring*4;
         public bool Inspecting => inspect>0;
         readonly Transform[] gun=new Transform[3], slide=new Transform[3], feed=new Transform[3],
                              support=new Transform[3], grip=new Transform[3], mechanic=new Transform[3],
@@ -95,10 +94,11 @@ namespace Ac.Remix
                 BeginStrike(p,predicted);
                 return;
             }
-            recoil=1;pump=1;spring=Mathf.Min(spring+.6f,1.0f);inspect=0;sprint=0;
+            recoil=pump=spring=1;inspect=0;sprint=0;
             if(active<0) return;
             ejectedGun=active;ejectAt=activeId==7?.26f:active==2 && activeId!=8?.146f:.025f;
-            slideRoll=active==0?-2.2f:active==2?3.6f:Mathf.Sin(brass.Count*2.7f)*1.25f;
+            int round=p.Shots+(predicted?1:0);
+            slideRoll=Mathf.Sin((round%32)*(Data.DriftDegrees*Mathf.Deg2Rad))*Data.Weapons[p.Weapon].Drift*6;
         }
         static float Ease(float v) => Mathf.SmoothStep(0,1,Mathf.Clamp01(v));
         void Forearm(Transform sleeve,V joint,V elbow,bool left)
@@ -127,7 +127,7 @@ namespace Ac.Remix
                 Rig(g,p.Skin,mod,p.Role);active=g; activeId=p.Weapon;
                 slash=parryPose=miss=0;slashStep=0;bladeLight?.Hide();
                 for(int i=0;i<3;++i) if(gun[i]) gun[i].gameObject.SetActive(i==g);
-                lower=1;loader=default;inspect=recoil=pump=0;
+                lower=1;loader=default;inspect=recoil=pump=spring=ads=0;
             }
             if(p.Hp<=0) slash=0;
             if(p.Hp<=0 || p.Reload>0 || p.Dash>0 || p.Parry>0 || p.Stagger>0 ||
@@ -158,20 +158,24 @@ namespace Ac.Remix
             bob=Mathf.Lerp(bob,pose.X!=0 || pose.Z!=0 ? 1:0,dt*10);
             lean=Mathf.Lerp(lean,pose.X,dt*9);
             sway=Mathf.SmoothDamp(sway,Mathf.Clamp(Input.GetAxisRaw("Mouse X"),-4,4),ref swaySpeed,.11f);
-            float f=1-focus, kick=recoil*(p.Weapon==7?1.83f:p.Weapon==8?.76f:
-                p.Weapon==3?1.32f-.047f*p.Sustained:rig==2?1.55f:g==0?.86f:1.08f);
+            float f=1-focus;
+            // The receiver drives into the shoulder first. The muzzle peaks
+            // slightly later, crosses its rest angle and settles into the grip.
+            float weight=Mathf.Sqrt(Data.Weapons[p.Weapon].Recoil)*(1-.039f*p.Sustained);
+            float retreat=weight*spring*spring*(1-.48f*focus);
+            float kick=weight*spring*Mathf.Sin((.19f+(1-spring)*1.49f)*Mathf.PI)*(1-.73f*focus);
             float gait=Mathf.Sin(time*11)*bob*f;
             float run=Ease(sprint);
             float stride=run*Mathf.Sin(time*14);
             float idle=(Mathf.Sin(time*2.1f)*.0021f+Mathf.Abs(gait)*.006f)*f;
             V hip=g==0?At(.165f,-.165f,.432f):At(.222f,-.181f,.448f);
             V pos=V.Lerp(hip,At(0,g==0?-.084f:p.Weapon==7?-.106f:p.Weapon==3?-.104f:p.Weapon==8?-.091f:g==1?-.096f:-.071f,.367f),focus);
-            var offset=At(gait*.007f+reload*.035f-sway*.003f*f,
-                idle+kick*.009f-Ease(lower)*.24f+reload*(g==0?.097f:.056f),
-                -kick*.026f-spring*.018f+reload*(g==0?.1f:.016f));
+            var offset=At(gait*.007f+reload*.035f-sway*.003f*f+slideRoll*retreat*.002f,
+                idle+kick*.015f-Ease(lower)*.24f+reload*(g==0?.097f:.056f),
+                -retreat*.057f+reload*(g==0?.1f:.016f));
             hands.localPosition=pos+offset+At(.035f*run+.017f*stride,-.05f*run+.014f*Mathf.Abs(stride),.02f*run);
-            hands.localRotation=Quaternion.Euler(3.2f*f-kick*5.2f-reload*17+Ease(lower)*27+run*13+stride*2,
-                (-9-sway*.77f)*f+reload*22-run*23,(-4-gait*1.6f-lean*2.2f)*f-reload*49+run*14+slideRoll*kick*f);
+            hands.localRotation=Quaternion.Euler(3.2f*f-kick*8.2f-reload*17+Ease(lower)*27+run*13+stride*2,
+                (-9-sway*.77f)*f+reload*22-run*23+slideRoll*kick*.43f,(-4-gait*1.6f-lean*2.2f)*f-reload*49+run*14+slideRoll*kick*f);
             brass.Step(dt);
             if(ejectAt>=0 && (ejectAt-=dt)<=0) {
                 if(ejectedGun==active) brass.Eject(hands,rig);
@@ -192,7 +196,7 @@ namespace Ac.Remix
                     At(-.184f-.091f*reload,-.438f,.042f),At(.294f,-.467f,.021f));
             recoil=Mathf.MoveTowards(recoil,0,dt*(rig==2?6:p.Weapon==8?16:10));
             pump=Mathf.MoveTowards(pump,0,dt*2.56f);
-            spring=Mathf.MoveTowards(spring,0,dt*6.2f);
+            spring=Mathf.MoveTowards(spring,0,dt*(p.Weapon==8?9.8f:rig==2 || p.Weapon==7?3.65f:g==0?4.75f:6.45f));
         }
     }
 }

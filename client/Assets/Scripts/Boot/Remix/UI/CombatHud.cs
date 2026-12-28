@@ -261,8 +261,16 @@ namespace Ac.Remix
             if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 "+game.Key(Bind.Use)+" 自救":"等待救援";
             flash.color=Alpha(Coral,Mathf.Clamp01(p.LastHit/18f)*.22f);
             bool sight=p.Hp>0 && !game.Inspecting;
-            scope.SetActive(sight && p.Weapon==7 && (game.Pose.Held&Held.Aim)!=0 && p.Reload==0 && !s.Carrying);
+            bool aiming=(game.Pose.Held&Held.Aim)!=0 && p.Reload==0 && !s.Carrying;
+            bool scoped=p.Weapon==7 && aiming;
+            scope.SetActive(sight && scoped);
             centerDot.SetActive(sight);
+            // Project the authoritative half-angle into this canvas. Keep a
+            // small open gap even when a rested first shot is perfectly true.
+            float halfHeight=Root.parent is RectTransform canvas?canvas.rect.height*.5f:450;
+            float radius=halfHeight*Mathf.Tan(game.AimSpread*Mathf.Deg2Rad)/
+                Mathf.Tan(.5f*view.fieldOfView*Mathf.Deg2Rad);
+            float gap=p.Melee || s.Carrying?16:Mathf.Max(aiming?11:13,radius+7.5f);
             for(int i=0;i<4;++i)
             {
                 var ally=s.Players[i];
@@ -281,9 +289,8 @@ namespace Ac.Remix
                     }
                 }
                 marker[i].gameObject.SetActive(since<.14f);
-                bool aiming=(game.Pose.Held&Held.Aim)!=0 && p.Reload==0;
-                reticle[i].gameObject.SetActive(!aiming && sight);
-                reticle[i].anchoredPosition=new Vector2(0,(p.ShellLoad?24:p.Weapon==3?26-p.Sustained:16)+game.AimSpread);
+                reticle[i].gameObject.SetActive(!scoped && sight);
+                reticle[i].anchoredPosition=new Vector2(0,gap);
             }
             if(p.Revive>0) hint="救援   "+(p.Revive*100/p.RescueTicks)+"%";
             if(s.Mode==Mode.Endless) {

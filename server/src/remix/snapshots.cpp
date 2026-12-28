@@ -77,6 +77,8 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u8(r.carried); w.u8(r.picked); w.u8(r.escorts); w.u16(r.pingTime); w.u8(r.pingOwner); w.pos(r.ping);
   for (const auto& p : r.players) member(w, p);
   w.pos(self.body.force);
+  const auto& recoil = self.body.recoil;
+  w.fixed(recoil.yaw); w.fixed(recoil.pitch); w.fixed(self.body.cone());
   const auto& build=self.build;
   w.u8(build.hunt); w.u8(build.surge); w.u8(build.frost); w.u16(build.emergency);
   for (int cooldown : r.players[slot].stationLock) w.u16(cooldown);
@@ -109,12 +111,30 @@ Writer herdPacket(const Run& r, Token key) {
 Writer eventPacket(const Run& r, Token key) {
   auto w = header(Packet::Effects, r, key);
   auto start = r.events.size();
-  while (start && r.events.size() - start < 46 && r.events[start-1].tick + 14 >= r.now) --start;
+  // Keep whole shots and the newest events. Leave space for the 40 byte
+  // online wrapper, even for overlapping four-player shotgun volleys.
+  std::size_t bytes = w.bytes.size() + 1;
+  while (start && r.events.size() - start < 46 && r.events[start-1].tick + 14 >= r.now) {
+    const auto& e = r.events[start-1];
+    bytes += 19;
+    if (e.kind == Fx::Shot) bytes += 3 + 7 * static_cast<std::size_t>(e.pattern.count);
+    if (bytes > kMaxDatagram - 40) break;
+    --start;
+  }
   w.u8(static_cast<int>(r.events.size() - start));
   for (; start < r.events.size(); ++start) {
     const auto& e = r.events[start];
     w.u32(e.id); w.u8(static_cast<int>(e.kind)); w.u8(e.slot); w.u32(e.amount); w.u8(e.flags);
     w.pos(e.at); w.pos(e.dest);
+    if (e.kind == Fx::Shot) {
+      auto height = [&](float y) { w.u16(static_cast<int>(std::lround(y * 32.f))); };
+      height(e.pattern.height);
+      w.u8(e.pattern.count);
+      for (int i = 0; i < e.pattern.count; ++i) {
+        const auto& extra = e.pattern.extra[i];
+        w.pos(extra.at); height(extra.height); w.u8(extra.solid);
+      }
+    }
   }
   return w;
 }

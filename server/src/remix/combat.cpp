@@ -10,9 +10,46 @@ int scaled(int base, float scale) {
 void reduce(int& ticks) { if (ticks > 0) --ticks; }
 }  // namespace
 
+void Recoil::settle(const Controls& input, bool dashing) {
+  const bool moving = input.x != 0 || input.z != 0;
+  motion = dashing ? 2.1f : !moving ? 0.f : (input.held & Aim) ? .48f :
+           (input.held & Sprint) ? 1.48f : .72f;
+  // A brief impulse plateau also makes a single tap visible at 25 Hz.
+  if (quiet < 24) ++quiet;
+  if (quiet <= 2) return;
+  const float decay = quiet <= 6 ? .93f : .76f;
+  pitch *= decay;
+  yaw *= decay;
+  bloom *= quiet <= 6 ? .965f : .79f;
+  if (pitch < .014f || quiet == 24) pitch = 0;
+  if (std::abs(yaw) < .008f || quiet == 24) yaw = 0;
+  if (bloom < .018f || quiet == 24) bloom = 0;
+}
+
+void Recoil::kick(const Weapon& weapon, int round, bool aimed, int sustained) {
+  const float grip = (aimed ? kAimRecoil : 1.f) * (1.f - kBraceStep * static_cast<float>(sustained));
+  const float lateral = std::sin(static_cast<float>(round % 32) * (kDriftDegrees * kRad));
+  pitch = std::min(kPitchLimit, pitch + weapon.recoil * grip * (1.f - kRecoilTaper * pitch));
+  yaw = std::clamp(yaw + weapon.drift * grip * lateral, -kDriftLimit, kDriftLimit);
+  bloom = std::min(weapon.maxBloom, bloom + weapon.bloom);
+  quiet = 0;
+}
+
+float Fighter::cone() const {
+  if (melee() || hp <= 0) return 0;
+  const int id = weaponId(gun);
+  const auto& w = spec(gun);
+  if (recoil.bloom == 0 && recoil.motion == 0 && (id == 0 || (aimed && (id == 1 || id == 7)))) return 0;
+  const float brace = 1.f - kBraceStep * static_cast<float>(sustained);
+  const float aim = aimed ? w.aimScale * (tune.focus ? .5f : 1.f) : 1.f;
+  const float motion = recoil.motion * (shellLoad() ? .21f : 1.f);
+  return (w.spread * (1.f + motion) + recoil.bloom) * brace * tune.spread * tune.dispersion[gun] * aim;
+}
+
 Fighter::Fighter() { choose(0); }
 
 void Fighter::choose(int id) {
+  recoil = {};
   role = std::clamp(id, 0, 3);
   if (role == 1) { maxHp = hp = 135; tune.speed *= .9f; }
   if (role == 3) { maxHp = hp = 80; tune.critical = 2.2f; partDamage = 1.25f; }
@@ -46,6 +83,7 @@ bool Fighter::press(const Action& a) {
     case Op::Switch:
       if (a.value < 0 || a.value >= 3 || gun == a.value) return false;
       gun = a.value;
+      recoil = {};
       reload = 0;
       clicks.clear();
       switched = true;
@@ -92,7 +130,8 @@ void Fighter::walk(const Controls& c, const Arena& arena, float speedScale) {
 
 std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& arena,
                                   std::span<Sheep> herd, float speedScale) {
-  if (hp <= 0) { clicks.clear(); return {}; }
+  if (hp <= 0) { clicks.clear(); recoil = {}; return {}; }
+  recoil.settle(input, dash > 0);
   walk(input, arena, speedScale);
   history.record(now, at, height);
   reduce(cooldown);
@@ -128,8 +167,11 @@ std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& 
   cooldown = scaled(spec(gun).interval, tune.rate * tune.interval[gun] * (fury > 0 ? .69f : 1.f));
   if (melee()) return swing(now, a, arena, herd);
   --ammo[gun];
-  if (role == 1) { sustained = std::min(12, sustained+1); streakTime = 15; }
-  return shoot(now, a, arena, herd);
+  auto shot = shoot(now, a, arena, herd);
+  // Use the pre-shot aim for the entire pattern. Kick belongs to the next round.
+  recoil.kick(spec(gun), shots, aimed, sustained);
+  if (weaponId(gun) == 3) { sustained = std::min(12, sustained+1); streakTime = 15; }
+  return shot;
 }
 
 void Fighter::reward() {
@@ -185,15 +227,25 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
   if (tune.opening && ammo[gun] + 1 == tune.capacity[gun]) power *= 1.8f;
   if (tune.switchPower && switched) power *= 1.65f;
   switched = false;
-  Shot report{weaponId(gun), origin, origin + forward(a.yaw) * weapon.range, {}};
+  const Vec axis = forward(a.yaw + recoil.yaw);
+  const float elevation = std::clamp(a.pitch + recoil.pitch, -85.f, 85.f) * kRad;
+  const float up = std::sin(elevation), flat = std::cos(elevation);
+  const float coneRadius = std::tan(cone() * kRad);
+  Shot report{weaponId(gun), origin, origin + axis * weapon.range, {}};
+  // Reproducible disk samples around the actual sight line, including at
+  // steep elevations. Rotate the whole shotgun pattern on each trigger pull.
+  const unsigned seed = static_cast<unsigned>(shots) + 17u * static_cast<unsigned>(owner + 1);
+  const float turn = static_cast<float>((seed * 13751u) % 36000u) * .01f * kRad;
   for (int i = 0; i < weapon.pellets; ++i) {
-    // One pellet through the reticle, eight around it. Repeatable for replays.
-    const float arc = static_cast<float>(i) * .78539816f + static_cast<float>(shots % 7) * .16f;
-    const float stability = 1.f - .0625f * static_cast<float>(sustained);
-    const float spread = weapon.spread * stability * tune.spread * tune.dispersion[gun] *
-                         (focus ? .5f : 1.f) * (i == 0 ? (automatic() ? .43f : 0.f) : 1.f);
-    const Vec dir = forward(a.yaw + std::sin(arc) * spread);
-    const float slope = std::tan(std::clamp(a.pitch + std::cos(arc) * spread, -85.f, 85.f) * kRad);
+    const float arc = turn + static_cast<float>(i) * 2.39996323f;
+    const float area = weapon.pellets == 1 ? (static_cast<float>((seed * 37u) % 101u) + .5f) / 101.f :
+                       static_cast<float>(i) / static_cast<float>(weapon.pellets - 1);
+    const float radial = coneRadius * std::sqrt(area);
+    const float dx = std::sin(arc) * radial, dy = std::cos(arc) * radial;
+    const Vec plane = axis * (flat - up * dy) + axis.right() * dx;
+    const float horizontal = plane.len();
+    const Vec dir = horizontal < .0001f ? axis : plane * (1.f / horizontal);
+    const float slope = std::clamp((up + flat * dy) / std::max(.0001f, horizontal), -11.43f, 11.43f);
     float stop = arena.trace(origin, dir, weapon.range, eye, slope);
     if (slope < 0) stop = std::min(stop, -eye / slope);
     float after = -.001f;
@@ -238,9 +290,15 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         victim = &s;
         crit = above > s.radius * .36f || s.state == Intent::Dizzy || s.mark > 0;
       }
-      if (i == 0 && penetration == 0) {
-        report.end = origin + dir * nearest;
-        if (nearest < weapon.range) report.endHeight = std::max(0.f, eye + slope * nearest);
+      if (penetration == 0) {
+        const Impact impact{origin + dir * nearest, std::max(0.f, eye + slope * nearest), nearest < weapon.range};
+        if (i == 0) {
+          report.end = impact.at;
+          report.pattern.height = impact.height;
+          if (impact.solid) report.endHeight = impact.height;
+        } else {
+          report.pattern.extra[report.pattern.count++] = impact;
+        }
       }
       if (!victim) break;
       after = nearest;

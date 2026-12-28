@@ -18,6 +18,7 @@ struct Event {
   Fx kind{};
   int slot = 0, amount = 0, flags = 0;
   Vec at{}, dest{};
+  ShotPattern pattern{};
 };
 enum School { Hunt, Surge, Frost, Aid };
 struct Build {

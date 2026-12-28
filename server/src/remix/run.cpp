@@ -171,6 +171,8 @@ void Run::load() {
     f.combo = f.comboTime = f.streakTime = f.sustained = 0;
     f.cooldown = f.dash = f.dashLock = f.reload = f.fury = 0;
     f.force = {};
+    f.recoil = {};
+    f.aimed = false;
     f.air = 0; f.height = 0;
     f.immune = 2 * kHz;
     for (int g = 0; g < 3; ++g) {
@@ -337,6 +339,7 @@ void Run::wound(int slot, int damage, Vec source, Vec impulse) {
   p.lastHit = 18;
   f.immune = 25;
   if (!f.hp && p.card(17) && !p.endured) { f.hp = 1; f.immune = 2 * kHz; p.endured = true; }
+  if (!f.hp) f.recoil = {};
   f.force = f.force + impulse;
   event(Fx::Damage, slot, source, f.at, damage - absorbed);
 }
@@ -400,12 +403,11 @@ void Run::playerStep(int slot) {
   if (dashing) ram(slot);
   if (!shot) return;
   trigger(slot,*shot);
-  // Zero means the shot ran out of range. The impact uses the firing
-  // sample, so a later view change cannot drag the tracer across the sky.
-  const int height = shot->endHeight < 0.f ? 0 :
-      1 + std::clamp(static_cast<int>(shot->endHeight * 32.f + .5f), 0, 254);
   if (f.melee()) event(Fx::Swing, slot, shot->start, shot->end, shot->weapon, f.combo);
-  else event(Fx::Shot, slot, shot->start, shot->end, shot->weapon, height);
+  else {
+    event(Fx::Shot, slot, shot->start, shot->end, shot->weapon, shot->endHeight >= 0 ? 1 : 0);
+    events.back().pattern = shot->pattern;
+  }
   for (const auto& h : shot->hits) {
     if (h.weakKill && f.role != 2 && ++p.weakKills % 3 == 0) {
       p.stock(15, 0);

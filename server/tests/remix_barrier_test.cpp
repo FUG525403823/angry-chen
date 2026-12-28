@@ -60,9 +60,13 @@ AC_TEST(remix_rifle_hits_each_visible_horn_star_armor_or_shoulder) {
       const auto diff=node.at-f.at;
       const float pitch=std::atan2(node.height-1.55f,diff.len())/kRad;
       for(int j=0;j<18;++j) {
-        f.cooldown=0; f.ammo[1]=30;
-        f.press({1,0,r.epoch,Op::Fire,0,diff.yaw(),pitch});
-        auto report=f.step(++r.now,{}, {},r.herd);
+        // Aim down sights, wait for the actual cadence, and track the
+        // component under recoil throughout each burst.
+        Controls input{}; input.held=Aim;
+        while(f.cooldown>1) f.step(++r.now,input,{},r.herd);
+        f.ammo[1]=30;
+        f.press({1,0,r.epoch,Op::Fire,0,diff.yaw()-f.recoil.yaw,pitch-f.recoil.pitch});
+        auto report=f.step(++r.now,input,{},r.herd);
         AC_CHECK(report && !report->hits.empty() && report->hits.front().critical);
         AC_CHECK_EQ(node.hp,540-30*(j+1));
       }
@@ -132,5 +136,5 @@ AC_TEST(remix_full_snapshot_fits_with_barrier_hazards_drops_and_projectiles) {
   r.hazards.resize(28); r.packs.resize(kMaxPacks);
   for(auto& can:r.cans) can.life=99;
   std::printf("FULL STATE bytes=%zu\n",statePacket(r,11,0).bytes.size());
-  for(int slot=0;slot<4;++slot) AC_CHECK(statePacket(r,11,slot).bytes.size()<=kMaxDatagram);
+  for(int slot=0;slot<4;++slot) AC_CHECK(statePacket(r,11,slot).bytes.size()+40<=kMaxDatagram);
 }

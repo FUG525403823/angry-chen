@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0xf54e93ccu;
+inline constexpr std::uint32_t kContent = 0xffd3922fu;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -38,6 +38,12 @@ inline constexpr float kBumperRange = 2.06f;
 inline constexpr float kCacheRadius = 0.76f;
 inline constexpr float kCartRadius = 0.91f;
 inline constexpr float kCartOffset = 0.41f;
+inline constexpr float kAimRecoil = 0.72f;
+inline constexpr float kBraceStep = 0.0625f;
+inline constexpr float kRecoilTaper = 0.074f;
+inline constexpr float kPitchLimit = 6.3f;
+inline constexpr float kDriftLimit = 1.35f;
+inline constexpr float kDriftDegrees = 78.75f;
 inline constexpr float kOffstage = 5;
 inline constexpr float kCarouselX = 5;
 inline constexpr float kCarouselZ = 0;
@@ -64,17 +70,17 @@ inline constexpr std::array<Difficulty, 4> kDifficulties{{
   {1.24f, 1.12f, 1.35f},
   {1.51f, 1.26f, 1.74f},
 }};
-struct Weapon { int clip, reserve, interval, reload, damage, pellets; float spread, range; };
+struct Weapon { int clip, reserve, interval, reload, damage, pellets; float spread, range, aimScale, recoil, drift, bloom, maxBloom; };
 inline constexpr std::array<Weapon, 9> kWeapons{{
-  {12, -1, 9, 46, 20, 1, 0, 54},
-  {30, 180, 5, 65, 30, 1, 0.58f, 48},
-  {6, 42, 29, 19, 18, 9, 5.7f, 22},
-  {75, 300, 5, 111, 32, 1, 1.95f, 52},
-  {4, 36, 21, 18, 16, 8, 8.4f, 17},
-  {0, -1, 15, 0, 108, 1, 62, 2.76f},
-  {0, -1, 37, 0, 212, 1, 180, 3.42f},
-  {8, 64, 24, 81, 98, 1, 0, 86},
-  {40, 240, 3, 56, 18, 1, 1.3f, 33},
+  {12, -1, 9, 46, 20, 1, 0.57f, 54, 0.32f, 1.46f, 0.28f, 0.67f, 1.92f},
+  {30, 180, 5, 65, 30, 1, 0.76f, 48, 0.34f, 1.23f, 0.31f, 0.5f, 2.65f},
+  {6, 42, 29, 19, 18, 9, 5.7f, 22, 0.76f, 3.52f, 0.38f, 0.87f, 1.1f},
+  {75, 300, 5, 111, 32, 1, 1.95f, 52, 0.52f, 1.55f, 0.48f, 0.39f, 1.18f},
+  {4, 36, 21, 18, 16, 8, 8.4f, 17, 0.82f, 4.13f, 0.59f, 1.1f, 1.45f},
+  {0, -1, 15, 0, 108, 1, 62, 2.76f, 1, 0, 0, 0, 0},
+  {0, -1, 37, 0, 212, 1, 180, 3.42f, 1, 0, 0, 0, 0},
+  {8, 64, 24, 81, 98, 1, 2.96f, 86, 0.062f, 3.78f, 0.29f, 0.75f, 1.36f},
+  {40, 240, 3, 56, 18, 1, 1.3f, 33, 0.51f, 0.81f, 0.38f, 0.41f, 2.84f},
 }};
 inline constexpr std::array<std::array<int,3>,4> kLoadouts{{
   {0, 1, 2},
