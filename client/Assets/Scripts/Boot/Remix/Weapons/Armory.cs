@@ -17,9 +17,10 @@ namespace Ac.Remix
         public bool Firing => flash.gameObject.activeSelf;
         public float LoadFraction => loader.Fraction;
         public float Bloom => recoil*11+spring*4;
-        public bool Inspecting => inspect>.12f;
+        public bool Inspecting => inspect>0;
         readonly Transform[] gun=new Transform[3], slide=new Transform[3], feed=new Transform[3],
-                             support=new Transform[3], leftSleeve=new Transform[3], rightSleeve=new Transform[3];
+                             support=new Transform[3], grip=new Transform[3], mechanic=new Transform[3],
+                             fingers=new Transform[3], index=new Transform[3], leftSleeve=new Transform[3], rightSleeve=new Transform[3];
         readonly int[] built={-1,-1,-1};
         int active=-1, activeId=-1;
         float slash,parryPose,miss;
@@ -62,14 +63,21 @@ namespace Ac.Remix
             var rig=gun[g]=Child(hands,Data.Weapons[Data.Loadouts[role,g]].Name);
             Transform Add(Part part)=>GearMesh.Mount(rig,g,skin,mod,part,true,role);
             Add(Part.Frame);slide[g]=Add(Part.Slide);feed[g]=Add(Part.Feed);
-            Add(Part.Grip);support[g]=Add(Part.Support);
+            grip[g]=Add(Part.Grip);support[g]=Add(Part.Support);
+            mechanic[g]=Add(Part.Mechanic);
+            fingers[g]=Add(Part.Fingers);index[g]=Add(Part.Index);
+            fingers[g].SetParent(support[g],false);
+            index[g].SetParent(grip[g],false);
             leftSleeve[g]=Add(Part.LeftSleeve);rightSleeve[g]=Add(Part.RightSleeve);
             rig.gameObject.SetActive(false);
         }
         public void Ready(Player p) {
             for(int g=0;g<3;g++) Rig(g,p.Skin,(p.Mods>>(g*2))&3,p.Role);
         }
-        public void Stow() => hands.gameObject.SetActive(false);
+        public void Stow() {
+            CancelInspect();
+            hands.gameObject.SetActive(false);
+        }
         public void Reset() {
             hands.gameObject.SetActive(false);
             brass.Clear();ejectAt=-1;sprint=slideRoll=0;
@@ -88,7 +96,6 @@ namespace Ac.Remix
             ejectedGun=active;ejectAt=activeId==7?.26f:active==2 && activeId!=8?.146f:.025f;
             slideRoll=active==0?-2.2f:active==2?3.6f:Mathf.Sin(brass.Count*2.7f)*1.25f;
         }
-        public void Inspect() { inspect=1.8f; }
         static float Ease(float v) => Mathf.SmoothStep(0,1,Mathf.Clamp01(v));
         void Forearm(Transform sleeve,V joint,V elbow,bool left)
         {
@@ -98,8 +105,9 @@ namespace Ac.Remix
             sleeve.localPosition=joint;
             sleeve.localRotation=Quaternion.Inverse(hands.localRotation)*Quaternion.LookRotation(direction,facing);
         }
-        public void Animate(Player p, Sample pose, float dt, float time)
+        public void Animate(Player p, Sample pose, float dt, float time,float fieldOfView)
         {
+            viewAngle=fieldOfView;
             hands.gameObject.SetActive(p.Hp>0);
             int g=p.Gun;
             int mod=(p.Mods>>(g*2))&3;
@@ -109,6 +117,9 @@ namespace Ac.Remix
                 for(int i=0;i<3;++i) if(gun[i]) gun[i].gameObject.SetActive(i==g);
                 lower=1;loader=default;inspect=recoil=pump=0;
             }
+            if(p.Hp<=0 || p.Reload>0 || p.Dash>0 || p.Parry>0 || p.Stagger>0 ||
+               (pose.Held&(Held.Aim|Held.Automatic))!=0) CancelInspect();
+            RestoreParts(g);
             if(p.Melee) { AnimateMelee(p,pose,dt,time); return; }
             int rig=p.Weapon==8?1:g;
             flash.localPosition=Muzzle(p.Weapon,mod,p.Shots);
@@ -122,16 +133,12 @@ namespace Ac.Remix
             }
             float reload=loader.Tilt;
             bool aiming=(pose.Held&Held.Aim)!=0 && p.Reload==0;
-            if(aiming || p.Reload>0) inspect=0;
             // The scope overlay replaces the opaque exterior of the ocular.
             // Continue animating the bolt and brass while looking through it.
             if(p.Weapon==7 && aiming) hands.gameObject.SetActive(false);
             bool running=(pose.Held&Held.Sprint)!=0 && (pose.X!=0 || pose.Z!=0) &&
                 (pose.Held&Held.Automatic)==0 && !aiming && inspect<=0 && p.Reload==0 && spring<=0;
             sprint=Mathf.MoveTowards(sprint,running?1:0,dt*(running?4.8f:9));
-            float look=inspect<=0?0:Ease(inspect/.43f)*Ease((1.8f-inspect)/.39f);
-            inspect=Mathf.Max(0,inspect-dt);
-            float angle=Ease(1-inspect/1.8f);
             ads=Mathf.MoveTowards(ads,aiming?1:0,dt*6.3f);
             float focus=p.Weapon==7?0:Ease(ads);
             lower=Mathf.MoveTowards(lower,0,dt*(p.Role==0?7:4));
@@ -146,13 +153,12 @@ namespace Ac.Remix
             float idle=(Mathf.Sin(time*2.1f)*.0021f+Mathf.Abs(gait)*.006f)*f;
             V hip=g==0?At(.165f,-.165f,.432f):At(.222f,-.181f,.448f);
             V pos=V.Lerp(hip,At(0,g==0?-.084f:p.Weapon==7?-.106f:p.Weapon==3?-.104f:p.Weapon==8?-.091f:g==1?-.096f:-.071f,.367f),focus);
-            pos=V.Lerp(pos,At(-.044f,g==0?-.049f:-.024f,.54f),look);
             var offset=At(gait*.007f+reload*.035f-sway*.003f*f,
                 idle+kick*.009f-Ease(lower)*.24f+reload*(g==0?.097f:.056f),
                 -kick*.026f-spring*.018f+reload*(g==0?.1f:.016f));
             hands.localPosition=pos+offset+At(.035f*run+.017f*stride,-.05f*run+.014f*Mathf.Abs(stride),.02f*run);
-            hands.localRotation=Quaternion.Euler(3.2f*f-kick*5.2f-reload*17+Ease(lower)*27+look*8+run*13+stride*2,
-                (-9-sway*.77f)*f+reload*22+look*(51+angle*28)-run*23,(-4-gait*1.6f-lean*2.2f)*f-reload*49+look*(39-60*angle)+run*14+slideRoll*kick*f);
+            hands.localRotation=Quaternion.Euler(3.2f*f-kick*5.2f-reload*17+Ease(lower)*27+run*13+stride*2,
+                (-9-sway*.77f)*f+reload*22-run*23,(-4-gait*1.6f-lean*2.2f)*f-reload*49+run*14+slideRoll*kick*f);
             brass.Step(dt);
             if(ejectAt>=0 && (ejectAt-=dt)<=0) {
                 if(ejectedGun==active) brass.Eject(hands,rig);
@@ -168,9 +174,9 @@ namespace Ac.Remix
             var reach=loader.MoveFeed(feed[g],rig,p.Weapon==3?3:mod,rest,out var wrist);
             support[g].localRotation=wrist;
             support[g].localPosition=reach-wrist*palm;
-            V leftJoint=reach+wrist*(GearMesh.Wrist(rig,true)-palm);
-            Forearm(leftSleeve[g],leftJoint,At(-.184f-.091f*reload,-.438f,.042f),true);
-            Forearm(rightSleeve[g],GearMesh.Wrist(rig,false),At(.294f-.144f*look,-.467f,.021f),false);
+            Present(g,rig,mod,palm,dt);
+            Sleeves(g,GearMesh.Wrist(rig,true),GearMesh.Wrist(rig,false),
+                    At(-.184f-.091f*reload,-.438f,.042f),At(.294f,-.467f,.021f));
             recoil=Mathf.MoveTowards(recoil,0,dt*(rig==2?6:p.Weapon==8?16:10));
             pump=Mathf.MoveTowards(pump,0,dt*2.56f);
             spring=Mathf.MoveTowards(spring,0,dt*6.2f);

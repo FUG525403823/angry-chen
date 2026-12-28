@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Bosses','Arsenal','Clip','Showroom','Menus','Display','Pause','Music','Ranch','Tour','Endless','Soak')][string]$Case='Arsenal',
+    [ValidateSet('Bosses','Inspect','Arsenal','Clip','Showroom','Menus','Display','Pause','Music','Ranch','Tour','Endless','Soak')][string]$Case='Arsenal',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,3)][int]$Role=0,
     [ValidateRange(0,7)][int]$Route=7,
@@ -44,6 +44,10 @@ $extra=switch($Case) {
     'Bosses' {
         $expected=foreach($i in 0..5){"boss-guide-$i";"scene-$i";foreach($j in 0..2){"boss-$i-$j"}}
         @('-proofBosses','1')
+    }
+    'Inspect' {
+        $expected=if($Role -eq 0){'rest-1','rest-2','rest-0'}else{"rest-$($Role*2+1)";"rest-$($Role*2+2)"}
+        @('-proofMode','2','-proofInspect','1')
     }
     'Arsenal' {
         $expected=foreach($g in 0..2){foreach($shot in 'hip','aim','fire','case','view','load','out','in'){"$shot-$g"}}
@@ -98,7 +102,7 @@ $extra=switch($Case) {
         @('-proofMode','6','-proofDuration',$Seconds)
     }
 }
-$width,$height=if($Case -eq 'Clip'){1280,720}elseif($Case -eq 'Display'){800,450}else{1920,1080}
+$width,$height=if($Case -in 'Clip','Inspect'){1280,720}elseif($Case -eq 'Display'){800,450}else{1920,1080}
 $options=@('-screen-fullscreen','0','-screen-width',$width,'-screen-height',$height,'-force-d3d11',
     '-logFile',('"'+$log+'"'),'-remixProof',('"'+$target+'"'),'-proofMap',$Map,
     '-proofDifficulty',$Difficulty) + @($extra)
@@ -179,6 +183,13 @@ try {
     if($Case -eq 'Menus' -and !($lines -match 'legacy gear, independent roles, unlock and backup verified')) {throw 'Career validation'}
     if(!$Career -and $Case -in 'Arsenal','Pause','Ranch','Tour','Endless','Soak' -and
         !($lines -match "loadout=True role=$Role ")){throw 'Role selection'}
+    if($Case -eq 'Inspect') {
+        foreach($item in $expected) {
+            $id=$item.Split('-')[1]
+            $frames=Get-ChildItem -LiteralPath $target -Filter "inspect-$id-*.jpg"
+            if($frames.Count -lt 12 -or !($lines -match "inspected weapon=$id ") -or !($lines -match "interrupted weapon=$id$")){throw "Inspection $id incomplete"}
+        }
+    }
     if($Case -eq 'Clip') {
         $captured=@(Get-ChildItem -LiteralPath $target -Filter 'frame-*.jpg')
         if($captured.Count -lt 300 -or !($lines -match '\[remix\] audio gain=0 ') -or

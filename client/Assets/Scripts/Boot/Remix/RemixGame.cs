@@ -178,7 +178,12 @@ namespace Ac.Remix
             ResetView();
             Show(Page.Home);
         }
-        public void Press(Op op,int value=0) => session?.Press(op,pose,value);
+        public void Press(Op op,int value=0)
+        {
+            if(op==Op.Fire || op==Op.Reload || op==Op.Switch || op==Op.Parry || op==Op.Dash)
+                weapon?.CancelInspect();
+            session?.Press(op,pose,value);
+        }
         void Update()
         {
             double now=Now;

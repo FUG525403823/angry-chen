@@ -69,7 +69,9 @@ namespace Ac.Remix
                 view.Render();
                 RenderTexture.active=tex;
                 image.ReadPixels(new Rect(0,0,tex.width,tex.height),0,0,false);
-                if(recordClip) {
+                if(captureName!=null && captureName.StartsWith("inspect-")) {
+                    File.WriteAllBytes(Path.Combine(proof,captureName+".jpg"),image.EncodeToJPG(91));
+                } else if(recordClip) {
                     File.WriteAllBytes(Path.Combine(proof,"frame-"+recordedFrame.ToString("0000")+".jpg"),image.EncodeToJPG(94));
                 } else {
                     File.WriteAllBytes(Path.Combine(proof,captureName+".png"),image.EncodeToPNG());
@@ -343,6 +345,7 @@ namespace Ac.Remix
                 if(!Solo) {Application.Quit(4);return;}
                 Press(Op.Pause,1);Show(Page.Pause);return;
             }
+            if (Arg("-proofInspect")=="1") { ReviewInspection(s);return; }
             if (Arg("-proofArsenal")=="1") { ReviewGear(s); return; }
             if(s.Mode==Mode.Endless)
             {
@@ -455,10 +458,68 @@ namespace Ac.Remix
             Debug.Log("[proof] bench action, drag, zoom and reset gun="+g);
             return false;
         }
+        int inspected,startingAmmo,lastFrame=-1;
+        float nextSwitch;
+        bool checkedRest,checkCancel;
+        void ReviewInspection(State s)
+        {
+            var p=session.Me;
+            if(inspected>=(p.Role==0?3:2)) { Application.Quit();return; }
+            int slot=(inspected+1)%3;
+            if(checkCancel) {
+                if(weapon.Inspecting) {
+                    Debug.LogError("[proof] inspection survived input");Application.Quit(4);return;
+                }
+                Debug.Log("[proof] interrupted weapon="+p.Weapon);
+                ++inspected;lastFrame=-1;nextSwitch=Clock+.13f;
+                checkedRest=checkCancel=false;
+                return;
+            }
+            if(p.Reload>0 || p.Dash>0 || p.Parry>0 || p.Stagger>0 || p.Cooldown>0 || s.Elapsed<31) return;
+            if(p.Gun!=slot) {
+                if(Clock>=nextSwitch) { Press(Op.Switch,slot);nextSwitch=Clock+.25f; }
+                return;
+            }
+            pose.Yaw=-feet.x*1.5f;
+            pose.X=s.Elapsed/86%2==0?1:-1;
+            if(checkedRest) {
+                if(!weapon.Inspecting) {weapon.Inspect();return;}
+                if(weapon.InspectFrame<9) return;
+                // One representative of each interruption, using ordinary battle inputs.
+                if(p.Weapon==7) pose.Held|=Held.Aim;
+                else if(p.Weapon==5) Press(Op.Parry);
+                else if(p.Weapon==3) Press(Op.Dash);
+                else if(p.Weapon==0) Press(Op.Fire);
+                else if(p.Weapon==1) Press(Op.Reload);
+                else Press(Op.Switch,(slot+1)%3);
+                checkCancel=true;
+                return;
+            }
+            if(lastFrame<0) {
+                weapon.Inspect();
+                if(!weapon.Inspecting) return;
+                startingAmmo=p.Ammo[slot];
+            }
+            if(p.Shots!=0 || p.Ammo[slot]!=startingAmmo || p.Hp<=0) {
+                Debug.LogError("[proof] unexpected state during inspection");Application.Quit(4);return;
+            }
+            int frame=weapon.InspectFrame;
+            if(frame<0) {
+                Debug.Log("[proof] inspected weapon="+p.Weapon+" ammo="+p.Ammo[slot]+" endFrame="+lastFrame);
+                Capture("rest-"+p.Weapon);
+                checkedRest=true;
+                return;
+            }
+            if(frame==lastFrame) return;
+            lastFrame=frame;
+            Capture("inspect-"+p.Weapon+"-"+frame.ToString("000"));
+        }
+
         int lastCycle=-1;
         void ReviewGear(State s)
         {
-            int cycle=s.Elapsed/285;
+            const int cycleTicks=312;
+            int cycle=s.Elapsed/cycleTicks;
             if(cycle>=3) {
                 int shells=weapon.ShellCount;
                 bool match=Record.role==2 ? shells==1 && session.Me.Shots==3 :
@@ -467,7 +528,7 @@ namespace Ac.Remix
                 Application.Quit(match?0:4);return;
             }
             int gun=(cycle+1)%3;
-            int t=s.Elapsed%285;
+            int t=s.Elapsed%cycleTicks;
             pose.Pitch=-2;if(s.Elapsed<=104) pose.Yaw=0;
             // Strafe across the open lane while examining the weapons. Aim back
             // into the arena if a charging enemy knocks us towards a fence.
@@ -486,8 +547,8 @@ namespace Ac.Remix
                 if(session.Me.Stagger>0 && session.Me.Stagger<=15) Capture("stagger");
                 if(t>=81 && captured.Add("swing"+gun)) Press(Op.Fire);
                 if(t>=85 && session.Me.Shots>cycle) Capture("fire-"+gun);
-                if(t>=210 && captured.Add("inspect"+gun)) weapon.Inspect();
-                if(t>=249) Capture("view-"+gun);
+                if(t>=210 && session.Me.Reload==0 && !weapon.Inspecting) weapon.Inspect();
+                if(weapon.InspectFrame>=30) Capture("view-"+gun);
                 return;
             }
             if(t>=37 && t<71) pose.Held|=Held.Aim;
@@ -502,8 +563,8 @@ namespace Ac.Remix
                 if(weapon.LoadFraction>=.43f) Capture("out-"+gun);
                 if(weapon.LoadFraction>=.68f) Capture("in-"+gun);
             }
-            if(t>=210 && captured.Add("inspect"+gun)) weapon.Inspect();
-            if(t>=249) Capture("view-"+gun);
+            if(t>=210 && session.Me.Reload==0 && !weapon.Inspecting) weapon.Inspect();
+            if(weapon.InspectFrame>=30) Capture("view-"+gun);
         }
         void Pilot()
         {

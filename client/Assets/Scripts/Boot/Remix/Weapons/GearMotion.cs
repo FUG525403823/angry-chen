@@ -122,14 +122,19 @@ namespace Ac.Remix
                 Link(P(-8,h,z+15),P(-30,h,z),18,15,Quiet,5);
                 a.Round(P(-10,h,z+11),.009f,Quiet,9);
             }
+        }
+        void TriggerFinger(int gun)
+        {
+            float y=gun==0?-76:-88;
             Link(P(32,y+21,-31),P(22,y+30,33),19,17,Quiet,6);
             Link(P(22,y+30,33),P(4,y+34,31),17,17,Deep,5);
         }
-        void SupportArm(int gun)
+        void SupportArm(int gun,bool fingers)
         {
             float x=gun==0?-20:gun==2?-64:-51;
             float y=gun==0?-98:gun==2?-55:-43;
             float z=gun==0?-19:gun==2?254:231;
+            if(fingers) { Curl(x,y,z);return; }
             a.Ball(P(x,y-7,z),P(34,41,59),Rubber,15,10,9);
             a.Ball(P(x-23,y+1,z-1),P(14,26,45),Quiet,12,8,10);
             for(int k=0;k<3;k++) Box(x-35,y,z-18+k*16,6,33,9,Dark,2,16);
@@ -138,6 +143,9 @@ namespace Ac.Remix
             Link(P(x-8,y+45,z-1),P(x+2,y+46,z+30),24,25,Quiet,8);
             a.Ball(P(x-6,y+43,z+1),P(14,15,14),Quiet,10,8);
             Link(P(x-19,y+41,z+10),P(x-13,y+42,z+26),8,12,Dark,2);
+        }
+        void Curl(float x,float y,float z)
+        {
             for(int j=0;j<4;j++) {
                 float u=z-16+j*20;
                 var p=P(x+5,y-22,u);var q=P(3,y-33,u);var t=P(-x-11,y-17,u+2);

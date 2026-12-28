@@ -112,6 +112,9 @@ namespace Ac.Remix
             for(int i=0;i<3;i++) Rib(54,12,-17+i*16,3,17,7,Deep,-18);
             PinAt(50,20,60,6);
             PinAt(50,1,-37,6);
+            Box(0,-49,87,46,6,73,Void,3);
+            Lathe(-49,65,110,13,13,0xe93929);
+            Lathe(-49,62,71,14,14,Brass);
             for(int i=0;i<3;i++) {
                 float z=i*28-29;
                 Tube(P(-49,-43,z),P(-49,-4,z+5),12,12,0xe93929);

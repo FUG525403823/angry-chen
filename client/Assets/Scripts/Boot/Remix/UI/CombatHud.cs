@@ -294,7 +294,9 @@ namespace Ac.Remix
                 if(s.Incident>0 && s.Incident<News.Length && s.Elapsed<190) tipLava.text=News[s.Incident];
             }
             heroNotice.text=game.HeroToast;
-            heroWeapon.text=game.Key(Bind.Pistol+p.Gun)+"   "+Data.Weapons[p.Weapon].Name;
+            string inspectHint=p.Hp<=0 || s.Carrying?"":game.Inspecting?"    ·    检视中":
+                "    ·    "+game.Key(Bind.Inspect)+" 检视";
+            heroWeapon.text=game.Key(Bind.Pistol+p.Gun)+"   "+Data.Weapons[p.Weapon].Name+inspectHint;
             tip.color=Paper;
             if(p.Stagger>0) {
                 hint="弹反失败   ·   僵直  "+(p.Stagger/(float)Data.Hz).ToString("0.00")+" 秒"; tip.color=Coral;

@@ -134,6 +134,8 @@ namespace Ac.Remix
                 return;
             }
             if(p.Parry>0) return;
+            if(Down(Bind.Inspect) && localDash<=0 && !session.State.Carrying) weapon.Inspect();
+            if(Down(Bind.Aim)) weapon.CancelInspect();
             if(sword && Down(Bind.Aim) && !session.State.Carrying && p.ParryLock==0) {
                 Press(Op.Parry);return;
             }
@@ -155,7 +157,6 @@ namespace Ac.Remix
             }
             if (HeldKey(Bind.Shoot)>0) pose.Held|=Held.Automatic;
             if (Down(Bind.Ping)) Press(Op.Ping);
-            if (Down(Bind.Inspect)) weapon.Inspect();
             if (Down(Bind.Reload)) Press(Op.Reload);
             if (Down(Bind.Rage)) Press(Op.Rage);
             if (Down(Bind.Tool)) Press(Op.Tool);
@@ -364,7 +365,7 @@ namespace Ac.Remix
             kick=Mathf.MoveTowards(kick,0,dt*8);
             float fov=(pose.Held&Held.Aim)!=0 && p.Reload==0 && !s.Carrying && p.Hp>0?Fov*(p.Weapon==7?.37f:.7324f):p.Dash>0?Fov+15:p.Fury>0?Fov+8:Fov;
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,dt*17);
-            if(page==Page.Battle && !s.Carrying) weapon.Animate(p,pose,dt,Clock);
+            if(page==Page.Battle && !s.Carrying) weapon.Animate(p,pose,dt,Clock,view.fieldOfView);
             else weapon.Stow();
             DrawGoal(s);
             DrawSupplies(s);
