@@ -71,7 +71,17 @@ namespace Ac.Remix
                 Lathe(106,145,199,28,49,metal);
                 Lathe(106,199,223,49,49,paint);
                 Lathe(106,222,225,42,42,Glass);
-                a.Barrel(P(0,106,-121),.041f,.034f,.016f,C(Edge),C(Void));
+                // The ocular faces the shooter, opposite the objective lens.
+                Lathe(106,-129,-119,42,42,Rubber,0,28);
+                Lathe(106,-130,-129,36,36,Steel,0,28);
+                Lathe(106,-131,-130,33,33,Void,0,28);
+                Lathe(106,-132,-131,29,29,0x2244562,0,28);
+                for(int side=-1;side<=1;side+=2) {
+                    Box(14*side,106,-133,19,1.6f,1,Deep);
+                    Box(0,106+14*side,-133,1.6f,19,1,Deep);
+                }
+                Box(0,106,-133,3,3,1,Heat);
+                Box(-12,121,-133,12,2,1,Glass,0,0,0,35);
                 for(int i=0;i<8;i++) Lathe(106,5+i*5,7+i*5,33,33,i==mod?paint:Steel);
                 for(int side=-1;side<=1;side+=2)
                     Link(P(side*19,-15,384),P(side*51,-72,505),12,14,Steel,3);

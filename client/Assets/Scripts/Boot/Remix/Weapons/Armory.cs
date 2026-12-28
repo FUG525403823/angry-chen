@@ -84,6 +84,7 @@ namespace Ac.Remix
             flash.gameObject.SetActive(false);
             active=activeId=-1;slash=parryPose=miss=0;loader=default;recoil=ads=pump=spring=inspect=0;
             lower=bob=sway=lean=swaySpeed=0;
+            System.Array.Clear(quickNext,0,quickNext.Length);
         }
         public void Fire()
         {
@@ -100,10 +101,18 @@ namespace Ac.Remix
         void Forearm(Transform sleeve,V joint,V elbow,bool left)
         {
             var direction=elbow-(hands.localPosition+hands.localRotation*joint);
-            // Use a camera-space up vector to avoid spinning the watch with the magazine.
-            var facing=left?At(-.42f,1,-.27f):At(.36f,1,-.22f);
+            // Elbows stay on their own side of the torso. Transport the cuff from
+            // a rear-facing rest axis to avoid a 180 degree flip near vertical.
+            var palm=hands.localRotation*(left?support[active]:grip[active]).localRotation;
+            V across=palm*V.right;
+            // A near-vertical blade can cross the Euler pole. Use the projected
+            // knuckle direction so neither sleeve snaps when pitch crosses it.
+            float roll=Mathf.Asin(Mathf.Clamp(across.y,-1,1))*Mathf.Rad2Deg;
+            var axis=Quaternion.FromToRotation(V.back,direction.normalized);
+            var twist=Quaternion.Euler(0,0,(left?17:-13)+roll*.52f);
             sleeve.localPosition=joint;
-            sleeve.localRotation=Quaternion.Inverse(hands.localRotation)*Quaternion.LookRotation(direction,facing);
+            sleeve.localRotation=Quaternion.Inverse(hands.localRotation)*axis*twist*Quaternion.AngleAxis(180,V.up);
+            sleeve.localScale=At(1,1,Mathf.Clamp(direction.magnitude/.69f,.63f,1.26f));
         }
         public void Animate(Player p, Sample pose, float dt, float time,float fieldOfView)
         {
