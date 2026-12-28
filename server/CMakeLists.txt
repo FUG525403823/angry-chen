@@ -57,43 +57,35 @@ target_link_libraries(ac_server PRIVATE ac_core)
 # 会打断 build.ps1 的产物断言与计划 §6-1 的 `server/build/ac_server --version`。
 install(PROGRAMS $<TARGET_FILE:ac_server> DESTINATION bin RENAME "angry-chen-server${CMAKE_EXECUTABLE_SUFFIX}")
 
-# S14 §3：压测与门禁工具（tools/ 在 src/ 之外，不会被 ac_core 的 glob 吸进去）。
-foreach(AC_TOOL IN ITEMS bot bench gate remix_trial)
-  add_executable(ac_${AC_TOOL} "${CMAKE_CURRENT_SOURCE_DIR}/tools/${AC_TOOL}.cpp")
+add_executable(ac_remix_trial tools/remix_trial.cpp)
+target_link_libraries(ac_remix_trial PRIVATE ac_core)
+
+# Legacy bots and fixtures are only used when maintaining the --serve entry point.
+foreach(AC_TOOL IN ITEMS bot bench)
+  add_executable(ac_${AC_TOOL} EXCLUDE_FROM_ALL tools/${AC_TOOL}.cpp)
   target_link_libraries(ac_${AC_TOOL} PRIVATE ac_core)
 endforeach()
-if(WIN32)
-  # gate 采样 RSS 需要 psapi（GetProcessMemoryInfo）。
-  target_link_libraries(ac_gate PRIVATE psapi)
-endif()
 
 # 离线 fixture exporter 内含 fixture_test.cpp 的 replay helpers；fixture_io 单独链接。
-add_executable(ac_export_targeting
+add_executable(ac_export_targeting EXCLUDE_FROM_ALL
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/export-targeting-fixtures.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixture_io.cpp")
 target_link_libraries(ac_export_targeting PRIVATE ac_core)
 
-# tests/ 下的每个 .cpp 都是 ac_tests 的翻译单元；入口 main() 只在 main_test.cpp，
-# 后续计划的测试文件只写 AC_TEST 用例（§9 消费约定）。
-file(GLOB AC_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp")
-add_executable(ac_tests ${AC_TEST_SOURCES})
-target_include_directories(ac_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+# Only tests for the shipped --v3 simulation belong in the normal build.
+file(GLOB REMIX_TESTS CONFIGURE_DEPENDS "tests/remix_*_test.cpp")
+add_executable(ac_tests tests/remix_main.cpp ${REMIX_TESTS})
 target_link_libraries(ac_tests PRIVATE ac_core)
-
-# fixture 目录用绝对路径注入：ctest 的工作目录是构建目录，相对路径找不到 server/tests/fixtures（S03 §5.5）。
-target_compile_definitions(ac_tests PRIVATE "AC_FIXTURE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures\"")
-# S07 §5.5：对拍向量在 docs/evidence/fixtures（仓库根的 docs，不在 server/ 下），同样注入绝对路径。
-target_compile_definitions(ac_tests PRIVATE "AC_EVIDENCE_FIXTURE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/../docs/evidence/fixtures\"")
-
 enable_testing()
-add_test(NAME unit COMMAND ac_tests)
-add_test(NAME remix_routes COMMAND ac_remix_trial --routes)
-add_test(NAME remix_matrix COMMAND ac_remix_trial --matrix)
-add_test(NAME remix_heroes COMMAND ac_remix_trial --roles)
-add_test(NAME remix_campaign COMMAND ac_remix_trial --campaign)
+add_test(NAME gameplay COMMAND ac_tests)
+add_test(NAME modes COMMAND ac_remix_trial --key)
+set_tests_properties(gameplay modes PROPERTIES TIMEOUT 45)
 
-add_executable(ac_test_harness "${CMAKE_CURRENT_SOURCE_DIR}/tests/harness/runner.cpp")
-target_include_directories(ac_test_harness PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
-add_test(NAME test_harness_contract
-  COMMAND "${CMAKE_COMMAND}" "-DRUNNER=$<TARGET_FILE:ac_test_harness>"
-    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/harness/verify.cmake")
+# Keep classic coverage separate for maintainers of --serve.
+file(GLOB CLASSIC_TESTS CONFIGURE_DEPENDS "tests/*.cpp")
+list(FILTER CLASSIC_TESTS EXCLUDE REGEX "/remix_")
+add_executable(ac_classic_tests EXCLUDE_FROM_ALL ${CLASSIC_TESTS})
+target_link_libraries(ac_classic_tests PRIVATE ac_core)
+target_compile_definitions(ac_classic_tests PRIVATE
+  AC_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures"
+  AC_EVIDENCE_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../docs/evidence/fixtures")

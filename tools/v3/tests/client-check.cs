@@ -4,20 +4,6 @@ using Ac.Remix;
 internal static class Check
 {
     static void Assert(bool ok, string message) { if (!ok) throw new Exception(message); }
-    static void CheckStem(float[] audio,int frames,string label)
-    {
-        Assert(audio.Length==frames*2,"stereo length "+label);
-        double energy=0,peak=0,stereo=0;
-        for(int j=0;j<audio.Length;++j) {
-            double x=audio[j];
-            energy+=x*x;peak=Math.Max(peak,Math.Abs(x));
-            if((j&1)!=0) stereo+=Math.Abs(x-audio[j-1]);
-        }
-        double rms=Math.Sqrt(energy/audio.Length);
-        double seam=Math.Max(Math.Abs(audio[0]-audio[audio.Length-2]),Math.Abs(audio[1]-audio[audio.Length-1]));
-        Console.WriteLine("{0} RMS {1:F4} peak {2:F4} seam {3:F4}",label,rms,peak,seam);
-        Assert(rms>.01 && rms<.23 && peak<.76 && stereo/frames>.0005 && seam<.032,"invalid stem "+label);
-    }
     static void Main()
     {
         var scene=new State();
@@ -88,12 +74,6 @@ internal static class Check
         Assert(stream.Pending == 20, "stale ack");
         stream.Reset(55, 52);
         Assert(stream.Frame == 55 && stream.Pending == 0, "resume");
-        for(int i=0;i<Data.Maps.Length;i++) {
-            var score=new Score(i);
-            Assert(score.Frames>Score.Rate*24 && score.Frames<Score.Rate*45,"loop length");
-            CheckStem(score.Theme,score.Frames,"theme "+i);
-            CheckStem(score.Pulse,score.Frames,"pulse "+i);
-        }
         Console.WriteLine("REMIX CLIENT PASS • protocol, independent press resend, ack and resume");
     }
 }

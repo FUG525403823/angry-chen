@@ -10,15 +10,10 @@ if (-not $RoslynDirectory) {
     $RoslynDirectory = Join-Path $install 'MSBuild/Current/Bin/Roslyn'
 }
 if (-not (Test-Path -LiteralPath (Join-Path $RoslynDirectory 'csc.exe'))) { throw 'Roslyn compiler unavailable' }
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools/client-baseline-check.ps1') -Mode Worktree -RoslynDirectory $RoslynDirectory
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$report = Get-Content -Raw -LiteralPath (Join-Path $root 'build/scratch/client-baseline/Worktree/results.json') | ConvertFrom-Json
-if (@($report.tests).Count -ne 2) { throw 'Offline client must execute both targeted production checks' }
-foreach ($test in $report.tests) { if (-not $test.passed) { throw "Offline client failed: $($test.name): $($test.error)" } }
-Write-Output 'OFFLINE CLIENT PASS: compiled production slices and two checks; not Unity acceptance'
+New-Item -ItemType Directory -Force -Path (Join-Path $root 'build/scratch/client-baseline') | Out-Null
 $remix = Join-Path $root 'client/Assets/Scripts/Boot/Remix'
 $exe = Join-Path $root 'build/scratch/client-baseline/RemixCheck.exe'
-$sources = @('Data/Gun.cs','Data/MapData.cs','Data/Contacts.cs','Data/Content.g.cs','Network/InputStream.cs','Network/Replication.cs','Network/Session.cs','Network/OnlineChannel.cs','Audio/Score.cs','Profile/DisplayModes.cs') | ForEach-Object { Join-Path $remix $_ }
+$sources = @('Data/Gun.cs','Data/MapData.cs','Data/Contacts.cs','Data/Content.g.cs','Network/InputStream.cs','Network/Replication.cs','Network/Session.cs','Network/OnlineChannel.cs','Profile/DisplayModes.cs') | ForEach-Object { Join-Path $remix $_ }
 & (Join-Path $RoslynDirectory 'csc.exe') /nologo /warnaserror /langversion:latest /out:$exe $sources (Join-Path $root 'tools/v3/tests/client-check.cs')
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 & $exe

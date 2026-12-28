@@ -56,7 +56,7 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -Run preview
 ```
 
-脚本默认从 Git HEAD 生成隔离副本，检查两端数据、编译服务端、运行 CTest 和 UDP 联测、检查编辑器自检结果，再构建并校验播放器。中间产物在 `build/v3/packages/preview/`，包含 `player/`、玩家说明和各文件的 SHA-256 清单 `manifest.json`。重复构建用新编号。需要验证未提交代码时换一个编号并加 `-WorkingTree`，产物会标为本地版。
+脚本默认从 Git HEAD 生成隔离副本，检查两端数据、编译服务端、运行 CTest 和 UDP 联测、再构建并校验播放器。中间产物在 `build/v3/packages/preview/`，包含 `player/`、玩家说明和各文件的 SHA-256 清单 `manifest.json`。重复构建用新编号。需要验证未提交代码时换一个编号并加 `-WorkingTree`，产物会标为本地版。
 
 [客户端入口](client/README.md) · [服务端入口](server/README.md) · [双端内容源](content/remix.json) · [打包脚本](tools/v3/build.ps1)
 
@@ -95,34 +95,15 @@ $installed = 'F:\游戏\陈sir Vs 羊问界'
 
 ## 验证
 
-下面的示例沿用上一步的构建编号。播放器测试使用独立档案，单人音量最高 1%，四端测试静音。每轮选择未使用的输出目录。请使用脚本启动测试，脚本在所有测试窗口退出后恢复并核对引擎保存的显示参数。
+日常只检查改动涉及的部分。预览构建已经执行内容同步、玩法断言、七局代表性对局和四人 UDP 联测，无需重复。正式发行才运行旧工程编辑器自检。历史验收记录仅供查阅。
 
-```powershell
-$run = 'build/v3/packages/preview'
-$player = "$run/player"
-& "$run/native/Release/ac_remix_trial.exe" --coverage
-& "$run/native/Release/ac_remix_trial.exe" --roles
-& "$run/native/Release/ac_remix_trial.exe" --campaign
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/smoke.ps1 -Server "$player/ac_server.exe" -NetworkReport "$run/network.csv"
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -Player $player -Output "$run/display" -Case Display -Silent
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -Player $player -Output "$run/showroom" -Case Showroom
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -Player $player -Output "$run/weapons" -Case Arsenal
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -Player $player -Output "$run/frames" -Case Clip
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/party.ps1 -Player $player -Output "$run/party" -Mode Tour -Route 7
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/player.ps1 -Player $player -Output "$run/hour" -Case Soak -Seconds 3600
-```
-
-`Clip` 仅在显式选择时以 30 Hz 写入游戏内的静音画面序列。`Soak` 不采集截图。`Menus` 可搭配 `-Career` 和 `-RecoverBackup`，在新的输出目录里模拟主档损坏并校验备份恢复。
-
-`--campaign` 要求四人各自以单人和四人队通关速战和八条远征路线，共 72 局。`--roles` 检查四名角色在六张地图各自完成单人、四人首领战，共 48 个场景，另查宿三全程不切出手枪。`--coverage` 按难度记录 624 局的胜利、撤离、战败和异常。只有异常会使覆盖检查失败。CTest 中的 `--routes` 和 `--matrix` 要求普通难度下全部胜利或撤离。真人反馈独立记录在[试玩表](docs/evidence/v3-playtest.md)。
-
-更改 `content/remix.json` 后运行 `node tools/v3/content.mjs`，同步生成两端代码。提交前运行以下检查。
-
-```powershell
-node tools/v3/content.mjs --check
-node tools/check-assets.mjs
-node tools/check-docs.mjs
-```
+| 改动 | 最短验证路径 |
+|---|---|
+| 双端配置 | 修改 `content/remix.json`，运行 `node tools/v3/content.mjs` 重新生成 |
+| 服务端玩法 | 在已有构建目录运行 CTest，覆盖断言及七种模式各一局，可按场景单独复现 |
+| 客户端预测与快照 | `./tools/p0-ci-offline-client.ps1` |
+| 联机流程 | `./tools/v3/tests/smoke.ps1 -Server build/v3/packages/preview/player/ac_server.exe` |
+| 外观和手感 | 用实际播放器看对应场景和动作 |
 
 ## 旧版与工作区
 

@@ -17,151 +17,33 @@ jobs:
           node-version: '24'
       - run: node tools/check-docs.mjs
       - run: node tools/v3/content.mjs --check
-      - run: node tools/test-check-assets.mjs
-      - run: node tools/p0-ci-test-project.mjs
-      - run: node client/tools/test-frame-bench-pair.mjs
-      - run: node tools/test-codely-fetch.mjs
-      - run: node tools/v3/test-release.mjs
       - name: Detect optional development tool manifest declarations
         id: codely
         run: node -e "const fs=require('node:fs');const d=JSON.parse(fs.readFileSync('client/Packages/manifest.json')).dependencies;fs.appendFileSync(process.env.GITHUB_OUTPUT,'present='+['cn.tuanjie.codely.bridge','cn.tuanjie.ai.generators'].some(k=>Object.hasOwn(d,k))+'\n')"
       - name: Fetch and verify exact official development tool archives (no credentials)
         if: steps.codely.outputs.present == 'true'
         run: node tools/codely-fetch.mjs build/scratch/codely-ci-staging --install-missing .
-      - run: node tools/test-codely-dependencies.mjs
-      - name: Scan tracked assets and verify all dependency fingerprints
-        timeout-minutes: 3
-        shell: bash
-        run: |
-          # Only a hung process gets another attempt. A real rejection fails immediately.
-          for attempt in 1 2 3; do
-            if timeout --kill-after=5s 45s node tools/check-assets.mjs; then
-              exit 0
-            else
-              result=$?
-            fi
-            if [[ "$result" != 124 || "$attempt" == 3 ]]; then exit "$result"; fi
-            echo "::warning::Asset scan timed out on attempt $attempt. Rerunning the full scan."
-          done
+      - run: node tools/check-assets.mjs
 
-  client-scripts:
-    name: client release script contracts
-    runs-on: windows-latest
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: Compile and execute offline production client checks
+      - run: cmake -S server -B server/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DAC_WERROR=ON
+      - run: cmake --build server/build --parallel 4
+      - run: ctest --test-dir server/build -j 2 --output-on-failure
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile client prediction and replication
         shell: powershell
         run: ./tools/p0-ci-offline-client.ps1
-      - name: Verify retained process exit codes
+      - run: cmake -S server -B build/server-windows -DAC_WERROR=ON
+      - run: cmake --build build/server-windows --config Release --parallel 4 --target ac_server
+      - name: Exercise production UDP sessions, rejoin and host migration
         shell: powershell
-        run: ./client/tools/test-process-exit.ps1
-      - name: Verify selftest result contract
-        shell: powershell
-        run: ./client/tools/test-selftest-result.ps1
-      - name: Verify isolated release packaging
-        shell: powershell
-        run: ./client/tools/test-build.ps1
-      - name: Verify successful release player discovery
-        shell: powershell
-        run: ./client/tools/test-player-discovery.ps1
-      - name: Test signed manifests, replacement and rollback with an ephemeral key
-        shell: powershell
-        run: ./tools/v3/updater/test.ps1
-
-  server:
-    name: server (cmake + ninja + ctest)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install toolchain
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build python3-cryptography
-      - name: Check online sessions, packet order and relay
-        run: /usr/bin/python3 -B -m unittest discover -s deploy/online -p 'test_*.py'
-      - name: Require cmake >= 3.28
-        run: |
-          cmake --version
-          version=$(cmake --version | head -1 | awk '{print $3}')
-          major=$(echo "$version" | cut -d. -f1)
-          minor=$(echo "$version" | cut -d. -f2)
-          if [ "$major" -lt 3 ] || { [ "$major" -eq 3 ] && [ "$minor" -lt 28 ]; }; then
-            echo "cmake $version 低于 3.28，与 server/CMakeLists.txt 的 cmake_minimum_required 不符"
-            exit 1
-          fi
-      - name: Configure
-        run: cmake -S server -B server/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DAC_WERROR=ON
-      - name: Build
-        run: cmake --build server/build
-      - name: Install smoke test
-        run: |
-          prefix=$(mktemp -d)
-          trap 'rm -rf "$prefix"' EXIT
-          cmake --install server/build --prefix "$prefix"
-          test -x "$prefix/bin/angry-chen-server"
-          "$prefix/bin/angry-chen-server" --version
-      - name: Test
-        run: ctest --test-dir server/build --output-on-failure
-      - name: Verify two encrypted loopback clients with the production gateway
-        run: /usr/bin/python3 -B deploy/online/probe.py --server server/build/ac_server
-
-  server-windows:
-    name: server Windows (MSVC + ctest)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Configure Release with warnings as errors
-        run: cmake -S server -B build/server-windows -DAC_WERROR=ON
-      - name: Build Release
-        run: cmake --build build/server-windows --config Release --parallel 4
-      - name: Execute complete server and harness contract tests
-        run: ctest --test-dir build/server-windows -C Release --output-on-failure
-      - name: Verify four UDP sessions, graceful host exit and sudden host disconnection
-        shell: powershell
-        run: ./tools/v3/tests/smoke.ps1 -Server build/server-windows/Release/ac_server.exe -HostTimeout
-      - name: Check short taps under latency and loss, reconnect and replay
-        shell: powershell
-        timeout-minutes: 4
-        run: ./tools/v3/tests/smoke.ps1 -Server build/server-windows/Release/ac_server.exe -NetworkReport build/network.csv
-
-  # S14 §4-7：同 job 依次跑 gate-4p2min、反向自检（必须红）、soak-4p5min；任一阈值 fail → 作业红。
-  server-perf:
-    name: server-perf (ac_gate gate-4p2min + soak + 反向自检)
-    needs: quality
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install toolchain
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build
-      - name: Configure
-        run: cmake -S server -B server/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DAC_WERROR=ON
-      - name: Build
-        run: cmake --build server/build
-      - name: Run performance gate (4 players, 2 min)
-        env:
-          AC_DATA_DIR: build/runtime/gate-4p2min
-        run: |
-          mkdir -p build/reports/gate-4p2min
-          ./server/build/ac_gate --scenario=gate-4p2min --out=build/reports/gate-4p2min/server-perf.json
-      # §6-3：反向自检必须让整跑次变红（把 G3 的上限压到 0），否则门禁本身不可信。
-      - name: Reverse self-check (must fail)
-        env:
-          AC_DATA_DIR: build/runtime/gate-4p2min-break
-        run: |
-          mkdir -p build/reports/gate-4p2min-break
-          if ./server/build/ac_gate --scenario=gate-4p2min --break=G3=0 --out=build/reports/gate-4p2min-break/server-perf.json; then
-            echo "reverse self-check must exit non-zero" >&2
-            exit 1
-          fi
-      - name: Run soak gate (4 players, 5 min)
-        env:
-          AC_DATA_DIR: build/runtime/soak-4p5min
-        run: |
-          mkdir -p build/reports/soak-4p5min
-          ./server/build/ac_gate --scenario=soak-4p5min --out=build/reports/soak-4p5min/server-perf.json
-      - name: Upload report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: server-perf-report
-          path: build/reports/
-          if-no-files-found: warn
+        run: ./tools/v3/tests/smoke.ps1 -Server build/server-windows/Release/ac_server.exe

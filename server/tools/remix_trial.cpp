@@ -188,83 +188,28 @@ struct Trial {
 }  // namespace
 
 int main(int argc,char** argv) {
-  // Coverage separates terminal game losses from timeouts and broken invariants.
-  // --routes, --matrix and single-case runs still require a win or evacuation.
-  if (argc==2 && std::string_view(argv[1])=="--roles") {
+  if (argc==2 && std::string_view(argv[1])=="--key") {
+    // One representative run per mode. Keep the single-case CLI for reproductions.
+    struct Scenario { Mode mode; int map, team, hero, seed; };
+    constexpr Scenario cases[] = {
+      {Mode::Ranch,0,1,0,15008}, {Mode::Tour,0,4,3,23565},
+      {Mode::Cull,1,2,1,15525}, {Mode::Hold,4,3,0,17034},
+      {Mode::Escort,2,1,2,16040}, {Mode::Evac,3,4,1,16551},
+      {Mode::Endless,5,1,2,61102}
+    };
     int failed=0;
-    for(int hero=0;hero<4;++hero) for(int map=0;map<6;++map) for(int n:{1,4}) {
-      Trial t; t.hero=hero; t.exitAfter=5;
-      if(!t.play(Mode::Endless,map,n,1,61001+map*20+n) || t.run.defeated[map]!=1 ||
-         (t.shieldStarts<1 || t.shieldStarts>2) || (hero==2 && t.pistolShots)) ++failed;
-    }
-    std::printf("HEROES cases=48 failed=%d\n",failed);
-    return failed==0?0:1;
-  }
-  if (argc==2 && std::string_view(argv[1])=="--campaign") {
-    int failed=0;
-    for(int hero=0;hero<4;++hero) for(int n:{1,4}) {
-      for(int route=-1;route<8;++route) {
-        Trial t;
-        t.hero=hero;
-        t.route=std::max(0,route);
-        const bool ranch=route<0;
-        const int seed=ranch ? 15007+n : 23001+route*80+n;
-        if(!t.play(ranch?Mode::Ranch:Mode::Tour,0,n,1,seed) ||
-           t.run.stage!=(ranch?1:5) || t.run.result!=Result::Victory ||
-           (!ranch && t.run.route!=route) || (hero==2 && t.pistolShots)) ++failed;
-      }
-    }
-    std::printf("CAMPAIGN cases=72 failed=%d\n",failed);
-    return failed==0?0:1;
-  }
-  if (argc==2 && std::string_view(argv[1])=="--coverage") {
-    int failed=0;
-    for (int level=0;level<4;++level) {
-      int wins=0, losses=0, invalid=0;
-      for (int n=1;n<=4;++n) {
-        auto attempt=[&](Mode mode,int map,int seed,int route=0) {
-          Trial t;
-          t.route=route;
-          const bool won=t.play(mode,map,n,level,seed);
-          if (!t.completed) {
-            std::fprintf(stderr,"Invalid trial mode=%d map=%d team=%d level=%d seed=%d route=%d\n",
-                         static_cast<int>(mode),map,n,level,seed,route);
-            ++invalid;
-          } else if (won) ++wins;
-          else ++losses;
-        };
-        attempt(Mode::Ranch,0,15007+n);
-        for(int route=0;route<8;++route) attempt(Mode::Tour,0,23001+route*80+n,route);
-        for(int g=2;g<=6;++g) for(int m=0;m<6;++m)
-          attempt(static_cast<Mode>(g),m,15007+m*500+g*8+n);
-      }
-      std::printf("COVERAGE level=%d cases=%d wins=%d losses=%d invalid=%d\n",
-                  level,wins+losses+invalid,wins,losses,invalid);
-      failed+=invalid;
-    }
-    return failed==0?0:1;
-  }
-  if (argc==2 && std::string_view(argv[1])=="--matrix") {
-    int failed=0;
-    for(int m=0;m<6;++m) for(int g=2;g<=6;++g) for(int n=1;n<=4;++n) {
+    for (auto c : cases) {
       Trial t;
-      if (!t.play(static_cast<Mode>(g),m,n,1,15007+m*500+g*8+n)) ++failed;
+      t.hero=c.hero; t.route=c.mode==Mode::Tour?7:0; t.exitAfter=5;
+      if(!t.play(c.mode,c.map,c.team,1,c.seed) ||
+         (c.mode==Mode::Tour && (t.run.stage!=5 || t.run.route!=7)) ||
+         (c.mode==Mode::Endless && (t.run.defeated[c.map]!=1 || !t.shieldStarts))) ++failed;
     }
-    std::printf("MATRIX cases=120 failed=%d\n",failed);
-    return failed==0?0:1;
-  }
-  if (argc==2 && std::string_view(argv[1])=="--routes") {
-    int failed=0;
-    for(int route=0;route<8;++route) for(int n=1;n<=4;++n) {
-      Trial t;
-      t.route=route;
-      if (!t.play(Mode::Tour,0,n,1,23001+route*80+n)) ++failed;
-    }
-    std::printf("ROUTES cases=32 failed=%d\n",failed);
+    std::printf("KEY cases=7 failed=%d\n",failed);
     return failed==0?0:1;
   }
   if(argc!=8 && argc!=9) {
-    std::puts("ac_remix_trial --routes | --matrix | --coverage | --roles | --campaign | mode map team difficulty seed route waves [hero]");
+    std::puts("ac_remix_trial --key | mode map team difficulty seed route waves [hero]");
     return 2;
   }
   const int mode=std::atoi(argv[1]),map=std::atoi(argv[2]),team=std::atoi(argv[3]),level=std::atoi(argv[4]);

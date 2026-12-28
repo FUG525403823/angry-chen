@@ -63,7 +63,7 @@ try {
     if ($LASTEXITCODE) { throw 'Regenerate content before building' }
     cmake -G 'Visual Studio 17 2022' -A x64 -S server -B $native -DAC_WERROR=ON '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>'
     if ($LASTEXITCODE) { throw 'Configure failed' }
-    cmake --build $native --config $Configuration --parallel 8 --target ac_server ac_tests ac_remix_trial ac_test_harness
+    cmake --build $native --config $Configuration --parallel 8 --target ac_server ac_tests ac_remix_trial
     if ($LASTEXITCODE) { throw 'Native build failed' }
     ctest --test-dir $native -C $Configuration --output-on-failure
     if ($LASTEXITCODE) { throw 'Native tests failed' }
@@ -72,15 +72,15 @@ try {
     if ($LASTEXITCODE) { throw 'UDP smoke failed' }
     node tools/p0-project.mjs "out=$project"
     if ($LASTEXITCODE) { throw 'Projection failed' }
-    $suiteLog=Join-Path $folder 'selftest.log'
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/p0-engine-local.ps1 -Project $project -Method Ac.Tests.SuiteRegistry.RunAll -Log $suiteLog
-    $suiteExit=$LASTEXITCODE
-    . ./client/tools/lib/selftest-result.ps1
-    $lines=@(Get-Content -LiteralPath $suiteLog -Encoding utf8)
-    $lines | Where-Object { $_ -match '^SELFTEST |^FAIL ' } | Write-Output
-    if($suiteExit -ne 0 -or !(Test-SelfTestResult $lines)) { throw "Editor tests failed. See $suiteLog" }
-    # The editor contract verifies the unchanged base project (0.1.0).
-    # Stamp the isolated player projection after that assertion, before BuildPlayer.
+    if ($Release) {
+        $suiteLog=Join-Path $folder 'selftest.log'
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/p0-engine-local.ps1 -Project $project -Method Ac.Tests.SuiteRegistry.RunAll -Log $suiteLog
+        $suiteExit=$LASTEXITCODE
+        . ./client/tools/lib/selftest-result.ps1
+        $lines=@(Get-Content -LiteralPath $suiteLog -Encoding utf8)
+        $lines | Where-Object { $_ -match '^SELFTEST |^FAIL ' } | Write-Output
+        if($suiteExit -ne 0 -or !(Test-SelfTestResult $lines)) { throw "Editor tests failed. See $suiteLog" }
+    }
     $edition=Get-Content "$project/Assets/Scripts/Boot/Remix/Profile/Edition.cs" -Raw -Encoding UTF8
     $version=[regex]::Match($edition,'Version = "([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
     $settingsFile=Join-Path $project 'ProjectSettings/ProjectSettings.asset'

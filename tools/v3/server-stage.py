@@ -34,7 +34,7 @@ export TMPDIR="$PWD/tmp"
 mkdir -m 700 "$TMPDIR"
 /usr/bin/python3 -B -m unittest discover -s deploy/online -p 'test_*.py'
 cmake -G Ninja -S server -B out -DCMAKE_BUILD_TYPE=Release -DAC_WERROR=ON > configure.log || {{ tail -50 configure.log; exit 1; }}
-nice -n 10 cmake --build out --parallel 2 --target ac_server ac_tests ac_test_harness ac_remix_trial > build.log 2>&1 || {{ tail -50 build.log; exit 1; }}
+nice -n 10 cmake --build out --parallel 2 --target ac_server ac_tests ac_remix_trial > build.log 2>&1 || {{ tail -50 build.log; exit 1; }}
 ctest --test-dir out --output-on-failure
 /usr/bin/python3 -B deploy/online/probe.py --server out/ac_server
 sha256sum out/ac_server | tee candidate.sha256
