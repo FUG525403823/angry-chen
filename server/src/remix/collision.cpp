@@ -9,6 +9,30 @@ Vec Run::cartAxis() const {
   return (path[index+1]-path[index]).unit();
 }
 
+std::array<Run::MovingBody,2> Run::movingBodies() const {
+  std::array<MovingBody,2> bodies{};
+  const float tick=static_cast<float>(elapsed);
+  if (map==1) {
+    bodies[0]={{kCarouselX,kCarouselZ},forward(tick*kCarouselDegrees),-kCarouselHalf,kCarouselHalf,kCarouselRadius};
+    const float x=static_cast<float>(elapsed%kTrainPeriod)*kTrainSpeed-layout().limit-kOffstage;
+    bodies[1]={{x,kTrainZ},{1,0},-kTrainHalf,kTrainHalf,kTrainRadius};
+  } else if (map==3) {
+    for (int i=0;i<2;++i) {
+      const float lane=i?1.f:-1.f;
+      const int time=(elapsed+(i?kCartOffsetTicks:0))%kCartPeriod;
+      float z=static_cast<float>(time)*kCartSpeed-layout().limit-kOffstage;
+      bodies[i]={{lane*kCartLane,lane*z},{0,lane},-kTrolleyHalf,kTrolleyHalf,kTrolleyRadius};
+    }
+  } else if (map==4) {
+    const float angle=kPaddleAngle-kPaddleArc*std::sin(tick*kPaddleRate);
+    for (int i=0;i<2;++i) {
+      const float side=i?1.f:-1.f;
+      bodies[i]={{side*kPaddleX,kPaddleZ},forward(-side*angle),0,kPaddleLength,kPaddleRadius};
+    }
+  }
+  return bodies;
+}
+
 // A caller owns the short-lived buffer. Navigation uses the static arena
 // while actual steps resolve the current actors, cargo and vehicle hull.
 Arena Run::movement(int slot,std::span<Disc> buffer) const {
@@ -24,6 +48,7 @@ Arena Run::movement(int slot,std::span<Disc> buffer) const {
       add(objective+axis*offset,kCartRadius,offset>0?1.95f:1.48f);
   }
   if (slot>=0) {
+    for (const auto& b:movingBodies()) if (b.radius>0) add(b.nearest(players[slot].body.at),b.radius);
     for (const auto& s:herd) if (s.hp>0) add(s.at,s.radius);
   } else {
     for (const auto& p:players) if (p.online && p.body.hp>0) add(p.body.at,kPlayerRadius);

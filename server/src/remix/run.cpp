@@ -147,7 +147,7 @@ void Run::load() {
   packs.clear();
   canLocks = {};
   cans = {};
-  paths[0].build(arena(), .77f);
+  paths[0].build(arena(), kRamRadius);
   paths[1].build(arena(), kBossShapes[map].radius);
   herd.clear();
   hazards.clear();
@@ -395,7 +395,7 @@ void Run::playerStep(int slot) {
   }
   f.followup=p.build.hunt ? 1.f+static_cast<float>(p.tier(Hunt,2)?kHuntMasterPercent:kHuntPercent)/100.f : 1.f;
   f.armorPower=p.tier(Hunt,2) ? 1.f+static_cast<float>(kShatterPercent)/100.f : 1.f;
-  auto shot = f.step(now, controls, field, herd, frozen(f.at) ? .46f : 1.f);
+  auto shot = f.step(now, controls, field, herd, frozen(f.at) ? kIceSpeed : 1.f);
   f.followup=f.armorPower=1.f;
   if (dashing) ram(slot);
   if (!shot) return;
@@ -434,6 +434,13 @@ void Run::step() {
       p.body.clicks.clear();
     }
     p.input.idle(now);
+  }
+  // Tick windows from the previous simulation step before accepting a new
+  // dash. A just-armed ability gets its entire server-authoritative interval.
+  if (phase == Phase::Fight && !paused && people(true)) advanceBuilds();
+  for (int i = 0; i < 4; ++i) {
+    auto& p = players[i];
+    if (!p.present) continue;
     while (auto next = p.input.pop()) action(i, *next);
   }
   if (paused || !people(true)) return;
@@ -461,7 +468,6 @@ void Run::step() {
       // The online electorate can change even without another input.
       if (mode == Mode::Endless && evacuating()) { finish(Result::Evacuated); break; }
       ++played;
-      advanceBuilds();
       if (pingTime) --pingTime;
       for (auto& pack : packs) --pack.life;
       std::erase_if(packs, [](const AmmoPack& pack) { return pack.life <= 0; });

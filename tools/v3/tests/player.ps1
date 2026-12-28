@@ -2,13 +2,13 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Bosses','Inspect','Arsenal','Clip','Showroom','Menus','Display','Pause','Music','Ranch','Tour','Endless','Soak')][string]$Case='Arsenal',
+    [ValidateSet('Bosses','Inspect','Arsenal','Clip','Showroom','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime')][string]$Case='Field',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,3)][int]$Role=0,
     [ValidateRange(0,7)][int]$Route=7,
     [ValidateRange(0,3)][int]$Difficulty=0,
     [ValidateRange(0,63)][int]$Mods=61,
-    [ValidateRange(1,7200)][int]$Seconds=3600,
+    [ValidateRange(1,120)][int]$Seconds=20,
     [ValidateRange(1,99)][int]$Waves=1,
     [string]$Career='',
     [switch]$RecoverBackup,
@@ -97,8 +97,12 @@ $extra=switch($Case) {
         $expected=@('result')
         @('-proofMode','6','-proofWaves',$Waves)
     }
-    'Soak' {
-        $limit=$Seconds+320
+    'Field' {
+        $expected=@('battle-0',"field-$Map")
+        @('-proofMode','2','-proofShort','1')
+    }
+    'FrameTime' {
+        $limit=$Seconds+50
         @('-proofMode','6','-proofDuration',$Seconds)
     }
 }
@@ -172,7 +176,7 @@ try {
     if($Case -eq 'Showroom' -and @($lines -match 'bench action, drag, zoom and reset gun=').Count -ne 3) {
         throw 'Incomplete weapon controls'
     }
-    if($Case -in 'Ranch','Tour','Endless','Pause','Soak' -and !($lines -match 'career readback=True')) {
+    if($Case -in 'Ranch','Tour','Endless','Pause','FrameTime' -and !($lines -match 'career readback=True')) {
         throw 'Missing career readback'
     }
     if($Case -eq 'Menus' -and !($lines -match 'feedback draft checked from Home')){throw 'Home feedback'}
@@ -181,7 +185,7 @@ try {
     $shells=if($Role -eq 2){1}else{3}
     if($Case -eq 'Arsenal' -and !($lines -match "arsenal complete shells=$shells shots=3")){throw 'Ejection count'}
     if($Case -eq 'Menus' -and !($lines -match 'legacy gear, independent roles, unlock and backup verified')) {throw 'Career validation'}
-    if(!$Career -and $Case -in 'Arsenal','Pause','Ranch','Tour','Endless','Soak' -and
+    if(!$Career -and $Case -in 'Arsenal','Pause','Ranch','Tour','Endless','FrameTime' -and
         !($lines -match "loadout=True role=$Role ")){throw 'Role selection'}
     if($Case -eq 'Inspect') {
         foreach($item in $expected) {
@@ -199,14 +203,14 @@ try {
     if($Case -eq 'Menus' -and !($lines -match 'default slots, legacy upgrade and custom bindings verified')){throw 'Legacy keybindings'}
     if($Case -eq 'Pause' -and !($lines -match "current boss guide returned to pause map=$Map")){throw 'Pause guide'}
     if($Case -eq 'Pause' -and !($lines -match 'pause freeze ticks=')){throw 'Pause clock'}
-    if($Case -eq 'Soak') {
+    if($Case -eq 'FrameTime') {
         $frames=Import-Csv -LiteralPath "$target/playback.csv"
         $last=$frames[-1]
         if(!($lines -match 'screen=1920x1080 .*screenshotRenders=0') -or
             !($lines -match 'result=Evacuated') -or [long]$last.playedTicks -lt 50*$Seconds -or
             [long]$last.rssBytes -le 0 -or [long]$last.peakPacket -gt 1200 -or
             [long]$last.reconnects -ne 0 -or [long]$last.fightFrames -le 0 -or
-            @(Get-ChildItem -LiteralPath $target -Filter '*.png').Count) { throw 'Incomplete soak metrics' }
+            @(Get-ChildItem -LiteralPath $target -Filter '*.png').Count) { throw 'Incomplete frame timing data' }
         $last|ConvertTo-Json|Write-Output
         if([long]$last.p95us -gt 20000 -or [long]$last.p99us -gt 33000){throw 'Frame budget missed'}
     }

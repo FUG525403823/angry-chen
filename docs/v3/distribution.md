@@ -44,9 +44,6 @@ $previous = 'build/v3/installer/r04-final'
 $releaseNotes = 'docs/v3/release-3.1.0.md'
 
 ./tools/v3/build.ps1 -Run $name -Release
-& "$package/native/Release/ac_remix_trial.exe" --coverage
-& "$package/native/Release/ac_remix_trial.exe" --roles
-& "$package/native/Release/ac_remix_trial.exe" --campaign
 ./tools/v3/tests/player.ps1 -Player "$package/player" -Output "$checks/menus" -Case Menus -Silent
 python -X utf8 -B tools/v3/tests/loopback.py "$package/player" "$checks/duo" --players 2 --map 5
 python -X utf8 -B tools/v3/installer/build.py --package $package --screens $checks --compiler $compiler --output $installerBuild

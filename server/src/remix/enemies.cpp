@@ -23,9 +23,9 @@ void Run::spawn(Breed breed, Vec position) {
   int hp = 86;
   switch (breed) {
     case Breed::Wool: break;
-    case Breed::Ram: hp = 127; s.radius = .77f; s.speed = 2.8f; break;
-    case Breed::Runner: hp = 54; s.radius = .52f; s.speed = 4.1f; break;
-    case Breed::Tank: hp = 212; s.radius = .93f; s.speed = 1.95f; break;
+    case Breed::Ram: hp = 127; s.radius = kRamRadius; s.speed = 2.8f; break;
+    case Breed::Runner: hp = 54; s.radius = kRunnerRadius; s.speed = 4.1f; break;
+    case Breed::Tank: hp = 212; s.radius = kTankRadius; s.speed = 1.95f; break;
     case Breed::Spitter: hp = 90; s.speed = 2.5f; break;
     case Breed::Boss:
       hp = (goal == Goal::King ? 14100 : story() ? 8780 : 6750) * (3 * team + 1) / 4;
@@ -160,7 +160,7 @@ void Run::attack(Sheep& s, int slot) {
     return;
   }
   if ((now + s.id) % 12 == 0 || s.target.len() == 0 || (s.at - s.target).len() < .083f)
-    s.target = paths[s.radius > .8f ? 1 : 0].next(s.at, f.at);
+    s.target = paths[s.radius > kRamRadius ? 1 : 0].next(s.at, f.at);
   s.heading = (s.target - s.at).unit();
   Vec push{};
   for (const auto& o : herd) {

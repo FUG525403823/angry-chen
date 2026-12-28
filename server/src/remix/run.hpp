@@ -126,6 +126,18 @@ struct Run {
   Arena arena() const { return {layout().limit, layout().solids, {}, kTravelStep}; }
   Arena movement(int slot, std::span<Disc> buffer) const;
   Vec cartAxis() const;
+  struct MovingBody {
+    Vec pivot, axis;
+    float low, high, radius;
+    Vec nearest(Vec p) const {
+      return pivot + axis * std::clamp((p-pivot).dot(axis),low,high);
+    }
+    bool touches(Vec p,float r) const {
+      // Movement leaves a fraction of a millimetre of separation.
+      return (p-nearest(p)).len() <= r+radius+.002f;
+    }
+  };
+  std::array<MovingBody,2> movingBodies() const;
   void pushAside(Vec& at, float radius, Vec center, float margin, int slot);
   int people(bool connected = false) const;
   int add(std::string name);

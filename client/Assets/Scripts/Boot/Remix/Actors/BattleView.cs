@@ -176,7 +176,7 @@ namespace Ac.Remix
                 float speed=(pose.Held&Held.Aim)!=0?Data.Walk*.68f:(pose.Held&Held.Sprint)!=0?Data.Sprint:Data.Walk;
                 V dir=Quaternion.Euler(0,pose.Yaw,0)*At(pose.X,0,pose.Z).normalized;
                 bool ice=session.State.Map==3 && Data.Maps[3].Special(origin.X,origin.Z);
-                var change=dir*speed*p.Speed*dt*(ice?.46f:1f);
+                var change=dir*speed*p.Speed*dt*(ice?Data.IceSpeed:1f);
                 if (localDash>0)
                 {
                     change=dashDir*(Data.DashMeters*Data.Hz/(float)Data.DashTicks)*Mathf.Min(dt,localDash);

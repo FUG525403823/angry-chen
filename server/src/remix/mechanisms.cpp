@@ -187,31 +187,23 @@ void Run::pinball() {
   for(auto& p:players) if(p.online && p.body.hp>0 &&
       std::abs(std::abs(p.body.at.x)-kBoostX)<kBoostWidth && std::abs(p.body.at.z)<kBoostLength)
     p.body.force.z=std::clamp(p.body.force.z+std::copysign(1.45f,p.body.at.x),-12.f,12.f);
-  const float angle = 18.f + 31.f * std::sin(static_cast<float>(elapsed) * .052f);
+  const auto paddles=movingBodies();
   auto contact = [&](Vec at,float radius) {
     for(const auto& b:layout().boxes) {
       if(b.material!=11) continue;
       const Vec gap=at-b.center;
-      if (gap.len() < radius+2.06f) return gap.unit()*17.f;
+      if (gap.len() < radius+kBumperRange) return gap.unit()*17.f;
     }
-    for (int sign : {-1,1}) {
-      const float k = static_cast<float>(sign);
-      const Vec axis=forward(-k*(90.f-angle));
-      const auto d = at - Vec{k*12,-15};
-      const Vec gap = d - axis * std::clamp(d.dot(axis),0.f,7.4f);
-      if (gap.len() < radius+.52f) return Vec{-k*6.9f,18};
-    }
+    for (const auto& b:paddles)
+      if (b.touches(at,radius)) return Vec{-std::copysign(6.9f,b.pivot.x),18};
     return Vec{};
   };
   for(int i=0;i<4;++i) {
     auto& p=players[i];
     if(!p.present || !p.online || p.body.hp<=0) continue;
     const auto impulse=contact(p.body.at,kPlayerRadius);
-    for (float k:{-1.f,1.f}) {
-      const Vec axis=forward(-k*(90.f-angle));
-      const Vec pivot{k*12,-15};
-      pushAside(p.body.at,kPlayerRadius,pivot+axis*std::clamp((p.body.at-pivot).dot(axis),0.f,7.4f),.52f,i);
-    }
+    for (const auto& b:paddles)
+      pushAside(p.body.at,kPlayerRadius,b.nearest(p.body.at),b.radius,i);
     if (p.bounce>0) {--p.bounce; continue;}
     if(impulse.len()<1) continue;
     p.body.force=impulse*1.55f;
@@ -224,7 +216,7 @@ void Run::pinball() {
     if(impulse.len()<1) continue;
     if (s.boss() && s.shielded && s.state == Intent::Rush) {
       for (const auto& box : layout().boxes) {
-        if (box.material == 11 && (box.center-s.at).len() < s.radius+2.06f) {
+        if (box.material == 11 && (box.center-s.at).len() < s.radius+kBumperRange) {
           shieldCrash(s, box.center, s.chargeTarget >= 0 ? s.chargeTarget : nearest(s.at));
           break;
         }
@@ -241,22 +233,16 @@ void Run::pinball() {
 }
 
 void Run::market() {
-  for (int lane : {-1, 1}) {
-    const int time = (elapsed + (lane > 0 ? kCartOffsetTicks : 0)) % kCartPeriod;
-    const Vec cart{static_cast<float>(lane) * kCartLane, static_cast<float>(lane) * (static_cast<float>(time)*kCartSpeed - (layout().limit+5))};
-    const Vec kick{0,static_cast<float>(lane) * 16};
+  for (const auto& cart:movingBodies()) {
+    const Vec kick=cart.axis*16;
     for (int i=0;i<4;++i) {
-      auto& p = players[i];
-      if (!p.online || p.body.hp<=0) continue;
-      const auto d = p.body.at - cart;
-      if (std::abs(d.x)<1.22f && std::abs(d.z)<1.58f) {
-        wound(i,10,cart,kick);
-        pushAside(p.body.at,kPlayerRadius,{cart.x,cart.z+std::clamp(d.z,-.57f,.57f)},.82f,i);
-      }
+      auto& p=players[i];
+      if (!p.online || p.body.hp<=0 || !cart.touches(p.body.at,kPlayerRadius)) continue;
+      wound(i,10,cart.pivot,kick);
+      pushAside(p.body.at,kPlayerRadius,cart.nearest(p.body.at),cart.radius,i);
     }
-    for (auto& s : herd) {
-      const auto d = s.at - cart;
-      if (std::abs(d.x) > s.radius+.78f || std::abs(d.z)>s.radius+1.1f || s.flashes>0 || s.shielded) continue;
+    for (auto& s:herd) {
+      if (!cart.touches(s.at,s.radius) || s.flashes>0 || s.shielded) continue;
       s.impulse = kick;
       s.hp -= 54;
       s.flashes = 9;
@@ -267,27 +253,19 @@ void Run::market() {
 }
 
 void Run::carnival() {
-  // The rail and carousel positions derive from the replicated encounter clock.
-  const auto axis = forward(static_cast<float>(elapsed) * .84f);
-  const Vec center{5,0};
-  const int trainTick = elapsed % kTrainPeriod;
-  const Vec train{-(layout().limit+5) + static_cast<float>(trainTick) * kTrainSpeed, kTrainZ};
+  const auto [carousel,train]=movingBodies();
   const auto strike = [&](Vec at, float radius) {
-    const auto offset = at - center;
-    const float along = std::clamp(offset.dot(axis),-5.8f,5.8f);
-    if ((offset - axis * along).len() < radius + .46f)
-      return axis.right() * (along > 0 ? 12.f : -12.f);
-    if (std::abs(at.z - train.z) < radius + .83f && std::abs(at.x - train.x) < radius + 2.9f)
-      return Vec{17,0};
+    if (carousel.touches(at,radius))
+      return carousel.axis.right() * ((at-carousel.pivot).dot(carousel.axis)>0 ? 12.f : -12.f);
+    if (train.touches(at,radius)) return Vec{17,0};
     return Vec{};
   };
   for (int i=0; i<4; ++i) {
-    auto& p = players[i];
+    auto& p=players[i];
     if (!p.online || p.body.hp<=0) continue;
-    const auto kick = strike(p.body.at,kPlayerRadius);
-    const auto axle=center+axis*std::clamp((p.body.at-center).dot(axis),-5.8f,5.8f);
-    pushAside(p.body.at,kPlayerRadius,axle,.46f,i);
-    pushAside(p.body.at,kPlayerRadius,{train.x+std::clamp(p.body.at.x-train.x,-2.2f,2.2f),train.z},.83f,i);
+    const auto kick=strike(p.body.at,kPlayerRadius);
+    pushAside(p.body.at,kPlayerRadius,carousel.nearest(p.body.at),carousel.radius,i);
+    pushAside(p.body.at,kPlayerRadius,train.nearest(p.body.at),train.radius,i);
     if (kick.len() > 0) wound(i,8,p.body.at - kick,kick);
   }
   for (auto& s : herd) {

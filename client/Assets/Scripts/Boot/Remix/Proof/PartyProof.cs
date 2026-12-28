@@ -63,7 +63,7 @@ namespace Ac.Remix
             int.TryParse(Arg("-proofSeat"),out int seat);
             Nick=new[]{"陈sir","雪团","棉花糖","月背牧场巡逻队员"}[Mathf.Clamp(seat,0,3)];
             leaveHost=Arg("-proofLeaveHost")=="1";
-            dropPlanned=Mode==Mode.Tour && Arg("-proofDrop")=="1";
+            dropPlanned=Arg("-proofDrop")=="1";
             FrameLimit=60;
             ApplyVideo();
         }
@@ -71,13 +71,15 @@ namespace Ac.Remix
         {
             if(!partyProof || !dropPlanned || session==null || !session.Connected) return false;
             var s=session.State;
-            if(!dropStarted && s.Phase==Phase.Vote && s.Stage==2) {
-                // Do not poll or send until the other three have changed maps.
+            bool breakHere=Mode==Mode.Tour ? s.Phase==Phase.Vote && s.Stage==2 :
+                s.Phase==Phase.Fight && s.Run==1 && s.Played>=140;
+            if(!dropStarted && breakHere) {
+                // Force a socket change after the server marks this seat offline.
                 dropStarted=true;
                 beforeDrop=s.Instance;
                 heldSeat=session.Slot; heldCode=session.Code; oldPort=session.LocalPort;
-                wakeAt=Clock+4.25f;
-                Debug.Log("[proof] offline on vote instance="+beforeDrop+" slot="+heldSeat);
+                wakeAt=Clock+(Mode==Mode.Tour?4.25f:2.64f);
+                Debug.Log("[proof] offline on "+s.Phase+" instance="+beforeDrop+" slot="+heldSeat);
             }
             return dropStarted && Clock<wakeAt;
         }
@@ -166,13 +168,23 @@ namespace Ac.Remix
             if(dropStarted && !dropVerified) {
                 if(Clock<wakeAt || s.Phase!=Phase.Fight) return true;
                 if(session.Slot!=heldSeat || session.Code!=heldCode || session.LocalPort==oldPort ||
-                    s.Instance!=beforeDrop+1 || s.Map!=scenery.Map || prepared!=s.Instance ||
+                    s.Instance!=beforeDrop+(Mode==Mode.Tour?1:0) || s.Map!=scenery.Map || prepared!=s.Instance ||
+                    session.Me.Primary!=heldSeat ||
                     resetOn!=s.Instance || session.Reconnections!=1) {
                     Debug.LogError("[proof] did not rejoin new scene"); Application.Quit(4);return true;
                 }
                 dropVerified=true;
                 Debug.Log("[proof] caught up instance="+s.Instance+" map="+s.Map+" slot="+session.Slot);
                 Capture("returned");
+            }
+            if(page==Page.Battle && s.Stage==0 && s.Wave==1 && s.Elapsed<60 && captured.Add("builds-"+s.Run)) {
+                for(int i=0;i<s.Players.Length;++i) {
+                    var player=s.Players[i];
+                    if(player.Present && (player.Primary!=i || player.Secondary>=0 || player.Cards!=0)) {
+                        Debug.LogError("[proof] opening mismatch on seat "+i);Application.Quit(4);return true;
+                    }
+                }
+                Debug.Log("[proof] independent opening picks run="+s.Run+" team="+s.Team);
             }
             if(page==Page.Battle && s.Stage==0 && s.Wave==1 && s.Run==1 && s.Elapsed<60) {
                 // Pan towards the adjacent spawn before the first engagement.

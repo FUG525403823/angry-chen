@@ -121,12 +121,12 @@ namespace Ac.Remix
             {
                 int side=j;
                 Transform paddle=Put(Root,Cached("Flipper",a=>{
-                    a.Beam(V.up*.58f,At(0,.58f,7.4f),1,.86f,NeonPink,.21f);
-                    a.Beam(V.up*.91f,At(0,.91f,7.4f),1.09f,.14f,Lit(Gold));
+                    a.Beam(V.up*.58f,At(0,.58f,Data.PaddleLength),Data.PaddleRadius*2,.86f,NeonPink,.21f);
+                    a.Beam(V.up*.91f,At(0,.91f,Data.PaddleLength),1.09f,.14f,Lit(Gold));
                     a.Tube(V.zero,V.up*1.17f,.86f,.81f,0x512274);
                     a.Tube(V.up*1.14f,V.up*1.3f,.57f,.57f,Lit(Mint));
-                }),At(side*12,0,-15));
-                movers.Add(t=>paddle.rotation=Quaternion.Euler(0,-side*(72-31*Mathf.Sin(t*2.6f)),0));
+                }),At(side*Data.PaddleX,0,Data.PaddleZ));
+                movers.Add(t=>paddle.rotation=Quaternion.Euler(0,-side*(Data.PaddleAngle-Data.PaddleArc*Mathf.Sin(t*Data.Hz*Data.PaddleRate)),0));
             }
         }
     }

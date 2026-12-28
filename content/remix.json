@@ -12,6 +12,8 @@
   "dashMeters": 4,
   "walk": 6.4,
   "mechanisms": {
+    "offstage": 5, "carouselX": 5, "carouselZ": 0, "carouselDegrees": 0.84,
+    "paddleX": 12, "paddleZ": -15, "paddleAngle": 72, "paddleArc": 31, "paddleRate": 0.052,
     "trainZ": -10, "trainSpeed": 0.27, "trainPeriod": 500,
     "cartLane": 5, "cartSpeed": 0.223, "cartPeriod": 540, "cartOffsetTicks": 270,
     "boostX": 30, "boostLength": 22, "boostWidth": 2
@@ -19,6 +21,10 @@
   "collision": {
     "playerRadius": 0.38, "travelStep": 0.15, "allyPush": 2.4,
     "supplyWidth": 0.61, "supplyDepth": 0.41, "supplyHeight": 1.55,
+    "woolRadius": 0.64, "ramRadius": 0.77, "runnerRadius": 0.52, "tankRadius": 0.93,
+    "trainHalf": 2.2, "trainRadius": 0.83, "carouselHalf": 5.8, "carouselRadius": 0.46,
+    "trolleyHalf": 0.57, "trolleyRadius": 0.82, "iceSpeed": 0.46,
+    "paddleLength": 7.4, "paddleRadius": 0.52, "bumperRange": 2.06,
     "cacheRadius": 0.76, "cartRadius": 0.91, "cartOffset": 0.41
   },
   "sprint": 9.1,

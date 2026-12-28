@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0xf65e550cu;
+inline constexpr std::uint32_t kContent = 0xf54e93ccu;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -21,9 +21,32 @@ inline constexpr float kAllyPush = 2.4f;
 inline constexpr float kSupplyWidth = 0.61f;
 inline constexpr float kSupplyDepth = 0.41f;
 inline constexpr float kSupplyHeight = 1.55f;
+inline constexpr float kWoolRadius = 0.64f;
+inline constexpr float kRamRadius = 0.77f;
+inline constexpr float kRunnerRadius = 0.52f;
+inline constexpr float kTankRadius = 0.93f;
+inline constexpr float kTrainHalf = 2.2f;
+inline constexpr float kTrainRadius = 0.83f;
+inline constexpr float kCarouselHalf = 5.8f;
+inline constexpr float kCarouselRadius = 0.46f;
+inline constexpr float kTrolleyHalf = 0.57f;
+inline constexpr float kTrolleyRadius = 0.82f;
+inline constexpr float kIceSpeed = 0.46f;
+inline constexpr float kPaddleLength = 7.4f;
+inline constexpr float kPaddleRadius = 0.52f;
+inline constexpr float kBumperRange = 2.06f;
 inline constexpr float kCacheRadius = 0.76f;
 inline constexpr float kCartRadius = 0.91f;
 inline constexpr float kCartOffset = 0.41f;
+inline constexpr float kOffstage = 5;
+inline constexpr float kCarouselX = 5;
+inline constexpr float kCarouselZ = 0;
+inline constexpr float kCarouselDegrees = 0.84f;
+inline constexpr float kPaddleX = 12;
+inline constexpr float kPaddleZ = -15;
+inline constexpr float kPaddleAngle = 72;
+inline constexpr float kPaddleArc = 31;
+inline constexpr float kPaddleRate = 0.052f;
 inline constexpr float kTrainZ = -10;
 inline constexpr float kTrainSpeed = 0.27f;
 inline constexpr int kTrainPeriod = 500;

@@ -169,7 +169,7 @@ namespace Ac.Remix
                 int lane=j;
                 var cart=Put(Root,Cached("Shopping spree",ShoppingCart));
                 cart.localRotation=Quaternion.Euler(0,j>0?0:180,0);
-                movers.Add(t=>cart.localPosition=At(lane*Data.CartLane,0,lane*(((t*Data.Hz+(lane>0?Data.CartOffsetTicks:0))%Data.CartPeriod)*Data.CartSpeed-(edge+5))));
+                movers.Add(t=>cart.localPosition=At(lane*Data.CartLane,0,lane*(((t*Data.Hz+(lane>0?Data.CartOffsetTicks:0))%Data.CartPeriod)*Data.CartSpeed-(edge+Data.Offstage))));
             }
         }
     }

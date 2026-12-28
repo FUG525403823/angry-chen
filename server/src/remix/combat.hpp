@@ -42,7 +42,7 @@ struct Sheep {
   int bossMap = 0;
   Vec at{}, heading{0, -1}, impulse{}, target{};
   int hp = 80, maxHp = 80;
-  float radius = .64f, speed = 2.4f;
+  float radius = kWoolRadius, speed = 2.4f;
   int elite = 0, timer = 0, cooldown = 0, slow = 0, burn = 0, mark = 0;
   int killer = -1, flashes = 0, freeze = 0, burnOwner = -1;
   Tick rammed = 0;

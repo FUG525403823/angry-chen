@@ -35,7 +35,7 @@ namespace Ac.Remix
             SetupPartyProof();
             if(Arg("-proofMenus")=="1") VerifyCareer();
             recordClip=Arg("-proofClip")=="1" && Arg("-proofArsenal")=="1" && !partyProof && Arg("-proofDuration")==null;
-            if(int.TryParse(Arg("-proofDuration"),out int seconds) && seconds>=1 && seconds<=7200) {
+            if(int.TryParse(Arg("-proofDuration"),out int seconds) && seconds>=1 && seconds<=120) {
                 Mode=Mode.Endless; report=new PlaybackReport(proof,seconds);
             }
             if(AudioListener.volume>.010001f) { Debug.LogError("[proof] volume cap"); Application.Quit(2); return; }
@@ -164,7 +164,7 @@ namespace Ac.Remix
             }
             if (page==Page.Home)
             {
-                if(report!=null) { Enter(true); return; }
+                if(report!=null || Arg("-proofShort")=="1") { Enter(true); return; }
                 if(!captured.Contains("home")) { Capture("home"); return; }
                 if(Arg("-proofMenus")=="1") {
                     if(!captured.Contains("feedback-0")) {
@@ -365,7 +365,13 @@ namespace Ac.Remix
             if (s.Escorts>0) Capture("guards-"+s.Stage);
             if (s.Elapsed>450) Capture("close-"+s.Stage);
             if (s.Elapsed>940) Capture("combat-"+s.Stage);
-            if(Arg("-proofShort")=="1" && s.Elapsed>553) { Debug.Log("[proof] short complete"); Application.Quit(); return; }
+            if(Arg("-proofShort")=="1") {
+                if(s.Elapsed>=152) Capture("field-"+s.Map);
+                if(s.Elapsed>=220) {
+                    Debug.Log("[proof] field map="+s.Map+" shots="+session.Me.Shots+" hp="+session.Me.Hp);
+                    Application.Quit(session.Me.Hp>0 && session.Me.Shots>0?0:4);return;
+                }
+            }
             Pilot();
             if (session.Me.Hp<=0 || (partyProof && HelpSquad(s))) return;
             if(s.Barrier>0) Capture("shield-"+s.Stage);

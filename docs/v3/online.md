@@ -23,7 +23,7 @@ Linux x86-64 需要 systemd、Python 3、系统包 python3-cryptography、CMake 
 
 ```sh
 cmake -S server -B out -G Ninja -DCMAKE_BUILD_TYPE=Release -DAC_WERROR=ON
-cmake --build out --parallel 2 --target ac_server ac_tests ac_test_harness ac_remix_trial
+cmake --build out --parallel 2 --target ac_server ac_tests ac_remix_trial
 ctest --test-dir out --output-on-failure
 /usr/bin/python3 -B -m unittest discover -s deploy/online -p 'test_*.py'
 /usr/bin/python3 -B deploy/online/probe.py --server out/ac_server

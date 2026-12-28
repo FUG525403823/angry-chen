@@ -11,6 +11,7 @@ param(
     [ValidateRange(1,10)][int]$Waves=1,
     [switch]$HostLeaves,
     [switch]$Circuit,
+    [switch]$Reconnect,
     [switch]$Online
 )
 $ErrorActionPreference='Stop'
@@ -31,7 +32,7 @@ $processes=@()
 $service=$null
 $modeId=@{ Endless=6; Tour=1; Ranch=0 }[$Mode]
 $again=if($Mode -eq 'Endless' -or $Circuit){1}else{0}
-$cut=if($Mode -eq 'Tour'){1}else{0}
+$cut=if($Mode -eq 'Tour' -or $Reconnect){1}else{0}
 $limit=if($Mode -eq 'Endless'){265}elseif($Mode -eq 'Ranch'){485}else{1350}
 if($Mode -eq 'Endless') { $limit+=($Waves-1)*260 }
 if($Circuit){$limit=4*$limit}
@@ -112,7 +113,10 @@ try {
         }
         if($again -and (!($log -match 'unanimous replay requested') -or
             !(Test-Path -LiteralPath "$root/seat-$i/result-2.png" -PathType Leaf))) {throw "Seat $i replay failed"}
-        if($i -eq ($Players-1) -and $cut -and !($log -match '\[proof\] caught up instance=3 ')) { throw 'Map resume failed' }
+        if($i -eq ($Players-1) -and $cut) {
+            $instance=if($Mode -eq 'Tour'){3}else{1}
+            if(!($log -match "\[proof\] caught up instance=$instance .*slot=$i")){throw 'Session resume failed'}
+        }
         $profile=Get-Content -LiteralPath (Join-Path $root "seat-$i/career-v1.json") -Encoding utf8 -Raw|ConvertFrom-Json
         if($null -eq $score){$score=$profile.highScore}
         if($Circuit){

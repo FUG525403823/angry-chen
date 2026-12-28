@@ -4,6 +4,14 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 
 [试玩与操作](docs/v3/play.md) · [重制路线与阶段记录](docs/v3/README.md) · [验收索引](docs/evidence/README.md) · [组队与连续对局检查](docs/evidence/v3-party.md) · [开发文档](docs/README.md)
 
+## 3.2.0 本地预览
+
+`main` 已加入实体碰撞、三张 72 米与三张 96 米地图、每人独立选择的四种开局能力、六套首领模型和九套武器检视。保留协议 4，客户端与服务端需匹配相同的内容标识。
+
+[本地组队与操作](docs/v3/play.md#320-本地预览) · [专精与混搭](docs/v3/play.md#选择核心能力) · [各图路线](docs/v3/play.md#地图与移动) · [源码构建](#从源码构建)
+
+此轮只推送源码。请用同一构建中的 `ac_server.exe` 验证联机。下面的安装与在线服务说明适用于已发布版本。
+
 ## 开战
 
 在 [GitHub 正式版](https://github.com/FUG525403823/angry-chen/releases/latest) 下载 **AngryChen-Setup.exe**。3.0.3 玩家请先退出游戏，再选择原目录覆盖安装一次。3.1.0 起可在主菜单查看更新内容和大小，确认后自动安装并重启。断网时仍可玩单人。
@@ -14,7 +22,7 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 
 玩家不用手动开服或配置网络。部署、更新与回滚见[联机服务维护](docs/v3/online.md)。
 
-- **牧场速战** 先清三批羊，挑一张强化，再对付羊春问界。
+- **牧场速战** 预览版先选四种核心能力之一。清完三批羊，挑一张强化，再对付羊春问界。
 - **角色** 初始角色陈sir擅长快速切枪与战术换弹。累计击杀 50 只羊解锁梨桑，首次参与破盾解锁宿三，首次胜利解锁莉掩邱。四人能在同一局使用相同角色。
 - **三幕远征** 三次地图投票组成八条路线，六战之间有五次强化选择。
 - **自由作战** 六图各有清剿、防守、护送、收集撤离和无尽。可选休闲、普通、疯狂、地狱四档难度。
@@ -60,38 +68,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -Run prev
 
 [客户端入口](client/README.md) · [服务端入口](server/README.md) · [双端内容源](content/remix.json) · [打包脚本](tools/v3/build.ps1)
 
-## 生成和验证安装包
+## 正式发行
 
-正式构建使用 `-Release`，完整的安装、签名、回滚和 GitHub 发布步骤见[发行维护](docs/v3/distribution.md)。以下示例用于本地预览。
-
-安装工具位于 [tools/v3/installer](tools/v3/installer)。需要 Windows 64 位、Python 3.10 以上、Pillow、微软雅黑和 Inno Setup 6.7。示例使用本机的 ISCC.exe 路径。可修改 `$compiler` 指向其他安装路径。打包采用已提交的播放器、启动画面和该次联机回归的截图。下例使用 Python cryptography 和临时证书在本机运行加密双人联测，保留正式连接配置。
-
-```powershell
-$run = 'build/v3/packages/preview'
-$screens = 'build/v3/checks/preview'
-$compiler = 'build/v3/installer-tools/inno673/tools/ISCC.exe'
-$setup = 'build/v3/installer/preview'
-./tools/v3/tests/player.ps1 -Player "$run/player" -Output "$screens/menus" -Case Menus -Silent
-python -X utf8 -B tools/v3/tests/loopback.py "$run/player" "$screens/duo" --players 2 --map 5 --circuit
-python -X utf8 -B tools/v3/installer/build.py --package $run --screens $screens --compiler $compiler --output $setup
-```
-
-先用 `-Prepare` 把唯一的安装包复制到工作区外的专用目录，防止程序继承工作区的低完整性标签而无法创建临时文件。下例使用 F 盘，按实际情况选择其他可写磁盘。已有同名文件时校验摘要，遇到内容不同或混有其他文件的目录会停止。更新前先归档上一份。
-
-```powershell
-$release = 'F:\游戏\安装包'
-./tools/v3/installer/verify.ps1 -Build $setup -Prepare -OutputDirectory $release
-```
-
-在资源管理器中打开这个目录，双击安装包，在向导中选择安装目录。保持 Windows 默认临时目录设置。完成后将 `$installed` 设为实际安装目录，联测并核对同一个安装包、游戏文件、依赖及快捷方式。
-
-```powershell
-$installed = 'F:\游戏\陈sir Vs 羊问界'
-./tools/v3/tests/party.ps1 -Player $installed -Output "$screens/change" -Online -Players 3 -Mode Endless -HostLeaves
-./tools/v3/installer/verify.ps1 -Build $setup -Installation $installed -Publish -OutputDirectory $release
-```
-
-桌面和开始菜单快捷方式按当前用户创建。受限环境如果不能注册应用，可从安装目录的游戏图标进入，卸载入口在「游戏说明」中。游戏内通过签名清单和 SHA-256 验证更新。安装包没有 Windows Authenticode 签名，联机证书只用于验证服务器身份。详见 [Windows 安装与联机验证](docs/evidence/v3-windows.md)。
+构建安装包、签名、更新与回滚见[发行维护](docs/v3/distribution.md)。开发预览到 `player/` 即可试玩。
 
 ## 验证
 
@@ -103,7 +82,16 @@ $installed = 'F:\游戏\陈sir Vs 羊问界'
 | 服务端玩法 | 在已有构建目录运行 CTest，覆盖断言及七种模式各一局，可按场景单独复现 |
 | 客户端预测与快照 | `./tools/p0-ci-offline-client.ps1` |
 | 联机流程 | `./tools/v3/tests/smoke.ps1 -Server build/v3/packages/preview/player/ac_server.exe` |
-| 外观和手感 | 用实际播放器看对应场景和动作 |
+| 外观和手感 | 按改动选一个播放器场景，`Field` 进入指定地图短战，`Bosses` 逐角度取景，`Inspect` 按角色录制检视 |
+| 战斗性能 | 仅在性能有变化时用 `FrameTime`，默认采样 20 秒 |
+
+例如在 Windows 上查看扩建后的游乐园，或让四个本地窗口同房并断线重连。每次指定新的输出目录。
+
+```powershell
+$player = 'build/v3/packages/preview/player'
+./tools/v3/tests/player.ps1 -Player $player -Output build/v3/checks/fair -Case Field -Map 1 -Silent
+./tools/v3/tests/party.ps1 -Player $player -Output build/v3/checks/team -Players 4 -Mode Endless -Map 5 -MixedRoles -Reconnect
+```
 
 ## 旧版与工作区
 

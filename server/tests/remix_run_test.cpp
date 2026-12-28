@@ -384,7 +384,7 @@ AC_TEST(remix_all_cart_segments_clear_static_cover) {
     AC_CHECK(a.free(m.bossStart,bossRadius));
     for(auto target:m.nodes) AC_CHECK(a.free(target,.45f));
     // Verify actual graph waypoints, not only the two endpoints.
-    for(float clearance:{.77f,bossRadius}) {
+    for(float clearance:{kRamRadius,bossRadius}) {
       Paths paths; paths.build(a,clearance);
       for(auto target:m.nodes) {
         auto from=m.bossStart;
@@ -399,7 +399,7 @@ AC_TEST(remix_all_cart_segments_clear_static_cover) {
     }
     for (int i=0; i<4; ++i) for(int step=0;step<=80;++step) {
       Vec pos = m.route[i]+(m.route[i+1]-m.route[i])*(static_cast<float>(step)/80.f);
-      AC_CHECK(a.free(pos,1.32f));
+      AC_CHECK(a.free(pos,kCartRadius+kCartOffset));
     }
   }
 }

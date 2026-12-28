@@ -80,6 +80,10 @@ AC_TEST(remix_hunter_attack_window_melee_techniques_and_all_mixed_pairs) {
 }
 
 AC_TEST(remix_shotgun_single_proc_shock_echo_frost_spread_and_no_recursive_damage) {
+  auto timed=start(Surge);
+  timed.players[0].input.receive({1,0,timed.epoch,Op::Dash});
+  timed.step();
+  AC_CHECK(timed.players[0].build.surge==2*kHz);
   auto r=start(Surge); auto& p=r.players[0];
   specialize(r); r.apply(0,9);r.apply(0,16);
   r.action(0,{1,0,r.epoch,Op::Dash});

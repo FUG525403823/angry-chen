@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0xf65e550cu;
+    public const uint Content = 0xf54e93ccu;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -18,9 +18,32 @@ internal static class Data {
     public const float SupplyWidth = 0.61f;
     public const float SupplyDepth = 0.41f;
     public const float SupplyHeight = 1.55f;
+    public const float WoolRadius = 0.64f;
+    public const float RamRadius = 0.77f;
+    public const float RunnerRadius = 0.52f;
+    public const float TankRadius = 0.93f;
+    public const float TrainHalf = 2.2f;
+    public const float TrainRadius = 0.83f;
+    public const float CarouselHalf = 5.8f;
+    public const float CarouselRadius = 0.46f;
+    public const float TrolleyHalf = 0.57f;
+    public const float TrolleyRadius = 0.82f;
+    public const float IceSpeed = 0.46f;
+    public const float PaddleLength = 7.4f;
+    public const float PaddleRadius = 0.52f;
+    public const float BumperRange = 2.06f;
     public const float CacheRadius = 0.76f;
     public const float CartRadius = 0.91f;
     public const float CartOffset = 0.41f;
+    public const float Offstage = 5;
+    public const float CarouselX = 5;
+    public const float CarouselZ = 0;
+    public const float CarouselDegrees = 0.84f;
+    public const float PaddleX = 12;
+    public const float PaddleZ = -15;
+    public const float PaddleAngle = 72;
+    public const float PaddleArc = 31;
+    public const float PaddleRate = 0.052f;
     public const float TrainZ = -10;
     public const float TrainSpeed = 0.27f;
     public const int TrainPeriod = 500;

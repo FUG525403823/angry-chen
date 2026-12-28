@@ -62,18 +62,18 @@ namespace Ac.Remix
         {
             int t=s.Elapsed;
             if(s.Map==1) {
-                float a=t*.84f*(float)Math.PI/180;
-                Segment(at,5,0,(float)Math.Sin(a),(float)Math.Cos(a),-5.8f,5.8f,.46f);
-                Segment(at,-(map.Limit+5)+(t%Data.TrainPeriod)*Data.TrainSpeed,Data.TrainZ,1,0,-2.2f,2.2f,.83f);
+                float a=t*Data.CarouselDegrees*(float)Math.PI/180;
+                Segment(at,Data.CarouselX,Data.CarouselZ,(float)Math.Sin(a),(float)Math.Cos(a),-Data.CarouselHalf,Data.CarouselHalf,Data.CarouselRadius);
+                Segment(at,-(map.Limit+Data.Offstage)+(t%Data.TrainPeriod)*Data.TrainSpeed,Data.TrainZ,1,0,-Data.TrainHalf,Data.TrainHalf,Data.TrainRadius);
             } else if(s.Map==3) {
                 for(int lane=-1;lane<=1;lane+=2) {
                     int time=(t+(lane>0?Data.CartOffsetTicks:0))%Data.CartPeriod;
-                    Segment(at,lane*Data.CartLane,lane*(time*Data.CartSpeed-map.Limit-5),0,1,-.57f,.57f,.82f);
+                    Segment(at,lane*Data.CartLane,lane*(time*Data.CartSpeed-map.Limit-Data.Offstage),0,1,-Data.TrolleyHalf,Data.TrolleyHalf,Data.TrolleyRadius);
                 }
             } else if(s.Map==4) {
-                float a=(72-31*(float)Math.Sin(t*.052f))*(float)Math.PI/180;
+                float a=(Data.PaddleAngle-Data.PaddleArc*(float)Math.Sin(t*Data.PaddleRate))*(float)Math.PI/180;
                 for(int side=-1;side<=1;side+=2)
-                    Segment(at,side*12,-15,(float)Math.Sin(-side*a),(float)Math.Cos(a),0,7.4f,.52f);
+                    Segment(at,side*Data.PaddleX,Data.PaddleZ,(float)Math.Sin(-side*a),(float)Math.Cos(a),0,Data.PaddleLength,Data.PaddleRadius);
             }
         }
 

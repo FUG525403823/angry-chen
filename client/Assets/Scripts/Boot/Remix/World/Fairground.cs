@@ -62,7 +62,7 @@ namespace Ac.Remix
                 // Concentric paving around the wheel and striped ticket lanes.
                 for(int j=0;j<4;++j) {
                     a.Ring(At(-8,.017f,23),5+j*.44f,.14f,Lit(j%2==0?Gold:Pink),48,true);
-                    a.Ring(At(5,.017f,0),6.2f+j*.19f,.08f,Lit(j%2==0?Mint:Pink),42,true);
+                    a.Ring(At(Data.CarouselX,.017f,Data.CarouselZ),Data.CarouselHalf+.4f+j*.19f,.08f,Lit(j%2==0?Mint:Pink),42,true);
                 }
                 for(int j=-1;j<=1;j+=2) {
                     for(int k=0;k<16;++k) {
@@ -143,20 +143,20 @@ namespace Ac.Remix
             var spin=Put(Root,Cached("Merry go round",a=>{
                 for(int j=-1;j<=1;j+=2)
                 {
-                    a.Box(At(0,.75f,j*3.65f),At(.61f,.48f,4.23f),Red,.09f);
-                    a.Box(At(0,.89f,j*3.65f),At(.64f,.18f,4.29f),Lit(Gold));
-                    V p=At(0,1.3f,j*5.5f);
+                    a.Box(At(0,.75f,j*(Data.CarouselHalf*.5f+.75f)),At(.61f,.48f,Data.CarouselHalf-1.57f),Red,.09f);
+                    a.Box(At(0,.89f,j*(Data.CarouselHalf*.5f+.75f)),At(.64f,.18f,Data.CarouselHalf-1.51f),Lit(Gold));
+                    V p=At(0,1.3f,j*(Data.CarouselHalf-.3f));
                     a.Tube(p-V.up*1.22f,p+V.up*3.4f,.079f,.076f,Cream);
                     a.Ball(p,At(.96f,.43f,.39f),Cream);
                     a.Box(p+At(j*.72f,.4f,0),At(.5f,1,.42f),Cream,.08f,0,0,-j*23);
                     a.Ball(p+At(j*1.03f,.88f,0),At(.52f,.26f,.31f),Gold);
                     a.Ball(p+V.up*.3f,At(.41f,.22f,.4f),Pink);
                 }
-            }),At(5,0,0));
+            }),At(Data.CarouselX,0,Data.CarouselZ));
             var train=Put(Root,Cached("Cotton express",a=>{
                 for(int i=-1;i<=1;++i)
                 {
-                    V p=At(i*1.98f,.69f,0);
+                    V p=At(i*Data.TrainHalf*.9f,.69f,0);
                     a.Box(p,At(1.9f,.93f,1.6f),i==0?0x23a2e8:Red,.15f);
                     a.Box(p+V.up*.53f,At(1.94f,.23f,1.7f),Gold,.064f);
                     for(int j=-1;j<=1;j+=2)
@@ -167,8 +167,8 @@ namespace Ac.Remix
                 a.Round(At(2.86f,.87f,0),.37f,Lit(Cream));
             }));
             movers.Add(t=>{
-                spin.localRotation=Quaternion.Euler(0,t*42,0);
-                train.localPosition=At(-(edge+5)+(t*Data.Hz%Data.TrainPeriod)*Data.TrainSpeed,0,Data.TrainZ);
+                spin.localRotation=Quaternion.Euler(0,t*Data.Hz*Data.CarouselDegrees,0);
+                train.localPosition=At(-(edge+Data.Offstage)+(t*Data.Hz%Data.TrainPeriod)*Data.TrainSpeed,0,Data.TrainZ);
             });
         }
         const int AquaColor=0x53f2ff;
