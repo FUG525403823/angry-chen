@@ -19,6 +19,7 @@ namespace Ac.Remix
 
     internal sealed partial class Overlay
     {
+        public BossGuide GuideViewer { get; private set; }
         void BossGuide(RemixGame g)
         {
             int map=g.GuideMap;
@@ -37,6 +38,7 @@ namespace Ac.Remix
             var display=Rect(page,"Boss model",-401,39,590,367);
             var surface=display.gameObject.AddComponent<RawImage>();
             var turn=display.gameObject.AddComponent<BossGuide>();
+            GuideViewer=turn;
             turn.Display(map,surface);
             Label(page,"拖动旋转   /   滚轮缩放   /   右键复位",-401,246,18,Sub,512);
             string[] labels={"弱点","攻击","破盾","道具","弹反","近战"};
@@ -96,13 +98,37 @@ namespace Ac.Remix
         public void OnPointerClick(PointerEventData e) {
             if(e.button==PointerEventData.InputButton.Right) { yaw=201;pitch=0;zoom=1; }
         }
+        // Capture the actual rotating guide model without UI or target overlays.
+        public void CaptureModel(string path,float angle)
+        {
+            float original=yaw;
+            yaw=angle;actor.ShowShadow(false);
+            foreach(var point in points) if(point) point.gameObject.SetActive(false);
+            Draw();
+            var old=RenderTexture.active;
+            var tex=new Texture2D(canvas.width,canvas.height,TextureFormat.RGBA32,false);
+            try {
+                RenderTexture.active=canvas;
+                tex.ReadPixels(new Rect(0,0,canvas.width,canvas.height),0,0);
+                System.IO.File.WriteAllBytes(path,tex.EncodeToPNG());
+            }
+            finally {
+                Destroy(tex);
+                RenderTexture.active=old;
+                foreach(var point in points) if(point) point.gameObject.SetActive(true);
+                yaw=original;actor.ShowShadow(true);
+                Draw();
+            }
+        }
         void Update() => Draw();
         void Draw()
         {
             if(!lens) return;
             float t=Time.unscaledTime;
-            actor.Place(new Sheep {Id=21,Radius=1.55f},0,t,true);
-            actor.Root.localPosition=V.down*2.03f;
+            var shape=Data.BossShapes[map];
+            float center=map==1?2.82f:map==2?2.48f:map==3?2.41f:map==5?2.35f:2.04f;
+            actor.Place(new Sheep {Id=21,Radius=shape.Radius},0,t,true);
+            actor.Root.localPosition=V.down*center;
             actor.Root.localRotation=Quaternion.identity;
             pivot.localRotation=Quaternion.Euler(pitch,yaw,0);
             for(int i=0;i<points.Length;++i) {
@@ -110,11 +136,12 @@ namespace Ac.Remix
                 float sign=i%2==0?-1:1;
                 var angle=t*(map==1?56:77.5f);
                 bool orb=map==1 || map==4 || i>=2;
-                p.localPosition=orb?Radius(angle,2.82f*sign)+V.up*(map==4?-.99f+2.36f*Mathf.Abs(Mathf.Sin(angle*Mathf.Deg2Rad*2)):.49f+.66f*sign*Mathf.Sin(angle*Mathf.Deg2Rad*2)):
-                    map==0?At(1.59f*sign,1.33f,1.97f):At(1.94f*sign,.18f,.02f);
+                p.localPosition=(orb?Radius(angle,shape.Orbit*sign)+V.up*(map==4?1.04f+2.36f*Mathf.Abs(Mathf.Sin(angle*Mathf.Deg2Rad*2)):2.52f+.66f*sign*Mathf.Sin(angle*Mathf.Deg2Rad*2)):
+                    At(shape.MountX*sign,shape.MountY,shape.MountZ))-V.up*center;
+                p.localScale=V.one*(shape.PartRadius/.68f);
                 p.rotation=lens.transform.rotation*Quaternion.Euler(0,0,map==0?-16*sign:0);
             }
-            lens.orthographicSize=2.69f/zoom;
+            lens.orthographicSize=(center+.58f)/zoom;
             lens.Render();
         }
         void OnDestroy()

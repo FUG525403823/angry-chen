@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Arsenal','Clip','Showroom','Menus','Display','Pause','Music','Ranch','Tour','Endless','Soak')][string]$Case='Arsenal',
+    [ValidateSet('Bosses','Arsenal','Clip','Showroom','Menus','Display','Pause','Music','Ranch','Tour','Endless','Soak')][string]$Case='Arsenal',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,3)][int]$Role=0,
     [ValidateRange(0,7)][int]$Route=7,
@@ -41,6 +41,10 @@ if($Career) {
 $limit=110
 $expected=@()
 $extra=switch($Case) {
+    'Bosses' {
+        $expected=foreach($i in 0..5){"boss-guide-$i";"scene-$i";foreach($j in 0..2){"boss-$i-$j"}}
+        @('-proofBosses','1')
+    }
     'Arsenal' {
         $expected=foreach($g in 0..2){foreach($shot in 'hip','aim','fire','case','view','load','out','in'){"$shot-$g"}}
         if($Role -eq 2){

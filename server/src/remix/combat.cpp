@@ -197,13 +197,14 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
     float stop = arena.trace(origin, dir, weapon.range, eye, slope);
     if (slope < 0) stop = std::min(stop, -eye / slope);
     float after = -.001f;
+    Sheep* pierced=nullptr;
     for (int penetration = 0; penetration <= tune.pierce; ++penetration) {
       Sheep* victim = nullptr;
       float nearest = stop;
       bool crit = false;
       int part = -1;
       for (auto& s : herd) {
-        if (s.hp <= 0) continue;
+        if (s.hp <= 0 || &s==pierced) continue;
         // A plate can extend outside the body silhouette. Rewind both to the same input.
         if (s.shielded) for (int n = 0; n < 4; ++n) {
           const auto& node = s.barrier.parts[n];
@@ -211,16 +212,27 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
           const auto sample = node.history.past(now, a.seen, node.at, node.height);
           const Vec gap = sample.at - origin;
           const float d = gap.dot(dir), x = gap.dot(dir.right()), y = eye+slope*d-sample.height;
-          if (d <= after || d >= nearest || x*x+y*y > .68f*.68f) continue;
+          const auto radius=kBossShapes[s.bossMap].partRadius;
+          if (d <= after || d >= nearest || x*x+y*y > radius*radius) continue;
           nearest = d; part = n; victim = &s; crit = true;
         }
         const Vec offset = s.history.rewind(now, a.seen, s.at) - origin;
+        const auto& shape=kBossShapes[s.bossMap];
+        if(s.boss() && !s.shielded) {
+          const Vec face=offset+s.heading*shape.faceZ;
+          float d=face.dot(dir),x=face.dot(dir.right()),y=eye+slope*d-shape.faceY;
+          if(d>after && d<nearest && x*x+y*y<=shape.headRadius*shape.headRadius) {
+            nearest=d;part=-1;victim=&s;
+            crit=y>0 || s.state==Intent::Dizzy || s.mark>0;
+          }
+        }
         const float along = offset.dot(dir);
         const float side = offset.dot(dir.right());
         const float above = eye + slope * along - s.centerY();
         const float radius = s.radius + .09f;
-        if (along <= after || along >= nearest || side * side + above * above > radius * radius) continue;
-        if (victim == &s && part >= 0 && along + .35f >= nearest) continue;
+        const float vertical=s.boss()?above*radius/(shape.halfHeight+.09f):above;
+        if (along <= after || along >= nearest || side * side + vertical * vertical > radius * radius) continue;
+        if (victim==&s && (part>=0 || crit)) continue;
         nearest = along;
         part = -1;
         victim = &s;
@@ -232,6 +244,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
       }
       if (!victim) break;
       after = nearest;
+      pierced=victim;
       const float falloff = shellLoad() && nearest > 10 ? .68f : 1.f;
       const float mult = (crit ? tune.critical : 1.f) * (fury > 0 ? 1.55f : 1.f) * falloff;
       if (victim->shielded) {

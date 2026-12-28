@@ -345,6 +345,7 @@ namespace Ac.Remix
                     sheep.Add(row.Id,model);
                 }
                 model.Place(row,dt,Clock,eye:view.transform.position);
+                if(row.Breed==Breed.Boss) model.Plates(session.State);
                 if(Testing && report==null && row.Breed==Breed.Boss && model.CloseToCamera)
                     Capture("boss-contact");
             }

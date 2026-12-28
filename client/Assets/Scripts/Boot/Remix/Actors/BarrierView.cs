@@ -66,7 +66,7 @@ namespace Ac.Remix
                     var t=weak[i]; t.gameObject.SetActive(true);
                     t.position=XZ(s.Nodes[i],s.NodeY[i]);
                     t.rotation=view.transform.rotation*Quaternion.Euler(0,0,s.Map==0?(i==0?16:-16):Mathf.Sin(Clock*4)*12);
-                    t.localScale=V.one*(.91f+s.Parts[i]*.001f+.04f*Mathf.Sin(Clock*9));
+                    t.localScale=V.one*(Data.BossShapes[s.Map].PartRadius/.68f)*(.96f+.04f*Mathf.Sin(Clock*9));
                 }
                 if(s.Flights[i]==0) { if(flights[i]) flights[i].gameObject.SetActive(false); }
                 else {

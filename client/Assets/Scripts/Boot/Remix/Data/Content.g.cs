@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x0c7b998du;
+    public const uint Content = 0xf65e550cu;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -50,6 +50,20 @@ internal static class Data {
         new[] { "莉掩邱", "女", "精准狙击", "弱点标记", "生命 80，弱点倍率 2.2。瞄准命中后标记敌人，部位伤害更高。", "首次胜利" },
     };
     public static readonly int[,] Loadouts = { {0, 1, 2}, {0, 3, 4}, {0, 5, 6}, {0, 7, 8} };
+    internal readonly struct BossShape {
+        public readonly float Radius, Center, HalfHeight, FaceZ, FaceY, HeadRadius, MountX, MountY, MountZ, Orbit, PartRadius;
+        public BossShape(float radius, float center, float halfHeight, float faceZ, float faceY, float headRadius, float mountX, float mountY, float mountZ, float orbit, float partRadius) {
+            Radius=radius; Center=center; HalfHeight=halfHeight; FaceZ=faceZ; FaceY=faceY; HeadRadius=headRadius; MountX=mountX; MountY=mountY; MountZ=mountZ; Orbit=orbit; PartRadius=partRadius;
+        }
+    }
+    public static readonly BossShape[] BossShapes = {
+        new BossShape(1.68f, 1.76f, 1.26f, 1.42f, 2.03f, 0.98f, 1.78f, 2.49f, 2.16f, 3.14f, 0.63f),
+        new BossShape(1.34f, 2.12f, 1.54f, 1.05f, 2.77f, 0.88f, 0, 0, 0, 3.08f, 0.67f),
+        new BossShape(1.81f, 1.96f, 1.56f, 1.39f, 2.16f, 1.02f, 1.96f, 2.19f, 1.12f, 3.25f, 0.68f),
+        new BossShape(1.76f, 1.83f, 1.34f, 1.46f, 2.09f, 1.03f, 0, 0, 0, 3.2f, 0.67f),
+        new BossShape(1.59f, 1.96f, 1.54f, 1.29f, 2.03f, 0.8f, 0, 0, 0, 3.18f, 0.68f),
+        new BossShape(1.62f, 2.15f, 1.21f, 1.2f, 2.31f, 0.9f, 2.08f, 2.71f, 1.73f, 3.33f, 0.66f),
+    };
     public static readonly MapData[] Maps = {
         new MapData("疯狂牧场", "羊春问界", "穿过双门谷仓绕到背后，借草垛和电网截停冲撞。", 1, 36, new Obstacle[] {
             new Obstacle(-11, -9, 3, 1.3f, 2.5f, 0),

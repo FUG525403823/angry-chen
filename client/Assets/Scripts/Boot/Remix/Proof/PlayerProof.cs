@@ -100,6 +100,20 @@ namespace Ac.Remix
             if(AudioListener.volume>.010001f) {Debug.LogError("[proof] gain exceeded");Application.Quit(3);return;}
             if(elapsed>(Mode==Mode.Endless?7600:1300) || !string.IsNullOrEmpty(error)) { Debug.LogError("[proof] failed "+error); Application.Quit(2); return; }
             if(partyProof && DriveParty()) return;
+            if(Arg("-proofBosses")=="1") {
+                for(int i=0;i<6;i++) {
+                    if(!captured.Contains("scene-"+i)) {
+                        PreviewLocation(Mode.Cull,i,Difficulty); Capture("scene-"+i); return;
+                    }
+                    if(!captured.Contains("boss-guide-"+i)) {
+                        GuideMap=i;LibraryTab=7;Show(Page.Library);
+                        for(int j=0;j<3;j++)
+                            ui.GuideViewer.CaptureModel(Path.Combine(proof,"boss-"+i+"-"+j+".png"),j==0?180:j==1?251:32);
+                        Capture("boss-guide-"+i); return;
+                    }
+                }
+                Debug.Log("[proof] all boss views saved");Application.Quit();return;
+            }
             if(Arg("-proofDisplay")=="1") { DriveDisplayProof(elapsed);return; }
             if(Arg("-proofMusic")=="1") {
                 if(elapsed>52) { Debug.LogError("[proof] score timeout");Application.Quit(4);return; }

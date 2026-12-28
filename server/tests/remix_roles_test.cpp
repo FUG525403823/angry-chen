@@ -170,7 +170,7 @@ AC_TEST(remix_parry_six_boss_charges_halves_full_shield_and_allows_mixed_break) 
     r.regroup();
     auto& b=*r.leader();
     auto& f=r.players[0].body;
-    b.at=f.at+Vec{0,2.55f}; b.heading={0,-1}; b.state=Intent::Rush; b.timer=25;
+    b.at=f.at+Vec{0,b.radius+1.f}; b.heading={0,-1}; b.state=Intent::Rush; b.timer=25;
     f.immune=0; edge(r,Op::Parry); r.step();
     AC_CHECK(b.state==Intent::Dizzy && f.hp==100 && f.riposte && !f.stagger);
     AC_CHECK(b.barrier.hp==b.barrier.maximum/2);
@@ -238,7 +238,7 @@ AC_TEST(remix_delayed_retransmitted_parries_have_one_server_result_across_links)
 }
 
 AC_TEST(remix_six_leaders_fixed_contact_on_twenty_links_and_delayed_counterattack) {
-  // Launch every charge at the same distance, independent of the link.
+  // Keep the same distance between the collision hulls for every silhouette and link.
   // The first possible physical contact is always update ten. Neither the
   // boss nor the guard window is rescheduled to compensate for a lost edge.
   for(int map=0;map<6;++map) for(int ms:{0,80,100,150,200}) for(int loss:{0,3,5,10}) {
@@ -251,7 +251,7 @@ AC_TEST(remix_six_leaders_fixed_contact_on_twenty_links_and_delayed_counterattac
     auto& p=r.players[0];
     auto& f=p.body;
     f.immune=0;
-    boss.at=f.at+Vec{0,6.46f}; boss.heading={0,-1}; boss.state=Intent::Rush; boss.timer=45;
+    boss.at=f.at+Vec{0,boss.radius+4.91f}; boss.heading={0,-1}; boss.state=Intent::Rush; boss.timer=45;
     const int transit=(ms+39)/40;
     const int half=boss.barrier.maximum/2;
     const Action guard{1,r.now,r.epoch,Op::Parry};

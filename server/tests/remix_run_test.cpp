@@ -380,10 +380,11 @@ AC_TEST(remix_all_cart_segments_clear_static_cover) {
     Arena a{m.limit,m.solids};
     for(int dx:{-3,-1,0,1,3})
       for(float dz:{0.f,-2.5f}) AC_CHECK(a.free(m.start+Vec{static_cast<float>(dx),dz},kPlayerRadius));
-    AC_CHECK(a.free(m.bossStart,1.55f));
+    float bossRadius=kBossShapes[static_cast<std::size_t>(&m-kMaps.data())].radius;
+    AC_CHECK(a.free(m.bossStart,bossRadius));
     for(auto target:m.nodes) AC_CHECK(a.free(target,.45f));
     // Verify actual graph waypoints, not only the two endpoints.
-    for(float clearance:{.77f,1.55f}) {
+    for(float clearance:{.77f,bossRadius}) {
       Paths paths; paths.build(a,clearance);
       for(auto target:m.nodes) {
         auto from=m.bossStart;

@@ -27,13 +27,13 @@ namespace Ac.Remix
             float pitch=map==1?-6:map==5?-6:map==2?-4:map==3?1:-3;
             float heading=map==0?0:map==1?3:map==2?18:map==3?-12:map==4?5:6;
             var yaw=Quaternion.Euler(0,heading,0);
-            var offset=map==3?V.left*4.19f:map==4?V.forward*5.9f:V.zero;
+            var offset=map==1?At(-9,0,8):map==3?V.left*4.19f:map==4?V.forward*5.9f:V.zero;
             cam.fieldOfView=poster?41:46;
-            float depth=poster?5.85f:5.05f;
+            float depth=poster?6.06f:5.57f;
             if(map==2 || map==3 || map==1) depth+=.25f;
             cam.transform.SetPositionAndRotation(offset+yaw*At(0,y,-7.3f),Quaternion.Euler(pitch,heading,0));
             var pos=offset+yaw*At(poster?2.48f:1.58f,0,-7.3f+depth);
-            subject.Place(new Sheep { Id=301, Radius=poster?1.07f:1.01f, At=new Point(pos.x,pos.z),
+            subject.Place(new Sheep { Id=301, Radius=Data.BossShapes[map].Radius*(map==1?.586f:map==2?.65f:map==5?.61f:map==3?.65f:.72f), At=new Point(pos.x,pos.z),
                 Yaw=heading+208+Mathf.Sin(time*.7f)*6 },0,time,true);
         }
 
@@ -72,12 +72,12 @@ namespace Ac.Remix
                 } else {
                     cam.clearFlags=CameraClearFlags.SolidColor;
                     cam.backgroundColor=Color.clear;
-                    cam.orthographic=true;cam.orthographicSize=1.21f;
+                    cam.orthographic=true;cam.orthographicSize=boss?1.72f:1.21f;
                     var offset=V.up*700;
-                    actor.Place(new Sheep{Id=55,Radius=.7f,At=new Point(0,0),Yaw=207,Elite=boss?0:map+1},0,.7f,true);
+                    actor.Place(new Sheep{Id=55,Radius=boss?Data.BossShapes[map].Radius*.5f:.7f,At=new Point(0,0),Yaw=207,Elite=boss?0:map+1},0,.7f,true);
                     actor.Root.position+=offset;
                     cam.transform.position=offset+At(0,1.4f,-6);
-                    cam.transform.LookAt(offset+V.up*.97f);
+                    cam.transform.LookAt(offset+V.up*(boss?1.19f:.97f));
                 }
                 cam.Render();
                 var card=new RenderTexture(w,h,0,RenderTextureFormat.ARGB32) {

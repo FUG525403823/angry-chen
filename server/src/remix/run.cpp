@@ -148,7 +148,7 @@ void Run::load() {
   canLocks = {};
   cans = {};
   paths[0].build(arena(), .77f);
-  paths[1].build(arena(), 1.55f);
+  paths[1].build(arena(), kBossShapes[map].radius);
   herd.clear();
   hazards.clear();
   events.clear();

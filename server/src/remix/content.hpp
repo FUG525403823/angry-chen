@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0x0c7b998du;
+inline constexpr std::uint32_t kContent = 0xf65e550cu;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -68,6 +68,15 @@ template<std::size_t N> constexpr auto withStations(const std::array<Box,N>& box
     all[N+i]={stations[i],{kSupplyWidth,kSupplyDepth},kSupplyHeight,-1};
   return all;
 }
+struct BossShape { float radius, center, halfHeight, faceZ, faceY, headRadius, mountX, mountY, mountZ, orbit, partRadius; };
+inline constexpr std::array<BossShape,6> kBossShapes{{
+  {1.68f, 1.76f, 1.26f, 1.42f, 2.03f, 0.98f, 1.78f, 2.49f, 2.16f, 3.14f, 0.63f},
+  {1.34f, 2.12f, 1.54f, 1.05f, 2.77f, 0.88f, 0, 0, 0, 3.08f, 0.67f},
+  {1.81f, 1.96f, 1.56f, 1.39f, 2.16f, 1.02f, 1.96f, 2.19f, 1.12f, 3.25f, 0.68f},
+  {1.76f, 1.83f, 1.34f, 1.46f, 2.09f, 1.03f, 0, 0, 0, 3.2f, 0.67f},
+  {1.59f, 1.96f, 1.54f, 1.29f, 2.03f, 0.8f, 0, 0, 0, 3.18f, 0.68f},
+  {1.62f, 2.15f, 1.21f, 1.2f, 2.31f, 0.9f, 2.08f, 2.71f, 1.73f, 3.33f, 0.66f},
+}};
 inline constexpr std::array<Box, 30> kBoxes0{{
   {{-11, -9}, {3, 1.3f}, 2.5f, 0},
   {{10, -8}, {1.4f, 3}, 2.15f, 0},

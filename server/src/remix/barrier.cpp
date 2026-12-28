@@ -43,20 +43,19 @@ const Sheep* Run::leader() const {
 
 void Run::weakParts(Sheep& boss) {
   auto& b = boss.barrier;
+  const auto& shape=kBossShapes[map];
   for (int i = 0; i < 4; ++i) {
     auto& node = b.parts[i];
     if (!node.hp) continue;
     const float side = i % 2 ? 1.f : -1.f;
     const float a = static_cast<float>(elapsed) * (map == 1 ? 1.12f : 1.55f);
     if (map == 1 || map == 4 || i >= 2) {
-      node.at = boss.at + forward(a) * (side * 2.82f);
+      node.at = boss.at + forward(a) * (side * shape.orbit);
       const float orbit = side * std::sin(a * kRad * 2.f);
       node.height = map == 4 ? 1.04f + 2.36f * std::abs(orbit) : 2.52f + .66f * orbit;
     } else {
-      const bool horn = map == 0;
-      node.at = boss.at + boss.heading.right() * (side * (horn ? 1.59f : 1.94f)) +
-                boss.heading * (horn ? 1.97f : .02f);
-      node.height = horn ? 3.36f : 2.21f;
+      node.at=boss.at+boss.heading.right()*(side*shape.mountX)+boss.heading*shape.mountZ;
+      node.height=shape.mountY;
     }
     node.history.record(now, node.at, node.height);
   }

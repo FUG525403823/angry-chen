@@ -102,7 +102,7 @@ Writer herdPacket(const Run& r, Token key) {
     w.u32(s.id); w.u8(static_cast<int>(s.breed)); w.u8(static_cast<int>(s.state));
     w.pos(s.at); w.fixed(s.heading.yaw()); w.fixed(s.radius);
     w.u32(std::max(0, s.hp)); w.u32(s.maxHp); w.u8(s.elite); w.u16(s.timer);
-    w.u8((s.flashes > 0) | ((s.slow > 0) << 1) | ((s.burn > 0) << 2) | ((s.mark > 0) << 3) | (s.shielded << 4) | (s.escort << 5) | ((s.freeze > 0) << 6));
+    w.u8((s.flashes > 0) | ((s.slow > 0) << 1) | ((s.burn > 0) << 2) | ((s.mark > 0) << 3) | (s.shielded << 4) | (s.escort << 5) | ((s.freeze > 0) << 6) | ((s.bounce > 0) << 7));
   }
   return w;
 }

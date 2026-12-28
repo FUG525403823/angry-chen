@@ -76,6 +76,22 @@ cpp += `template<std::size_t N> constexpr auto withStations(const std::array<Box
   return all;
 }
 `;
+const shapeFields=['radius','center','halfHeight','faceZ','faceY','headRadius',
+                   'mountX','mountY','mountZ','orbit','partRadius'];
+assert.equal(d.bossShapes.length, d.maps.length);
+cpp+='struct BossShape { float '+shapeFields.join(', ')+'; };\ninline constexpr std::array<BossShape,6> kBossShapes{{\n';
+cs+='    internal readonly struct BossShape {\n        public readonly float '+shapeFields.map(cap).join(', ')+';\n'+
+    '        public BossShape('+shapeFields.map(k=>'float '+k).join(', ')+') {\n'+
+    '            '+shapeFields.map(k=>cap(k)+'='+k+';').join(' ')+'\n        }\n    }\n'+
+    '    public static readonly BossShape[] BossShapes = {\n';
+for(const row of d.bossShapes) {
+  assert.equal(row.length,shapeFields.length);
+  assert(row[0]>1 && row[0]<2 && row[2]>0 && row[5]>0 && row[10]>0);
+  cpp+='  {'+row.map(literal).join(', ')+'},\n';
+  cs+='        new BossShape('+row.map(literal).join(', ')+'),\n';
+}
+cpp+='}};\n';
+cs+='    };\n';
 let maps = '';
 cs += '    public static readonly MapData[] Maps = {\n';
 d.maps.forEach((m, i) => {
