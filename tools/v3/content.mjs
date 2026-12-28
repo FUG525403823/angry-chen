@@ -136,6 +136,23 @@ for (const [key, count] of Object.entries(sizes)) {
   cpp += 'inline constexpr int k'+cap(key)+' = '+count+';\n';
   cs += '    public static readonly string[][] '+cap(key)+' = {\n'+rows.map(c => '        new[] { '+c.map(x=>JSON.stringify(x)).join(', ')+' },\n').join('')+'    };\n';
 }
+const {schools, recommended, thresholds, rules} = d.builds;
+assert.deepEqual(schools.map(row=>row[0]), [...themes.keys()]);
+assert(schools.every(row=>row.length===6 && row.every(text=>text.trim())));
+assert(recommended.length===4 && recommended.every(n=>Number.isInteger(n) && n>=0 && n<4));
+assert.deepEqual(thresholds,[1,3,5]);
+for (const [key,values] of Object.entries({recommended,thresholds,
+    cardSchool:d.cards.map(row=>schools.findIndex(s=>s[0]===row[2]))})) {
+  cpp += 'inline constexpr std::array<int,'+values.length+'> k'+cap(key)+'{'+values.join(', ')+'};\n';
+  cs += '    public static readonly int[] '+cap(key)+' = { '+values.join(', ')+' };\n';
+}
+for(const [key,v] of Object.entries(rules)) {
+  assert(Number.isInteger(v) && v>0);
+  cpp += 'inline constexpr int k'+cap(key)+' = '+v+';\n';
+  cs += '    public const int '+cap(key)+' = '+v+';\n';
+}
+cs += '    public static readonly string[][] Schools = {\n'+schools.map(row=>
+  '        new[] { '+row.map(x=>JSON.stringify(x)).join(', ')+' },\n').join('')+'    };\n';
 function emit(file, body) {
   if (process.argv.includes('--check')) {
     assert.equal(fs.readFileSync(file,'utf8').replaceAll('\r\n','\n'), body, 'stale '+file);

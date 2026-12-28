@@ -402,6 +402,26 @@
       ]
     }
   ],
+  "builds": {
+    "recommended": [0, 3, 1, 0],
+    "thresholds": [1, 3, 5],
+    "rules": {
+      "openingSeconds": 25, "minorCards": 2,
+      "huntTicks": 150, "huntPercent": 35, "huntMasterPercent": 70, "shatterPercent": 35,
+      "markTicks": 100, "hunterShield": 6,
+      "surgeTicks": 100, "shockMeters": 3, "shockDamage": 40, "surgeShield": 8,
+      "shockMasterMeters": 5, "echoDelay": 20, "dashRefund": 40,
+      "frostPeriod": 150, "frostMeters": 4, "chillTicks": 75, "emberTicks": 100,
+      "spreadMeters": 3, "burstDamage": 45, "burstMeters": 3,
+      "aidMeters": 7, "aidShield": 20, "aidHeal": 15, "toolDiscount": 15, "emergencyTicks": 1500
+    },
+    "schools": [
+      ["精准猎手", "猎杀本能", "命中弱点或可破坏部位后，\n3 秒内下一击伤害 +35%。", "弱点击杀返还 1 发弹药，近战获得 6 盾", "弱点命中自动标记目标 2 秒", "追击伤害提高至 +70%，破盾伤害 +35%"],
+      ["破阵冲锋", "动能爆发", "闪避后 2 秒内首次命中，\n对周围 3 米普通敌人造成\n40 伤害并击退。", "闪避额外获得 8 盾", "冲击波命中多只羊，闪避冷却缩短 0.8 秒", "冲击扩大至 5 米，0.4 秒后再次震荡"],
+      ["控场连锁", "元素共鸣", "每 3 秒首次命中释放\n4 米冰霜冲击，普通敌人\n减速 1.5 秒。", "冰霜冲击附加 2 秒灼烧", "冰火向 3 米内的其他目标扩散", "冰火交汇引爆 3 米范围，造成 45 伤害"],
+      ["援护工程", "战术屏障", "使用工具时，为自己和\n7 米内队友提供 20 点护盾。", "工具冷却缩短 15%", "战术屏障同时回复 15 点生命", "护盾耗尽触发紧急团队屏障，冷却 30 秒"]
+    ]
+  },
   "cards": [
     [
       "准星过载",
@@ -524,7 +544,7 @@
       "援护工程"
     ]
   ],
-  "wireRevision": 13,
+  "wireRevision": 14,
   "mods": [
     [
       "重弹",

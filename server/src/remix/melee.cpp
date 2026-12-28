@@ -59,7 +59,7 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
   comboTime = blade ? 40 : 0;
   const bool counter = riposte > 0;
   const bool finale = combo == 3;
-  float power = tune.damage * tune.gunDamage[gun] * (fury ? 1.55f : 1.f) *
+  float power = followup * tune.damage * tune.gunDamage[gun] * (fury ? 1.55f : 1.f) *
                 (counter ? 1.6f : finale ? 1.55f : combo == 2 ? 1.2f : 1.f);
   if (tune.opening && combo == 1) power *= 1.8f;
   if (tune.switchPower && switched) power *= 1.65f;
@@ -76,6 +76,7 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
     const float d = gap.len();
     if (d > reach+s.radius || (blade && d > .1f && gap.unit().dot(axis) < threshold)) continue;
     if (arena.trace(origin,gap.unit(),d,1.1f) < d-.05f) continue;
+    const bool precision = counter || finale || (!blade && d <= 1.6f+s.radius);
     const bool weak = counter || s.state == Intent::Dizzy || s.mark > 0;
     const bool exploit = tune.exploit && (s.burn || s.slow || s.freeze);
     const int amount = static_cast<int>(std::lround(static_cast<float>(weapon.damage)*power*
@@ -93,12 +94,12 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
         best = dist;
         part = j;
       }
-      const float shieldPower = tune.damage*tune.gunDamage[gun]*
+      const float shieldPower = followup*tune.damage*tune.gunDamage[gun]*
           (counter ? 1.6f : finale ? 1.4f : 1.f) * .8f;
-      hurt(s,static_cast<int>(static_cast<float>(weapon.damage)*shieldPower),false,report,part);
+      hurt(s,static_cast<int>(static_cast<float>(weapon.damage)*shieldPower),false,report,part,precision);
       continue;
     }
-    hurt(s,amount,weak,report);
+    hurt(s,amount,weak,report,-1,precision);
     if (!s.boss() && (!blade || finale || counter))
       s.impulse = gap.unit() * (blade ? 11.f : 18.f);
     if (tune.mark && shots%4 == 0) s.mark = 100;

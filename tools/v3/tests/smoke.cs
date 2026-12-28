@@ -21,6 +21,7 @@ internal static class RoomTest
             {
                 if (s == null) continue;
                 s.Poll(Now);
+                if(s.State.Phase==Phase.Opening && s.Me.Choice<0 && !s.Pending) s.Press(Op.Pick,default,s.Slot);
                 if (s.Error != null) throw new Exception(s.Error);
                 s.Send(Now, new Sample { Z = 0, Held = Held.Aim });
             }
@@ -233,6 +234,8 @@ internal static class RoomTest
             Until(() => Array.TrueForAll(team, p => p.State.Phase == Phase.Fight && p.Herd.Count >= 2));
             foreach (var p in team)
             {
+                for(int i=0;i<4;i++) if(p.State.Players[i].Primary!=i || p.State.Players[i].Secondary!=-1)
+                    throw new Exception("opening choices did not replicate");
                 var t = p.Herd.Rows[1]; // The left lane starts behind a hay bale.
                 var x = t.At.X - p.Me.At.X;
                 var z = t.At.Z - p.Me.At.Z;
@@ -251,6 +254,7 @@ internal static class RoomTest
             if (fourth.Me.Shots != 1 || fourth.Slot != 3) throw new Exception("resume identity");
             team[0].Dispose(); team[0] = null;
             Until(() => team[1].State.Host == 1);
+            if(fourth.Me.Primary!=3) throw new Exception("lost core on resume");
             Console.WriteLine("REMIX UDP PASS 4 players, loadouts, map ack, " + shots + " shots, " + hits + " hits, dash, reconnect and host migration");
             VerifySecondRoom(endpoint, online);
             if (timeoutTest) VerifyHostTimeout(endpoint, online);

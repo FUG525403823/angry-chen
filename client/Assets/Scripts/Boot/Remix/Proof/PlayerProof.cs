@@ -301,8 +301,10 @@ namespace Ac.Remix
             }
             if (page==Page.Cards)
             {
-                Capture("draft-"+s.Stage);
-                if(s.Elapsed>82 && session.Me.Choice<0) Press(Op.Pick,0);
+                bool opening=s.Phase==Phase.Opening;
+                Capture(opening?"opening":"draft-"+s.Stage);
+                if(s.Elapsed>56 && session.Me.Choice<0)
+                    Press(Op.Pick,opening?(s.Team>1?session.Slot:Data.Recommended[session.Me.Role]):0);
                 return;
             }
             if (page==Page.End)

@@ -131,5 +131,6 @@ AC_TEST(remix_full_snapshot_fits_with_barrier_hazards_drops_and_projectiles) {
   for(auto& p:r.players) p.name="123456789012345678901234";
   r.hazards.resize(28); r.packs.resize(kMaxPacks);
   for(auto& can:r.cans) can.life=99;
+  std::printf("FULL STATE bytes=%zu\n",statePacket(r,11,0).bytes.size());
   for(int slot=0;slot<4;++slot) AC_CHECK(statePacket(r,11,slot).bytes.size()<=kMaxDatagram);
 }

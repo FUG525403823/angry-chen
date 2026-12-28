@@ -6,9 +6,9 @@ namespace Ac.Remix
 {
     internal enum Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless }
     internal enum Goal { Cull, Captain, Hold, Escort, Evac, King }
-    internal enum Phase { Lobby, Loading, Fight, Draft, Vote, Result }
+    internal enum Phase { Lobby, Loading, Fight, Draft, Vote, Result, Opening }
     internal enum Outcome { None, Victory, Defeat, Time, Lost, Evacuated }
-    internal enum Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister, Swing, Deflect, Stagger }
+    internal enum Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister, Swing, Deflect, Stagger, Ability }
     internal enum Breed { Wool, Ram, Runner, Tank, Spitter, Boss }
     internal enum Intent { Chase, Windup, Rush, Dizzy, Cast, Leap }
 
@@ -59,6 +59,15 @@ namespace Ac.Remix
         public int DashTicks, DashCooldown, Loot, Channel;
         public int Mods, Contract, Relics, LastRelic, Bonus, Skin, Title;
         public uint Cards;
+        public int Primary=-1, Secondary=-1;
+        public bool Halfway;
+        public int Count(int school)
+        {
+            int n=0;
+            for(int i=0;i<Data.CardSchool.Length;i++)
+                if(Data.CardSchool[i]==school && (Cards&(1u<<i))!=0) n++;
+            return n;
+        }
         public int RescueTicks => ((Cards & (1u<<13)) != 0 ? 2 : 3) * Data.Hz;
         public readonly int[] Ammo = new int[3], Capacity = new int[3], Reserve = new int[3], Offer = new int[3];
         public void Read(Reader r)
@@ -82,13 +91,17 @@ namespace Ac.Remix
             Rescues = r.U16(); Revive = r.Byte(); Target = r.Byte() - 1;
             Tool = r.Byte(); ToolLock = r.U16(); LastHit = r.Byte();
             Cards = r.U32();
+            int build=r.Byte();
+            Primary=(build&7)-1; Secondary=((build>>3)&7)-1; Halfway=(build&64)!=0;
+            if(Primary>3 || Secondary>3 || (Secondary>=0 && (Secondary==Primary || Primary<0)))
+                throw new InvalidDataException("Invalid build");
             Mods = r.Byte(); Contract = r.Byte(); Relics = r.Byte(); LastRelic = r.Byte() - 1;
             Bonus = (int)r.U32(); Skin = r.Byte(); Title = r.Byte();
             Choice = r.Byte() - 1; Vote = r.Byte() - 1;
             for (int i = 0; i < 3; ++i) Offer[i] = r.Byte();
             Speed = r.Fixed(); DashTicks = r.Byte(); DashCooldown = r.U16();
             if (Mods >= 64 || Contract >= Data.Contracts.Length || Tool >= Data.Tools.Length ||
-                LastRelic >= Data.Relics.Length || Skin >= 6 || Title >= 6 || Gun >= 3 || MaxHp <= 0 || Choice >= 3 || Target >= 4 || Vote >= 2 ||
+                LastRelic >= Data.Relics.Length || Skin >= 6 || Title >= 6 || Gun >= 3 || MaxHp <= 0 || Choice >= 4 || Target >= 4 || Vote >= 2 ||
                 Offer[0] >= Data.Cards.Length || Offer[1] >= Data.Cards.Length || Offer[2] >= Data.Cards.Length)
                 throw new InvalidDataException("Invalid player");
         }
@@ -122,6 +135,7 @@ namespace Ac.Remix
         public int Cooling, Combo, Incident;
         public int Quota, Slain, Progress, Required, Integrity, Score, Carried, Picked, Escorts, PingTime, PingOwner;
         public Point Objective, Ping, Force;
+        public int Hunt,Surge,Frost,Emergency;
         public readonly Player[] Players = { new Player(), new Player(), new Player(), new Player() };
         public readonly int[] StationLock = new int[2];
         public readonly AmmoPack[] Packs = new AmmoPack[24];
@@ -161,8 +175,12 @@ namespace Ac.Remix
                 }
             }
             Carried = r.Byte(); Picked = r.Byte(); Escorts = r.Byte(); PingTime = r.U16(); PingOwner = r.Byte(); Ping = r.Pos();
-            foreach (var p in Players) p.Read(r);
+            foreach (var p in Players) {
+                p.Read(r);
+                if(p.Present && p.Choice>=3 && Phase!=Phase.Opening) return false;
+            }
             Force = r.Pos();
+            Hunt=r.Byte(); Surge=r.Byte(); Frost=r.Byte(); Emergency=r.U16();
             StationLock[0] = r.U16(); StationLock[1] = r.U16();
             PackCount = r.Byte();
             if (PackCount > Packs.Length) return false;
@@ -173,7 +191,7 @@ namespace Ac.Remix
             for (int i = 0; i < Count; i++)
                 Threats[i] = new Threat { Kind = r.Byte(), At = r.Pos(), Radius = r.Fixed(), Life = r.U16(), Delay = r.U16() };
             return r.Done && Map < Data.Maps.Length && Host < 4 && Team <= 4 && Difficulty < Data.Difficulties.Length &&
-                   Phase <= Phase.Result && Mode <= Mode.Endless && Goal <= Goal.King && Result <= Outcome.Evacuated;
+                   Phase <= Phase.Opening && Mode <= Mode.Endless && Goal <= Goal.King && Result <= Outcome.Evacuated;
         }
     }
     internal struct Sheep

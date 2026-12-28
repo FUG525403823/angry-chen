@@ -161,6 +161,7 @@ void Run::load() {
     p.wantsOut = p.endured = f.switched = false;
     p.lastHit = 0;
     p.stationLock = {};
+    p.build.hunt = p.build.surge = p.build.frost = p.build.echo = 0;
     p.carrying = p.justFailed = false;
     f.history = History{};
     f.yaw = f.pitch = 0;
@@ -230,18 +231,7 @@ void Run::complete() {
   }
   if (mode != Mode::Endless && stage == lastStage()) { finish(Result::Victory); return; }
   change(Phase::Draft, 18 * kHz);
-  for (auto& p : players) {
-    if (!p.present) continue;
-    for (int i = 0; i < 3; ++i) {
-      int card = random(kCards);
-      for (int j = 0; j < kCards; ++j) {
-        const auto end = p.offer.begin() + i;
-        if (!(p.cards & (1u << card)) && std::find(p.offer.begin(), end, card) == end) break;
-        card = (card + 1) % kCards;
-      }
-      p.offer[i] = card;
-    }
-  }
+  for (auto& p : players) if (p.present) offer(p);
 }
 void Run::finish(Result why) {
   result = why;
@@ -252,6 +242,9 @@ void Run::apply(int slot, int card) {
   auto& p = players[slot];
   if (card < 0 || card >= kCards || (p.cards & (1u << card))) return;
   p.cards |= 1u << card;
+  const int school=kCardSchool[card];
+  if(p.build.primary>=0 && school!=p.build.primary && p.build.secondary<0 && p.count(school)>=kMinorCards)
+    p.build.secondary=school;
   auto& f = p.body;
   auto& t = f.tune;
   switch (card) {
@@ -289,6 +282,8 @@ void Run::action(int slot, const Action& a) {
   if (phase == Phase::Lobby && a.op == Op::Ready)
     p.ready = a.value == 1 && (!grouped || people() >= 2);
   if (phase == Phase::Loading && a.op == Op::Loaded) p.loaded = true;
+  if (phase == Phase::Opening && a.op == Op::Pick && p.choice<0 && a.value>=0 && a.value<4)
+    p.choice=a.value;
   if (phase == Phase::Draft && a.op == Op::Pick && p.choice < 0 && a.value < 3 && a.value >= 0)
     p.choice = a.value;
   if (phase == Phase::Vote && a.op == Op::Vote && (a.value == 0 || a.value == 1)) p.vote = a.value;
@@ -320,6 +315,8 @@ void Run::action(int slot, const Action& a) {
     useTool(slot);
   } else if (f.press(a)) {
     if (a.op == Op::Dash) {
+      if (p.build.has(Surge)) p.build.surge=kSurgeTicks;
+      if (p.tier(Surge,0)) f.shield=std::min(100,f.shield+kSurgeShield);
       if (p.card(22)) f.rage = std::min(100, f.rage + 10);
       if (map == 5) { f.air = 48; f.force = f.force + f.dashDir * (layout().special(f.at)?8.3f:3.8f); }
       event(Fx::Dodge, slot, f.at, f.dashDir);
@@ -336,6 +333,7 @@ void Run::wound(int slot, int damage, Vec source, Vec impulse) {
   const int absorbed = std::min(damage, f.shield);
   f.shield -= absorbed;
   f.hp = std::max(0, f.hp - (damage - absorbed));
+  if (absorbed && !f.shield && p.tier(Aid,2) && !p.build.emergency) shelter(slot,true);
   p.lastHit = 18;
   f.immune = 25;
   if (!f.hp && p.card(17) && !p.endured) { f.hp = 1; f.immune = 2 * kHz; p.endured = true; }
@@ -395,9 +393,13 @@ void Run::playerStep(int slot) {
     }
     f.at=field.move(f.at,separation,kPlayerRadius);
   }
+  f.followup=p.build.hunt ? 1.f+static_cast<float>(p.tier(Hunt,2)?kHuntMasterPercent:kHuntPercent)/100.f : 1.f;
+  f.armorPower=p.tier(Hunt,2) ? 1.f+static_cast<float>(kShatterPercent)/100.f : 1.f;
   auto shot = f.step(now, controls, field, herd, frozen(f.at) ? .46f : 1.f);
+  f.followup=f.armorPower=1.f;
   if (dashing) ram(slot);
   if (!shot) return;
+  trigger(slot,*shot);
   // Zero means the shot ran out of range. The impact uses the firing
   // sample, so a later view change cannot drag the tracer across the sky.
   const int height = shot->endHeight < 0.f ? 0 :
@@ -445,12 +447,21 @@ void Run::step() {
         if (!timer) finish(Result::Lost);
         return;
       }
+      if (std::any_of(players.begin(),players.end(),[](const Member& p){return p.present && p.build.primary<0;}))
+        change(Phase::Opening,local?0:kOpeningSeconds*kHz);
+      else fight();
+      break;
+    case Phase::Opening:
+      for (const auto& p:players) if (p.present && p.choice<0 && (local || timer>0)) return;
+      for (auto& p:players) if (p.present && p.build.primary<0)
+        p.build.primary=p.choice<0?kRecommended[p.role]:p.choice;
       fight();
       break;
     case Phase::Fight: {
       // The online electorate can change even without another input.
       if (mode == Mode::Endless && evacuating()) { finish(Result::Evacuated); break; }
       ++played;
+      advanceBuilds();
       if (pingTime) --pingTime;
       for (auto& pack : packs) --pack.life;
       std::erase_if(packs, [](const AmmoPack& pack) { return pack.life <= 0; });
@@ -467,6 +478,14 @@ void Run::step() {
         if (p.online && (p.body.hp > 0 || (team == 1 && p.selfSave))) alive = true;
       if (!alive) { finish(Result::Defeat); break; }
       objectiveStep();
+      if (!story() && mode!=Mode::Endless && (goal==Goal::Evac ? carried>=2 : required>0 && progress*2>=required)) {
+        for(int i=0;i<4;++i) {
+          auto& p=players[i];
+          if(!p.present || p.build.primary<0 || p.build.halfway) continue;
+          p.build.halfway=true;
+          event(Fx::Ability,i,p.body.at,{},p.build.primary,3);
+        }
+      }
       if (phase == Phase::Fight && !timer) finish(Result::Time);
       break;
     }

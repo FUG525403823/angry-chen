@@ -12,15 +12,7 @@ namespace Ac.Remix
             Icon.Flag,Icon.Heart,Icon.Reload,Icon.Bolt,Icon.Snow,Icon.Crate,Icon.Dash,Icon.Shield
         };
         static readonly Icon[] RelicMarks={Icon.Heart,Icon.Dash,Icon.Star,Icon.Crate,Icon.Bolt,Icon.Book};
-        static Color GroupColor(int id)
-        {
-            switch(Data.Cards[id][2]) {
-                case "精准猎手":return Sun;
-                case "破阵冲锋":return C(0xff7054);
-                case "控场连锁":return C(0xad9eff);
-                default:return Aqua;
-            }
-        }
+        static Color GroupColor(int id) => SchoolColor(Data.CardSchool[id]);
         void Library(RemixGame game)
         {
             var p=game.Record;

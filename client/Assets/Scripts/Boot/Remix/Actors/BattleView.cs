@@ -208,6 +208,17 @@ namespace Ac.Remix
         void OnEffect(Effect e)
         {
             audioRig.Emit(e,session.Slot);
+            if(e.Kind==Fx.Ability) {
+                if(e.Slot==session.Slot) ui.PulseCore(e.Amount,e.Flags==3);
+                if(e.Amount!=0 && e.Flags!=3) {
+                    float radius=e.Amount==1?(e.Flags>0?Data.ShockMasterMeters:Data.ShockMeters):
+                        e.Amount==2?Data.FrostMeters:Data.AidMeters;
+                    for(int k=0;k<28;k++) {
+                        var axis=Radius(k*360f/28,1);
+                        Particle(XZ(e.At,.24f)+axis*radius*.72f,axis*4+V.up*(e.Amount==3?7:2),Trail.Spark);
+                    }
+                }
+            }
             if(e.Kind==Fx.Pickup && e.Slot==session.Slot && e.Flags>0 && e.Flags<SupplyNames.Length) {
                 supplyUntil=Clock+1.7f;
                 supplyMessage=SupplyNames[e.Flags];

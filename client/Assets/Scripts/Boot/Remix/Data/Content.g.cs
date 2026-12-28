@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0xbd1a0420u;
+    public const uint Content = 0x0c7b998du;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -318,6 +318,42 @@ internal static class Data {
         new[] { "磁力", "靠近时将玩家拉向自己" },
         new[] { "鼓舞", "周期性治疗邻近羊群" },
         new[] { "雷暴", "脚下出现延时雷击" },
+    };
+    public static readonly int[] Recommended = { 0, 3, 1, 0 };
+    public static readonly int[] Thresholds = { 1, 3, 5 };
+    public static readonly int[] CardSchool = { 0, 1, 2, 3, 0, 1, 2, 3, 0, 2, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 1, 3 };
+    public const int OpeningSeconds = 25;
+    public const int MinorCards = 2;
+    public const int HuntTicks = 150;
+    public const int HuntPercent = 35;
+    public const int HuntMasterPercent = 70;
+    public const int ShatterPercent = 35;
+    public const int MarkTicks = 100;
+    public const int HunterShield = 6;
+    public const int SurgeTicks = 100;
+    public const int ShockMeters = 3;
+    public const int ShockDamage = 40;
+    public const int SurgeShield = 8;
+    public const int ShockMasterMeters = 5;
+    public const int EchoDelay = 20;
+    public const int DashRefund = 40;
+    public const int FrostPeriod = 150;
+    public const int FrostMeters = 4;
+    public const int ChillTicks = 75;
+    public const int EmberTicks = 100;
+    public const int SpreadMeters = 3;
+    public const int BurstDamage = 45;
+    public const int BurstMeters = 3;
+    public const int AidMeters = 7;
+    public const int AidShield = 20;
+    public const int AidHeal = 15;
+    public const int ToolDiscount = 15;
+    public const int EmergencyTicks = 1500;
+    public static readonly string[][] Schools = {
+        new[] { "精准猎手", "猎杀本能", "命中弱点或可破坏部位后，\n3 秒内下一击伤害 +35%。", "弱点击杀返还 1 发弹药，近战获得 6 盾", "弱点命中自动标记目标 2 秒", "追击伤害提高至 +70%，破盾伤害 +35%" },
+        new[] { "破阵冲锋", "动能爆发", "闪避后 2 秒内首次命中，\n对周围 3 米普通敌人造成\n40 伤害并击退。", "闪避额外获得 8 盾", "冲击波命中多只羊，闪避冷却缩短 0.8 秒", "冲击扩大至 5 米，0.4 秒后再次震荡" },
+        new[] { "控场连锁", "元素共鸣", "每 3 秒首次命中释放\n4 米冰霜冲击，普通敌人\n减速 1.5 秒。", "冰霜冲击附加 2 秒灼烧", "冰火向 3 米内的其他目标扩散", "冰火交汇引爆 3 米范围，造成 45 伤害" },
+        new[] { "援护工程", "战术屏障", "使用工具时，为自己和\n7 米内队友提供 20 点护盾。", "工具冷却缩短 15%", "战术屏障同时回复 15 点生命", "护盾耗尽触发紧急团队屏障，冷却 30 秒" },
     };
 }
 }

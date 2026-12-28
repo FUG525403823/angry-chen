@@ -25,7 +25,7 @@ namespace Ac.Remix
             line.resizeTextMaxSize=size;
             return line;
         }
-        readonly PanelInk[] chosen=new PanelInk[3];
+        readonly PanelInk[] chosen=new PanelInk[4];
         public void Show(RemixGame game, Page kind)
         {
             if (page) { page.gameObject.SetActive(false); UnityEngine.Object.Destroy(page.gameObject); }
@@ -179,36 +179,6 @@ namespace Ac.Remix
             lobbyGear=ActionButton(page,"角色与整备",-581,363,203,56,Slate,()=>{if(!game.Link.Me.Ready)game.Show(Page.Gear);},false,22);
             ActionButton(page,"离开房间",-354,363,203,56,Slate,()=>game.Leave(),false,22);
         }
-        void Draft(RemixGame game)
-        {
-            Panel(page,0,0,3600,2000,Alpha(Dark,.91f));
-            Label(page,"选择强化",-5,-345,54,Paper,800,TextAnchor.MiddleCenter,false,2,true);
-            countdown=Label(page,"",0,-250,22,Aqua);
-            for (int i=0;i<3;i++)
-            {
-                int pick=i;
-                int id=game.Link.Me.Offer[i];
-                var data=AbilityCard(game.Link.Me.Role,id);
-                Color accent=GroupColor(id);
-                var card=Rect(page,"Card "+i,(i-1)*477,19,434,470);
-                var face=ActionButton(card,"",0,0,434,467,C(0x293653),()=>game.Press(Op.Pick,pick));
-                var front=face.transform;
-                Panel(front,4,-118,431,222,Alpha(accent,.20f),8,.19f);
-                Panel(front,8,-232,434,8,accent,2);
-                Mark(front,Icon.Spark,0,-108,245,Alpha(accent,.10f));
-                Mark(front,CardMarks[id],0,-102,122,accent);
-                Mark(front,Icon.Spark,-101,-67,32,accent);
-                Mark(front,Icon.Spark,89,-142,22,Paper);
-                Label(front,data[2],117,-193,18,accent);
-                Label(front,data[0],0,32,35,Paper);
-                Label(front,data[1],-1,91,19,Paper);
-                Panel(front,-4,171,148,50,accent,14);
-                Digits(front,(i+1).ToString(),-4,168,29,Dark,113,TextAnchor.MiddleCenter,0);
-                chosen[i]=Panel(front,0,216,406,6,accent,7);
-            }
-            int relic=game.Link.Me.LastRelic;
-            if(relic>=0) Label(page,Data.Relics[relic][0]+"   ·   "+Data.Relics[relic][1],0,331,24,Sun);
-        }
         void Results(RemixGame game)
         {
             var s=game.Link.State;
@@ -227,6 +197,7 @@ namespace Ac.Remix
             Digits(page,s.Score.ToString(),627,-360,46,Sun,233);
             Picture(page,game,s.Map,-421,-114,598,303,19);
             Panel(page,-423,62,601,82,Slate,9);
+            Label(page,BuildName(me),-425,79,18,SchoolColor(me.Primary),558);
             string name=Data.Maps[s.Map].Name;
             if(s.Mode==Mode.Tour) {
                 name="";
@@ -235,7 +206,7 @@ namespace Ac.Remix
                     name+=Data.Maps[i+3*((s.Route>>i)&1)].Name;
                 }
             }
-            Label(page,name,-425,62,21,Paper,558);
+            Label(page,name,-425,44,21,Paper,558);
             Panel(page,-581,-228,244,47,Alpha(Dark,.9f),9);
             Label(page,s.Mode==Mode.Endless?"已完成  "+Math.Max(0,s.Wave-1)+" 波":ModeNames[(int)s.Mode]+
                 "  ·  "+Difficulties[s.Difficulty],-581,-228,20,Paper,227);
@@ -352,10 +323,13 @@ namespace Ac.Remix
             }
             if (type==Page.Vote) ShowVotes(game);
             if (type==Page.Cards) {
-                countdown.text=(link.Me.Choice>=0?"等待队友    ":"")+TimeText(s.Time);
-                for(int i=0;i<3;++i) {
+                bool opening=s.Phase==Phase.Opening;
+                countdown.text=link.Me.Choice>=0?"已锁定   ·   等待队友 "+(s.Time>0?TimeText(s.Time):""):
+                    opening && s.Time==0?"不限时   ·   按 1–4 或点击选择":
+                    opening?"超时自动选择角色推荐   "+TimeText(s.Time):"按 1–3 或点击选择   "+TimeText(s.Time);
+                for(int i=0;i<(opening?4:3);++i) {
                     chosen[i].gameObject.SetActive(link.Me.Choice==i);
-                    if(!game.Testing && Input.GetKeyDown(KeyCode.Alpha1+i)) game.Press(Op.Pick,i);
+                    if(!game.Testing && link.Me.Choice<0 && Input.GetKeyDown(KeyCode.Alpha1+i)) game.Press(Op.Pick,i);
                 }
             }
             if (type==Page.End) {

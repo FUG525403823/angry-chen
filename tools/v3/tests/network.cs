@@ -197,6 +197,9 @@ internal static class NetworkTrial
                 case Phase.Loading:
                     if (!loaded) loaded = game.Press(Op.Loaded,sample);
                     break;
+                case Phase.Opening:
+                    if(game.Me.Choice<0 && !game.Pending) game.Press(Op.Pick,sample,0);
+                    break;
                 case Phase.Fight:
                     if(sword) { Parry(now); break; }
                     Require(me.Capacity[0]==20 && me.Shots<=pressed && shotEffects<=pressed && me.Hp>0,
@@ -291,6 +294,7 @@ internal static class NetworkTrial
             if(s==null || sleeping.Contains(s)) return;
             s.Poll(Now);
             Require(s.Error==null,"connection: "+s.Error);
+            if(s.State.Phase==Phase.Opening && s.Me.Choice<0 && !s.Pending) s.Press(Op.Pick,default,s.Slot);
             s.Send(Now,default);
         }
         void Wait(Func<bool> done,string name,double timeout=6)
@@ -341,7 +345,7 @@ internal static class NetworkTrial
             var fourth=match[3];
             sleeping.Add(fourth);
             for(int i=0;i<3;i++) match[i].Press(Op.Loaded,default);
-            Wait(()=>match[0].State.Phase==Phase.Fight && !match[0].State.Players[3].Online &&
+            Wait(()=>match[0].State.Phase==Phase.Opening && !match[0].State.Players[3].Online &&
                      !lobby[1].State.Players[0].Online && !lobby[1].State.Players[2].Online,"loading with disconnect");
             Require(lobby[1].State.Host==0 && lobby[1].State.Players[2].Present,"held seats");
             sleeping.Remove(fourth);

@@ -138,20 +138,21 @@ void Fighter::reward() {
   if (fury > 0 && tune.extend) fury = std::min(15*kHz, fury + 20);
 }
 
-void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report, int part) {
+void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report, int part, bool technique) {
   if (s.hp <= 0 || amount <= 0) return;
   if (s.shielded) {
-    const int dealt = s.barrier.hit(owner, amount, part);
+    const int dealt = s.barrier.hit(owner, scaled(amount,armorPower), part);
     if (dealt <= 0) return;
     damage += dealt;
     s.flashes = 4;
     for (auto& h : report.hits) if (h.id == s.id) {
       h.amount += dealt;
       h.critical |= part >= 0;
+      h.technique |= technique;
       return;
     }
     report.hits.push_back({s.id, dealt, part >= 0, false, false,
-                           part >= 0 ? s.barrier.parts[part].at : s.at});
+                           part >= 0 ? s.barrier.parts[part].at : s.at, technique});
     return;
   }
   if (s.elite == 3 && !critical) amount = (amount + 1) / 2;
@@ -165,12 +166,13 @@ void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report, int part) 
     if (hit.id == s.id) {
       hit.amount += dealt;
       hit.critical |= critical;
+      hit.technique |= technique;
       hit.killed = s.hp == 0;
       hit.weakKill = hit.killed && critical;
       return;
     }
   }
-  report.hits.push_back({s.id, dealt, critical, s.hp == 0, critical && !s.hp, s.at});
+  report.hits.push_back({s.id, dealt, critical, s.hp == 0, critical && !s.hp, s.at, technique});
 }
 
 Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<Sheep> herd) {
@@ -179,7 +181,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
   const float eye = 1.55f + pose.height;
   const Vec origin = pose.at;
   const bool focus = tune.focus && aimed;
-  float power = tune.damage * tune.gunDamage[gun] * (focus ? 1.3f : 1.f);
+  float power = followup * tune.damage * tune.gunDamage[gun] * (focus ? 1.3f : 1.f);
   if (tune.opening && ammo[gun] + 1 == tune.capacity[gun]) power *= 1.8f;
   if (tune.switchPower && switched) power *= 1.65f;
   switched = false;

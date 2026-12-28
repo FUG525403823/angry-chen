@@ -18,6 +18,7 @@ void Member::configure(int option) {
 void Member::equip(int slot) {
   body = Fighter{};
   cards = 0;
+  build = {};
   relics = bonus = 0;
   lastRelic = -1;
   weakKills = breaks = 0;
@@ -143,6 +144,8 @@ void Run::useTool(int slot) {
   const auto center = p.body.at;
   p.toolLock = (p.contract == 5 ? 27 : 18) * kHz;
   if (p.relic(5)) p.toolLock = p.toolLock * 3 / 4;
+  if (p.tier(Aid,0)) p.toolLock = p.toolLock*(100-kToolDiscount)/100;
+  if (p.build.has(Aid)) shelter(slot,false);
   for (auto& other : players) {
     auto& body = other.body;
     if (!other.online || body.hp <= 0 || (body.at - center).len() > 7.f) continue;

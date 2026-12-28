@@ -105,6 +105,7 @@ namespace Ac.Remix
             heroWeapon=Label(page,"",611,290,19,Aqua,362,TextAnchor.MiddleCenter,false,2);
             tip=Label(page,"",0,202,23,Paper,820,TextAnchor.MiddleCenter,false,2);
 
+            BuildHud(p);
             // Health reads from the outside in. No panel covers the weapon.
             Panel(page,-617,357,289,49,Alpha(Dark,.49f),11,0);
             Panel(page,-719,352,63,60,Dark,13);
@@ -207,6 +208,7 @@ namespace Ac.Remix
                 s.Mode==Mode.Tour && s.Goal==Goal.Escort?2:
                 s.Mode==Mode.Tour && s.Goal==Goal.Hold || s.Mode<=Mode.Tour && s.Goal==Goal.Cull?3:1;
             progressBar.Set(isBoss?1-ratio:ratio,parts);
+            RefreshBuild(s,p);
             location.text=Data.Maps[s.Map].Region(game.Feet.x,game.Feet.z);
             clock.text=TimeText(s.Time);
             clock.color=s.Time<500?Coral:Paper;

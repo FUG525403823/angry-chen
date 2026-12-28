@@ -68,6 +68,7 @@ struct Hit {
   int id = 0, amount = 0;
   bool critical = false, killed = false, weakKill = false;
   Vec at{};
+  bool technique = false;
 };
 struct Shot {
   int weapon = 0;
@@ -86,6 +87,7 @@ struct Fighter {
   int role = 0, parry = 0, parryLock = 0, stagger = 0, riposte = 0;
   int combo = 0, comboTime = 0, sustained = 0, streakTime = 0;
   float bladeReach = 0, hammerReach = 0, partDamage = 1;
+  float followup = 1, armorPower = 1;
   int meleeHeal = 5;
   int weaponId(int slot) const { return kLoadouts[role][slot]; }
   const Weapon& spec(int slot) const { return kWeapons[weaponId(slot)]; }
@@ -109,7 +111,7 @@ struct Fighter {
   std::optional<Shot> step(Tick now, const Controls& input, const Arena& arena,
                            std::span<Sheep> herd, float speedScale = 1);
   void reward();
-  void hurt(Sheep& sheep, int amount, bool critical, Shot& report, int part = -1);
+  void hurt(Sheep& sheep, int amount, bool critical, Shot& report, int part = -1, bool technique = false);
  private:
   Shot swing(Tick now, const Action& action, const Arena& arena, std::span<Sheep> herd);
   Shot shoot(Tick now, const Action& action, const Arena& arena, std::span<Sheep> herd);

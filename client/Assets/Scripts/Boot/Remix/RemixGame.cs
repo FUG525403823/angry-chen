@@ -295,6 +295,7 @@ namespace Ac.Remix
                     }
                     Show(Page.Battle);
                     break;
+                case Phase.Opening:
                 case Phase.Draft: Show(Page.Cards); break;
                 case Phase.Vote: Show(Page.Vote); break;
                 case Phase.Result: Show(Page.End); break;

@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0xbd1a0420u;
+inline constexpr std::uint32_t kContent = 0x0c7b998du;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -282,4 +282,34 @@ inline constexpr int kRelics = 6;
 inline constexpr int kContracts = 7;
 inline constexpr int kTools = 3;
 inline constexpr int kElites = 6;
+inline constexpr std::array<int,4> kRecommended{0, 3, 1, 0};
+inline constexpr std::array<int,3> kThresholds{1, 3, 5};
+inline constexpr std::array<int,24> kCardSchool{0, 1, 2, 3, 0, 1, 2, 3, 0, 2, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 1, 3};
+inline constexpr int kOpeningSeconds = 25;
+inline constexpr int kMinorCards = 2;
+inline constexpr int kHuntTicks = 150;
+inline constexpr int kHuntPercent = 35;
+inline constexpr int kHuntMasterPercent = 70;
+inline constexpr int kShatterPercent = 35;
+inline constexpr int kMarkTicks = 100;
+inline constexpr int kHunterShield = 6;
+inline constexpr int kSurgeTicks = 100;
+inline constexpr int kShockMeters = 3;
+inline constexpr int kShockDamage = 40;
+inline constexpr int kSurgeShield = 8;
+inline constexpr int kShockMasterMeters = 5;
+inline constexpr int kEchoDelay = 20;
+inline constexpr int kDashRefund = 40;
+inline constexpr int kFrostPeriod = 150;
+inline constexpr int kFrostMeters = 4;
+inline constexpr int kChillTicks = 75;
+inline constexpr int kEmberTicks = 100;
+inline constexpr int kSpreadMeters = 3;
+inline constexpr int kBurstDamage = 45;
+inline constexpr int kBurstMeters = 3;
+inline constexpr int kAidMeters = 7;
+inline constexpr int kAidShield = 20;
+inline constexpr int kAidHeal = 15;
+inline constexpr int kToolDiscount = 15;
+inline constexpr int kEmergencyTicks = 1500;
 }  // namespace ac::remix

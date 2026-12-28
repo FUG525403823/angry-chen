@@ -3,6 +3,11 @@
 
 using namespace ac::remix;
 namespace {
+void pickOpening(Run& r) {
+  for(int slot=0;slot<4;++slot) if(r.players[slot].present)
+    r.action(slot,{1,0,r.epoch,Op::Pick,slot});
+  r.step();
+}
 Run team(int count) {
   Run r;
   for (int i = 0; i < count; ++i) {
@@ -12,6 +17,7 @@ Run team(int count) {
   r.step();
   for (auto& p : r.players) p.loaded = true;
   r.step();
+  if(r.phase==Phase::Opening) pickOpening(r);
   return r;
 }
 void hold(Run& r, int slot, int held, int ticks) {
@@ -82,6 +88,7 @@ AC_TEST(remix_all_room_selections_launch_the_requested_mode_map_and_difficulty) 
     AC_CHECK(r.phase==Phase::Loading && r.map==(next==Mode::Tour ? 3 : map));
     for(int i=0;i<2;++i) r.action(i,{4,0,r.epoch,Op::Loaded});
     r.step();
+    if(r.phase==Phase::Opening) pickOpening(r);
     AC_CHECK(r.phase==Phase::Fight && r.team==2 && r.mode==next && r.difficulty==level);
   }
   AC_CHECK_EQ(valid,128);
@@ -157,6 +164,7 @@ AC_TEST(remix_room_waits_for_every_load_and_ignores_old_edges) {
   AC_CHECK(r.phase == Phase::Loading);
   r.action(3, {1,0,r.epoch,Op::Loaded});
   r.step();
+  if(r.phase==Phase::Opening) pickOpening(r);
   AC_CHECK(r.phase == Phase::Fight);
   r.action(2, {2,0,r.epoch - 1,Op::Fire});
   AC_CHECK(r.players[2].body.clicks.empty());
@@ -287,6 +295,7 @@ AC_TEST(remix_two_players_wait_for_the_new_map_after_captain) {
   AC_CHECK(r.phase == Phase::Loading);
   r.action(1,{2,0,r.epoch,Op::Loaded});
   r.step();
+  if(r.phase==Phase::Opening) pickOpening(r);
   AC_CHECK(r.phase == Phase::Fight && r.timer == 185*kHz && r.required == 117*kHz);
   AC_CHECK(r.players[1].cards);
 }
@@ -437,6 +446,7 @@ AC_TEST(remix_tour_six_objectives_five_personal_upgrades_and_only_one_final_resu
       AC_CHECK(r.phase==Phase::Loading);
       for (auto& p:r.players) p.loaded=true;
       r.step();
+      if(r.phase==Phase::Opening) pickOpening(r);
       AC_CHECK_EQ(static_cast<int>(r.goal),stage);
       AC_CHECK_EQ(r.map,stage/2);
       AC_CHECK_EQ(r.stage,stage);

@@ -59,6 +59,7 @@ struct Trial {
         press(slot,Op::Ready,1);
       }
       if (r.phase==Phase::Loading) press(slot,Op::Loaded);
+      if (r.phase==Phase::Opening) press(slot,Op::Pick,kRecommended[r.players[slot].role]);
       if (r.phase==Phase::Draft) press(slot,Op::Pick,(r.stage+slot)%3);
       if (r.phase==Phase::Vote) press(slot,Op::Vote,(route>>(r.stage/2))&1);
       return;

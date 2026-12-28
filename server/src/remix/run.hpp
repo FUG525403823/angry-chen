@@ -10,16 +10,29 @@ namespace ac::remix {
 
 enum class Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless };
 enum class Goal { Cull, Captain, Hold, Escort, Evac, King };
-enum class Phase { Lobby, Loading, Fight, Draft, Vote, Result };
+enum class Phase { Lobby, Loading, Fight, Draft, Vote, Result, Opening };
 enum class Result { None, Victory, Defeat, Time, Lost, Evacuated };
-enum class Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister, Swing, Deflect, Stagger };
+enum class Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister, Swing, Deflect, Stagger, Ability };
 struct Event {
   Tick id = 0, tick = 0;
   Fx kind{};
   int slot = 0, amount = 0, flags = 0;
   Vec at{}, dest{};
 };
+enum School { Hunt, Surge, Frost, Aid };
+struct Build {
+  int primary = -1, secondary = -1;
+  bool halfway = false;
+  int hunt = 0, surge = 0, frost = 0, emergency = 0, echo = 0;
+  Vec origin{};
+  bool has(int school) const { return primary==school || secondary==school; }
+};
 struct Member {
+  Build build{};
+  int count(int school) const;
+  bool tier(int school,int step) const {
+    return build.primary==school && ((step==0 && build.halfway) || count(school)>=kThresholds[step]);
+  }
   bool wantsOut = false, backToLobby = false;
   bool present = false, online = false, ready = false, loaded = false, selfSave = true;
   Tick heard = 0;
@@ -134,6 +147,12 @@ struct Run {
   void playerStep(int slot);
   void rescue(int slot);
   void rewardStage();
+  void offer(Member& p);
+  void advanceBuilds();
+  void trigger(int slot, const Shot& shot);
+  void shock(int slot, Vec at, bool echo);
+  void frost(int slot, Vec at);
+  void shelter(int slot, bool emergency);
   void useTool(int slot);
   void ram(int slot);
   bool deflect(int slot, Sheep& s);
