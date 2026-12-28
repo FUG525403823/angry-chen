@@ -25,13 +25,13 @@ namespace Ac.Remix
             float lead=Hold(t,.24f,.382f,.663f,.827f);
             float release=4*shift*(1-shift);
             if(hammer) {
-                // Clear the right glove before sliding up the handle. Keep both
+                // Start from the braced position and re-grip. Keep both
                 // palms on the handle while the head indexes on its bearing.
                 float rotate=quick?-69*Hold(t,.292f,.428f,.57f,.713f):98*Hold(t,.42f,.555f,.656f,.793f);
                 mechanic[g].localRotation=Quaternion.AngleAxis(rotate,V.forward);
                 mechanic[g].localPosition=V.forward*(.022f*(quick?Hold(t,.446f,.512f,.55f,.618f):Hold(t,.517f,.573f,.616f,.68f)));
-                float travel=shift*(quick?.289f:.398f);
-                support[g].localPosition=At(-.134f*release,-.051f*release,travel);
+                float travel=Mathf.Lerp(HammerGrip,quick?.244f:.398f,shift);
+                support[g].localPosition=At(-.034f*release,-.018f*release,travel);
                 grip[g].localPosition=V.back*(.059f*lead);
             } else {
                 // Let go of the pommel first. The empty hand drops below the

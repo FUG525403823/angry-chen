@@ -6,10 +6,20 @@ namespace Ac.Remix
 {
     internal sealed partial class Armory
     {
-        public void ConfirmSwing(int step) {
+        const float HammerGrip=.312f;
+        BladeStroke bladeLight;
+        Strike.Pose strikeOrigin;
+        float strikeSeconds=.31f;
+        public void Dispose() => bladeLight?.Dispose();
+        void BeginStrike(Player p,bool predicted)
+        {
             CancelInspect();
-            if(step>=1 && step<=3) slashStep=step;
-            if(slash<.2f) slash=1;
+            // The local edge starts immediately. A snapshot already includes
+            // the advanced combo, even when we missed the corresponding FX.
+            slashStep=activeId==6?0:predicted?p.Combo%3+1:Mathf.Clamp(p.Combo,1,3);
+            strikeOrigin=new Strike.Pose(hands.localPosition,hands.localRotation);
+            strikeSeconds=Strike.Duration(slashStep,p);
+            slash=1;
         }
         public void FailGuard() {
             miss=Mathf.Max(miss,.15f); slash=0; inspect=0;
@@ -27,27 +37,38 @@ namespace Ac.Remix
             parryPose=Mathf.MoveTowards(parryPose,p.Parry>0?1:0,dt*19);
             if(p.Parry>0) { inspect=0; slash=0; }
             float guard=Ease(parryPose);
-            float swing=1-slash, arc=Mathf.Sin(Mathf.PI*swing);
-            float wind=Mathf.Sin(Mathf.PI*Mathf.Clamp01(swing*4));
-            float cross=Mathf.Sin(2*Mathf.PI*swing);
-            int side=slashStep==2?-1:1;
-            float vertical=blade && slashStep!=3?0:1;
-            V pos=At(.208f,-.191f+Mathf.Sin(time*9)*.011f*bob,.397f);
-            V angle=At(blade?-41:-36,blade?-9:15,blade?13:6);
-            pos+=At(-.165f*arc+side*.076f*cross,.103f*wind-.052f*vertical*arc,.125f*arc);
-            angle+=At(-32*wind+62*vertical*arc+24*arc*(1-vertical),
-                      side*(34*wind-69*arc)*(1-vertical)-18*arc,side*(31*cross-15*arc));
-            pos=V.Lerp(pos,At(.31f,-.057f,.405f),guard);
-            angle=V.Lerp(angle,At(-7,-82,4),guard);
+            float t=1-slash;
             float drop=Ease(miss);
-            pos+=At(.003f*drop,-.072f*drop-.23f*lower,.021f*drop);
-            angle+=At(53*drop+27*lower,-31*drop,47*drop);
-            hands.localPosition=pos;
-            hands.localRotation=Quaternion.Euler(angle);
+            V pos=At(.209f,-.194f+Mathf.Sin(time*9)*.009f*bob,.403f);
+            V angle=blade?At(-34,-12,9):At(-32,10,6);
+            var rest=new Strike.Pose(pos,angle);
+            var strike=slash>0?Strike.Sample(slashStep,t,strikeOrigin,rest):rest;
+            var block=new Strike.Pose(At(.274f,-.091f,.432f),At(-9,-68,6));
+            strike=Strike.Pose.Blend(strike,block,guard);
+            hands.localPosition=strike.Position+At(.003f*drop,-.072f*drop-.23f*lower,.021f*drop);
+            hands.localRotation=strike.Rotation*Quaternion.Euler(47*drop+27*lower,-19*drop,20*drop);
+            if(blade && slash>0 && p.Hp>0) {
+                if(bladeLight==null) bladeLight=new BladeStroke(hands.parent);
+                bladeLight.Draw(slashStep,t,((p.Mods>>2)&3)==2);
+            } else bladeLight?.Hide();
+            // Keep the support hand behind the guard. Let the pommel pass
+            // under the right forearm on the two one-handed cross cuts.
+            if(blade && slash>0 && slashStep!=3) {
+                float free=Hold(t,.01f,.18f,.62f,.95f);
+                var inverse=Quaternion.Inverse(hands.localRotation);
+                var wrist=inverse*(At(-.197f,-.332f,.312f)-hands.localPosition);
+                Reach(support[g],At(-.029f,-.008f,-.109f),wrist,
+                      inverse*Quaternion.Euler(-13,26,-15),free,At(-.051f,-.053f,0));
+                Pivot(fingers[g],At(-.026f,.02f,-.109f),Quaternion.AngleAxis(27*free,V.forward));
+                moved[g]=true;
+            } else if(!blade) {
+                // The off hand braces the shaft above the main grip.
+                support[g].localPosition=V.forward*(HammerGrip+.072f*Hold(t,.15f,.34f,.43f,.67f));
+            }
             Present(g,g,(p.Mods>>(g*2))&3,V.zero,dt);
             Sleeves(g,At(-.049f,-.019f,-.129f),At(.043f,-.017f,.015f),
                     At(-.239f,-.416f,.092f),At(.337f,-.421f,.084f));
-            slash=Mathf.MoveTowards(slash,0,dt/(blade?(slashStep==3?.35f:.264f):.54f));
+            slash=Mathf.MoveTowards(slash,0,dt/strikeSeconds);
         }
     }
 }

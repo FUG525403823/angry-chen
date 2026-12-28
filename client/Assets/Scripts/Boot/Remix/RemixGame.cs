@@ -312,6 +312,11 @@ namespace Ac.Remix
             Show(Page.Battle);
         }
         void OnApplicationQuit() { Close(); }
-        void OnDestroy() { StopHelper(); Close(); audioRig?.Dispose(); scenery?.Dispose(); DropPhotos(); Art.ClearCache(); }
+        void OnDestroy() {
+            StopHelper(); Close(); audioRig?.Dispose(); scenery?.Dispose(); DropPhotos();
+            weapon?.Dispose();
+            foreach(var ally in allies) ally?.Dispose();
+            BladeStroke.Release(); Art.ClearCache();
+        }
     }
 }

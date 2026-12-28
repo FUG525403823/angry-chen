@@ -76,21 +76,24 @@ namespace Ac.Remix
         }
         public void Stow() {
             CancelInspect();
+            slash=0;
+            bladeLight?.Hide();
             hands.gameObject.SetActive(false);
         }
         public void Reset() {
             hands.gameObject.SetActive(false);
+            bladeLight?.Hide();
             brass.Clear();ejectAt=-1;sprint=slideRoll=0;
             flash.gameObject.SetActive(false);
             active=activeId=-1;slash=parryPose=miss=0;loader=default;recoil=ads=pump=spring=inspect=0;
             lower=bob=sway=lean=swaySpeed=0;
             System.Array.Clear(quickNext,0,quickNext.Length);
         }
-        public void Fire()
+        public void Fire(Player p,bool predicted)
         {
             if(activeId==5 || activeId==6) {
-                slash=1; slashStep=slashStep%3+1;
-                inspect=0;return;
+                BeginStrike(p,predicted);
+                return;
             }
             recoil=1;pump=1;spring=Mathf.Min(spring+.6f,1.0f);inspect=0;sprint=0;
             if(active<0) return;
@@ -122,10 +125,11 @@ namespace Ac.Remix
             int mod=(p.Mods>>(g*2))&3;
             if(active!=g) {
                 Rig(g,p.Skin,mod,p.Role);active=g; activeId=p.Weapon;
-                slash=parryPose=miss=0;slashStep=0;
+                slash=parryPose=miss=0;slashStep=0;bladeLight?.Hide();
                 for(int i=0;i<3;++i) if(gun[i]) gun[i].gameObject.SetActive(i==g);
                 lower=1;loader=default;inspect=recoil=pump=0;
             }
+            if(p.Hp<=0) slash=0;
             if(p.Hp<=0 || p.Reload>0 || p.Dash>0 || p.Parry>0 || p.Stagger>0 ||
                (pose.Held&(Held.Aim|Held.Automatic))!=0) CancelInspect();
             RestoreParts(g);

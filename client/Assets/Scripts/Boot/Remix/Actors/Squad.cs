@@ -14,7 +14,11 @@ namespace Ac.Remix
             upper=new Transform[2], lower=new Transform[2], hand=new Transform[2];
         Transform outfit, model, mechanism, magazine;
         ReloadMotion loader;
-        float pump;
+        float pump,cut;
+        int cutStep;
+        BladeStroke strokeLight;
+        Strike.Pose startStrike;
+        public void Dispose() => strokeLight?.Dispose();
         int marks=-1,lastWeapon=-1;
         float cycle,motion,lean,down,reviving,fire,stagger,lastWound,turn,air;
         V last;
@@ -154,7 +158,11 @@ namespace Ac.Remix
             piece.localPosition=a;piece.localScale=At(1,1,axis.magnitude);
             piece.localRotation=Quaternion.LookRotation(axis,Mathf.Abs(axis.normalized.y)>.97f?V.forward:V.up);
         }
-        public void Hide() {Root.gameObject.SetActive(false);fire=stagger=motion=down=reviving=air=pump=lean=0;lastWound=0;loader=default;}
+        public void Hide() {Root.gameObject.SetActive(false);fire=stagger=motion=down=reviving=air=pump=lean=cut=0;lastWound=0;loader=default;}
+        public void Swing(int step) {
+            cutStep=step;cut=1;
+            startStrike=new Strike.Pose(gun.localPosition,gun.localRotation);
+        }
         public V Fire() {fire=pump=1;return burst.position;}
         public void Pose(Player p,float dt,float t,bool display=false)
         {
@@ -210,15 +218,29 @@ namespace Ac.Remix
                 gun.localPosition+=At(-.07f,.11f,-.05f);
                 head.localRotation*=Quaternion.Euler(6,5,-11);
             }
+            if(!p.Melee || p.Parry>0 || p.Stagger>0 || p.Hp<=0 || reviving>=.83f ||
+               (p.Weapon==6)!=(cutStep==0)) cut=0;
+            if(cut<=0) strokeLight?.Hide();
             if(p.Melee) {
                 float guard=p.Parry>0?1:0, miss=p.Stagger>0?1:0;
-                float arc=Mathf.Sin(pump*Mathf.PI);
-                int side=p.Combo==2?-1:1;
-                gun.localPosition=At(.165f-.18f*arc,.047f+guard*.2f-miss*.16f,.38f);
-                gun.localRotation=Quaternion.Euler(-41+guard*35+miss*66+arc*(g==2?83:47)-p.Pitch*.38f,
-                    -16-guard*53+side*arc*69,-22+arc*61);
-                offHand=At(-.026f,-.011f,-.105f);
-                chest.localRotation*=Quaternion.Euler(16*miss+8*arc,-19*side*arc,9*miss);
+                var stance=new Strike.Pose(At(.165f,.047f+guard*.2f-miss*.16f,.38f),
+                    At(-38+guard*31+miss*62-p.Pitch*.38f,-14-guard*54,-11));
+                var strike=stance;
+                if(cut>0) {
+                    float phase=1-cut;
+                    strike=Strike.Sample(cutStep,phase,startStrike,stance,true,p.Pitch);
+                    if(cutStep>0) {
+                        if(strokeLight==null) strokeLight=new BladeStroke(chest);
+                        strokeLight.Draw(cutStep,phase,mod==2,true,p.Pitch);
+                    }
+                    float twist=Mathf.Sin(phase*Mathf.PI)*(cutStep==2?1:-1);
+                    chest.localRotation*=Quaternion.Euler((cutStep==0 || cutStep==3?19:7)*Mathf.Abs(twist),twist*19,0);
+                    cut=Mathf.MoveTowards(cut,0,dt/Strike.Duration(cutStep,p));
+                }
+                gun.localPosition=strike.Position;
+                gun.localRotation=strike.Rotation;
+                offHand=At(-.026f,-.011f,p.Weapon==6?.203f:-.105f);
+                chest.localRotation*=Quaternion.Euler(16*miss,0,9*miss);
             }
             model.gameObject.SetActive(p.Hp>0 && reviving<.83f);
             burst.gameObject.SetActive(!p.Melee && fire>.47f && model.gameObject.activeSelf);

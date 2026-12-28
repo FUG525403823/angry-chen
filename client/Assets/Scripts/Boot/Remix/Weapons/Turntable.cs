@@ -17,6 +17,8 @@ namespace Ac.Remix
         V extents;
         int kind, variant, rounds, id;
         bool melee;
+        int strikeStep;
+        Quaternion strikeFrom=Quaternion.identity, strikeRotation=Quaternion.identity;
         bool manual;
         float idleOrbit;
         public Action PreviewSound;
@@ -129,6 +131,10 @@ namespace Ac.Remix
         }
         public void Fire() {
             if(actor!=null || Time.unscaledTime-shotAt<(kind==2?.55f:.24f)) return;
+            if(melee) {
+                strikeStep=id==6?0:Time.unscaledTime-shotAt>.8f?1:strikeStep%3+1;
+                strikeFrom=strikeRotation;
+            }
             ++rounds;
             shotAt=released=Time.unscaledTime;
             PreviewSound?.Invoke();
@@ -162,11 +168,14 @@ namespace Ac.Remix
             idleOrbit=manual?0:Mathf.Clamp01(t-released-2)*Mathf.Sin(t*.75f)*9;
             if(actor!=null) actor.Pose(dressed,Time.unscaledDeltaTime,t,true);
             float age=t-shotAt;
-            float kick=Mathf.Clamp01(1-age*5);
+            float kick=melee?0:Mathf.Clamp01(1-age*5);
             holder.localRotation=Quaternion.Euler(pitch+(actor==null?6:0)-kick*kick*10,yaw+idleOrbit,actor==null?-4:0);
-            if(melee && actor==null && age<.48f) {
-                float swing=Mathf.Sin(Mathf.PI*age/.48f);
-                holder.localRotation*=Quaternion.Euler(44*swing,-27*swing,18*swing);
+            if(melee && actor==null) {
+                float phase=age/Strike.Duration(strikeStep,false);
+                var rest=new Strike.Pose(V.zero,id==6?At(-32,10,6):At(-34,-12,9));
+                var from=new Strike.Pose(V.zero,rest.Rotation*strikeFrom);
+                strikeRotation=phase<1?Quaternion.Inverse(rest.Rotation)*Strike.Sample(strikeStep,phase,from,rest).Rotation:Quaternion.identity;
+                holder.localRotation*=Quaternion.Slerp(Quaternion.identity,strikeRotation,.57f);
             }
             float fit=baseSize;
             if(actor==null) {

@@ -98,10 +98,10 @@ namespace Ac.Remix
             if (p.Shots>shotsPredicted) { PredictShot(); shotsPredicted=p.Shots; }
             if (p.Cooldown==0 && Clock-shotTime>.32f) shotsPredicted=p.Shots;
         }
-        void PredictShot()
+        void PredictShot(bool predicted=false)
         {
-            weapon.Fire(); shotTime=Clock;
             var p=session.Me;
+            weapon.Fire(p,predicted); shotTime=Clock;
             float push=p.Melee?.19f:p.Weapon==7?2.76f:p.Weapon==8?.46f:p.Weapon==3?1.03f-p.Sustained*.045f:
                 p.Gun==2?2.24f:p.Gun==0?.48f:.82f;
             kick=Mathf.Min(3.05f,kick+push);
@@ -153,7 +153,7 @@ namespace Ac.Remix
             {
                 Press(Op.Fire);
                 if ((p.Melee || p.Ammo[p.Gun]>0 && (p.Reload==0 || p.ShellLoad)) && p.Cooldown<=1)
-                { PredictShot(); ++shotsPredicted; }
+                { PredictShot(true); ++shotsPredicted; }
             }
             if (HeldKey(Bind.Shoot)>0) pose.Held|=Held.Automatic;
             if (Down(Bind.Ping)) Press(Op.Ping);
@@ -226,14 +226,11 @@ namespace Ac.Remix
             }
             if (e.Kind==Fx.Hit && e.Slot==session.Slot) ui.Confirm(e);
             if(e.Kind==Fx.Swing) {
-                if(e.Slot==session.Slot) weapon.ConfirmSwing(e.Flags);
-                else allies[e.Slot].Fire();
-                var dir=(XZ(e.Dest)-XZ(e.At)).normalized;
+                // Own swings are driven only by input + the authoritative shot
+                // count. A delayed FX packet must never replay an old blade pass.
+                if(e.Slot!=session.Slot) allies[e.Slot].Swing(e.Amount==6?0:Mathf.Clamp(e.Flags,1,3));
                 if(e.Amount==6) {
-                    for(int i=0;i<24;i++) Particle(XZ(e.At,.12f),Radius(15*i,17)+V.up*1.6f,Trail.Spark);
-                } else for(int j=-6;j<=6;j++) {
-                    var from=Quaternion.AngleAxis(j*9,V.up)*dir;
-                    Particle(XZ(e.At,1.19f+.04f*j)+from*1.1f,from*8,Trail.Spark);
+                    for(int i=0;i<16;i++) Particle(XZ(e.At,.12f),Radius(22.5f*i,17)+V.up*1.6f,Trail.Spark);
                 }
             }
             if(e.Kind==Fx.Stagger && e.Slot==session.Slot) { weapon.FailGuard(); localDash=0; }
