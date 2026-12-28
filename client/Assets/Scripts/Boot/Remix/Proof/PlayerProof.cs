@@ -320,7 +320,7 @@ namespace Ac.Remix
                 bool opening=s.Phase==Phase.Opening;
                 Capture(opening?"opening":"draft-"+s.Stage);
                 if(s.Elapsed>56 && session.Me.Choice<0)
-                    Press(Op.Pick,opening?(s.Team>1?session.Slot:Data.Recommended[session.Me.Role]):0);
+                    Press(Op.Pick,opening?(partyProof?session.Slot:Data.Recommended[session.Me.Role]):0);
                 return;
             }
             if (page==Page.End)
@@ -476,7 +476,8 @@ namespace Ac.Remix
                 if(weapon.Inspecting) {
                     Debug.LogError("[proof] inspection survived input");Application.Quit(4);return;
                 }
-                Debug.Log("[proof] interrupted weapon="+p.Weapon);
+                // The next snapshot may already contain the replacement gun.
+                Debug.Log("[proof] interrupted weapon="+Data.Loadouts[p.Role,slot]);
                 ++inspected;lastFrame=-1;nextSwitch=Clock+.13f;
                 checkedRest=checkCancel=false;
                 return;
