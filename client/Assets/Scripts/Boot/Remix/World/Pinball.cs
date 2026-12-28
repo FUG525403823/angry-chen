@@ -48,11 +48,11 @@ namespace Ac.Remix
                 for(int j=-1;j<=1;j+=2)
                 {
                     int rail=j<0?NeonBlue:NeonPink;
-                    a.Box(At(j*30,.014f,0),At(4,.013f,44),0x483479);
+                    a.Box(At(j*Data.BoostX,.014f,0),At(Data.BoostWidth*2,.013f,Data.BoostLength*2),0x483479);
                     for(int side=-1;side<=1;side+=2) {
-                        a.Box(At(j*30+2*side,.026f,0),At(.094f,.014f,44),Lit(rail));
+                        a.Box(At(j*Data.BoostX+Data.BoostWidth*side,.026f,0),At(.094f,.014f,Data.BoostLength*2),Lit(rail));
                         for(int z=-20;z<=20;z+=4)
-                            a.Beam(At(j*30+1.36f*side,.032f,z-j),At(j*30,.032f,z+j),.29f,.019f,Lit(rail));
+                            a.Beam(At(j*Data.BoostX+1.36f*side,.032f,z-j),At(j*Data.BoostX,.032f,z+j),.29f,.019f,Lit(rail));
                     }
                     // Traces link consecutive rebound targets along each outer lane.
                     V prev=At(j*8,.019f,-24);

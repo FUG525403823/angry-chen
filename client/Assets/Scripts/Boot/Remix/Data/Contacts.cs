@@ -35,6 +35,7 @@ namespace Ac.Remix
                 float scale=Data.CartOffset/(float)Math.Sqrt(x*x+z*z);
                 for(int i=-1;i<=1;i++) Add(s.Objective.X+x*scale*i,s.Objective.Z+z*scale*i,Data.CartRadius);
             }
+            MovingParts(s,at);
             for(int i=0;i<flock.Count;i++) {
                 var sheep=flock.Rows[i];
                 if(sheep.Hp>0) Add(sheep.At.X,sheep.At.Z,sheep.Radius);
@@ -50,6 +51,32 @@ namespace Ac.Remix
                 pushZ+=(d<.0001f?0:z/d)*weight;
             }
         }
+        void Segment(Point at,float x,float z,float dx,float dz,float from,float to,float radius)
+        {
+            float t=Math.Max(from,Math.Min(to,(at.X-x)*dx+(at.Z-z)*dz));
+            Add(x+dx*t,z+dz*t,radius);
+        }
+        // Sample the same encounter tick as the animated meshes. Actor snapshots
+        // remain authoritative if a rotating arm pushes a player against cargo.
+        void MovingParts(State s,Point at)
+        {
+            int t=s.Elapsed;
+            if(s.Map==1) {
+                float a=t*.84f*(float)Math.PI/180;
+                Segment(at,5,0,(float)Math.Sin(a),(float)Math.Cos(a),-5.8f,5.8f,.46f);
+                Segment(at,-(map.Limit+5)+(t%Data.TrainPeriod)*Data.TrainSpeed,Data.TrainZ,1,0,-2.2f,2.2f,.83f);
+            } else if(s.Map==3) {
+                for(int lane=-1;lane<=1;lane+=2) {
+                    int time=(t+(lane>0?Data.CartOffsetTicks:0))%Data.CartPeriod;
+                    Segment(at,lane*Data.CartLane,lane*(time*Data.CartSpeed-map.Limit-5),0,1,-.57f,.57f,.82f);
+                }
+            } else if(s.Map==4) {
+                float a=(72-31*(float)Math.Sin(t*.052f))*(float)Math.PI/180;
+                for(int side=-1;side<=1;side+=2)
+                    Segment(at,side*12,-15,(float)Math.Sin(-side*a),(float)Math.Cos(a),0,7.4f,.52f);
+            }
+        }
+
         public Point Move(Point p,float dx,float dz,float dt=0)
         {
             dx+=pushX*dt; dz+=pushZ*dt;

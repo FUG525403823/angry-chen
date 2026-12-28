@@ -14,6 +14,11 @@ namespace Ac.Remix
         public Obstacle(float x, float z, float w, float d, float h, int art)
         { X = x; Z = z; W = w; D = d; H = h; Art = art; }
     }
+    internal readonly struct GroundArea
+    {
+        public readonly float X,Z,W,D;
+        public GroundArea(float x,float z,float w,float d) { X=x;Z=z;W=w;D=d; }
+    }
     internal sealed class MapData
     {
         public readonly string Name, Boss, Tip;
@@ -23,6 +28,13 @@ namespace Ac.Remix
         public readonly Obstacle[] Boxes, Solids;
         public readonly Point[] Route, Nodes, Stations, Zones;
         public readonly Point Start, BossStart;
+        public readonly GroundArea[] Fields;
+        public bool Special(float x,float z)
+        {
+            foreach(var a in Fields)
+                if(Math.Abs(x-a.X)<a.W && Math.Abs(z-a.Z)<a.D) return true;
+            return false;
+        }
         public readonly string[] ZoneNames;
         public string Region(float x,float z)
         {
@@ -36,10 +48,10 @@ namespace Ac.Remix
         }
         public MapData(string name, string boss, string tip, int act, float limit,
                        Obstacle[] boxes, Point[] route, Point[] nodes, Point[] stations, string[] guide,
-                       Point start, Point bossStart, Point[] zones, string[] zoneNames)
+                       Point start, Point bossStart, Point[] zones, string[] zoneNames, GroundArea[] fields)
         {
             Name = name; Boss = boss; Tip = tip; Act = act; Limit = limit;
-            Start=start; BossStart=bossStart; Zones=zones; ZoneNames=zoneNames;
+            Start=start; BossStart=bossStart; Zones=zones; ZoneNames=zoneNames; Fields=fields;
             Boxes = boxes; Route = route; Nodes = nodes; Stations = stations; Guide = guide;
             Solids = new Obstacle[boxes.Length+stations.Length];
             Array.Copy(boxes, Solids, boxes.Length);

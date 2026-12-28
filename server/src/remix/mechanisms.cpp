@@ -142,7 +142,7 @@ void Run::volcano() {
     }
   }
   if (cycle < 575 || elapsed % 35 != 0) return;
-  const auto hot = [](Vec at) { return std::abs(std::abs(at.z) - 8.f) < 1.6f && std::abs(at.x) < 10; };
+  const auto hot = [this](Vec at) { return layout().special(at); };
   for (int i = 0; i < 4; ++i)
     if (players[i].online && hot(players[i].body.at)) wound(i,9,players[i].body.at);
   for (auto& s : herd)
@@ -153,7 +153,7 @@ void Run::station() {
   const int t = elapsed % 600;
   if (t < 410) return;
   const float side = (elapsed/600)%2 ? -1.f : 1.f;
-  const Vec hatch{side * 24,0};
+  const Vec hatch{side * layout().limit,0};
   const auto pull = [=](Vec at) {
     const Vec d = hatch - at;
     const float range = d.len();
@@ -185,7 +185,7 @@ void Run::pinball() {
   if (chainClock > 0 && --chainClock==0) combo=0;
   // Arrows along opposite rails accelerate traffic in the indicated direction.
   for(auto& p:players) if(p.online && p.body.hp>0 &&
-      std::abs(std::abs(p.body.at.x)-30.f)<2.f && std::abs(p.body.at.z)<22.f)
+      std::abs(std::abs(p.body.at.x)-kBoostX)<kBoostWidth && std::abs(p.body.at.z)<kBoostLength)
     p.body.force.z=std::clamp(p.body.force.z+std::copysign(1.45f,p.body.at.x),-12.f,12.f);
   const float angle = 18.f + 31.f * std::sin(static_cast<float>(elapsed) * .052f);
   auto contact = [&](Vec at,float radius) {
@@ -242,8 +242,8 @@ void Run::pinball() {
 
 void Run::market() {
   for (int lane : {-1, 1}) {
-    const int time = (elapsed + (lane > 0 ? 245 : 0)) % 455;
-    const Vec cart{static_cast<float>(lane) * 5, static_cast<float>(lane) * (static_cast<float>(time) * .223f - 29)};
+    const int time = (elapsed + (lane > 0 ? kCartOffsetTicks : 0)) % kCartPeriod;
+    const Vec cart{static_cast<float>(lane) * kCartLane, static_cast<float>(lane) * (static_cast<float>(time)*kCartSpeed - (layout().limit+5))};
     const Vec kick{0,static_cast<float>(lane) * 16};
     for (int i=0;i<4;++i) {
       auto& p = players[i];
@@ -270,8 +270,8 @@ void Run::carnival() {
   // The rail and carousel positions derive from the replicated encounter clock.
   const auto axis = forward(static_cast<float>(elapsed) * .84f);
   const Vec center{5,0};
-  const int trainTick = elapsed % 500;
-  const Vec train{-(layout().limit+5) + static_cast<float>(trainTick) * .27f, -10};
+  const int trainTick = elapsed % kTrainPeriod;
+  const Vec train{-(layout().limit+5) + static_cast<float>(trainTick) * kTrainSpeed, kTrainZ};
   const auto strike = [&](Vec at, float radius) {
     const auto offset = at - center;
     const float along = std::clamp(offset.dot(axis),-5.8f,5.8f);

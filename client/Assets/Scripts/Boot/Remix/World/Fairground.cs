@@ -47,8 +47,8 @@ namespace Ac.Remix
                     a.Box(p,At(.045f,.004f,.14f),i%2==0?Gold:Pink,0,0,R(0,360));
                 }
                 for(int i=-1;i<=1;i+=2)
-                    a.Box(At(0,.025f,-10+i*.73f),At(edge*2+7,.04f,.092f),Lit(Gold));
-                for(int i=-edge/2;i<=edge/2;i++) a.Box(At(2*i,.008f,-10),At(.25f,.046f,1.88f),Ink);
+                    a.Box(At(0,.025f,Data.TrainZ+i*.73f),At(edge*2+7,.04f,.092f),Lit(Gold));
+                for(int i=-edge/2;i<=edge/2;i++) a.Box(At(2*i,.008f,Data.TrainZ),At(.25f,.046f,1.88f),Ink);
                 for(int i=0;i<8;++i)
                 {
                     var p=Radius(i*45f+18,58);
@@ -168,7 +168,7 @@ namespace Ac.Remix
             }));
             movers.Add(t=>{
                 spin.localRotation=Quaternion.Euler(0,t*42,0);
-                train.localPosition=At(-(edge+5)+(t%10)*13.5f,0,-10);
+                train.localPosition=At(-(edge+5)+(t*Data.Hz%Data.TrainPeriod)*Data.TrainSpeed,0,Data.TrainZ);
             });
         }
         const int AquaColor=0x53f2ff;

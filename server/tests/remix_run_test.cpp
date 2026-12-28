@@ -464,17 +464,17 @@ AC_TEST(remix_tour_six_objectives_five_personal_upgrades_and_only_one_final_resu
 AC_TEST(remix_market_opposite_carts_and_frozen_tiles) {
   auto r = team(1); r.map=3;
   auto& p = r.players[0].body;
-  p.immune = 0; p.at = {-5,0}; r.elapsed = 130;
+  p.immune = 0; p.at = {-5,0}; r.elapsed = static_cast<int>((r.layout().limit+5)/kCartSpeed);
   r.market();
   AC_CHECK(p.hp==90 && p.force.z<0);
-  p.immune = 0; p.at = {5,0}; r.elapsed = 340;
+  p.immune = 0; p.at = {5,0}; r.elapsed += kCartPeriod-kCartOffsetTicks;
   r.market();
   AC_CHECK(p.hp==80 && p.force.z>=0);
   p.at = {-11,-10}; p.force = {};
   r.players[0].input.controls.z = 1;
   r.playerStep(0);
   AC_CHECK(p.force.z>0 && r.frozen(p.at));
-  AC_CHECK(!r.frozen({0,0}));
+  AC_CHECK(!r.frozen({0,0}) && r.frozen({32,5}));
   r.spawn(Breed::Wool, {14,10});
   r.market();
   AC_CHECK(r.herd[0].slow>0);
@@ -540,10 +540,10 @@ AC_TEST(remix_station_low_gravity_lands_and_airlock_flips_sides) {
   AC_CHECK(f.height>1.3f);
   for(int i=0;i<24;++i) r.playerStep(0);
   AC_CHECK_EQ(f.height,0.f);
-  f.at={13,0};f.force={};
+  f.at={r.layout().limit-11,0};f.force={};
   r.elapsed=410;r.station();
   AC_CHECK(f.force.x>0);
-  f.at={-13,0};f.force={};
+  f.at={11-r.layout().limit,0};f.force={};
   r.elapsed=1010;r.station();
   AC_CHECK(f.force.x<0);
 }

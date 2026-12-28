@@ -121,7 +121,7 @@ namespace Ac.Remix
         public bool Transporting => Mode==Mode.Tour && Goal==Goal.Evac && Picked==15 && Sector==0;
         public int Cooling, Combo, Incident;
         public int Quota, Slain, Progress, Required, Integrity, Score, Carried, Picked, Escorts, PingTime, PingOwner;
-        public Point Objective, Ping;
+        public Point Objective, Ping, Force;
         public readonly Player[] Players = { new Player(), new Player(), new Player(), new Player() };
         public readonly int[] StationLock = new int[2];
         public readonly AmmoPack[] Packs = new AmmoPack[24];
@@ -162,6 +162,7 @@ namespace Ac.Remix
             }
             Carried = r.Byte(); Picked = r.Byte(); Escorts = r.Byte(); PingTime = r.U16(); PingOwner = r.Byte(); Ping = r.Pos();
             foreach (var p in Players) p.Read(r);
+            Force = r.Pos();
             StationLock[0] = r.U16(); StationLock[1] = r.U16();
             PackCount = r.Byte();
             if (PackCount > Packs.Length) return false;

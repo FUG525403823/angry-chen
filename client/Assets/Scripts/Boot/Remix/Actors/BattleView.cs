@@ -174,12 +174,14 @@ namespace Ac.Remix
             {
                 float speed=(pose.Held&Held.Aim)!=0?Data.Walk*.68f:(pose.Held&Held.Sprint)!=0?Data.Sprint:Data.Walk;
                 V dir=Quaternion.Euler(0,pose.Yaw,0)*At(pose.X,0,pose.Z).normalized;
-                var change=dir*speed*p.Speed*dt;
+                bool ice=session.State.Map==3 && Data.Maps[3].Special(origin.X,origin.Z);
+                var change=dir*speed*p.Speed*dt*(ice?.46f:1f);
                 if (localDash>0)
                 {
                     change=dashDir*(Data.DashMeters*Data.Hz/(float)Data.DashTicks)*Mathf.Min(dt,localDash);
                     localDash=Mathf.Max(0,localDash-dt);
                 }
+                change+=XZ(session.State.Force)*dt;
                 feet=XZ(contacts.Move(origin,change.x,change.z,dt));
                 if(change.sqrMagnitude>.00001f && (feet-start).sqrMagnitude<change.sqrMagnitude*.2f &&
                     (p.Dash>0 || localDash>0)) bump=.85f;

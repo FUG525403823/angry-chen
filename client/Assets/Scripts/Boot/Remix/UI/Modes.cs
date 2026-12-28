@@ -101,7 +101,8 @@ namespace Ac.Remix
             var s=game.Link.State;
             if (s.Map==5 && s.Elapsed%600>=310)
                 tipLava.text=(s.Elapsed/600%2==0?"东侧":"西侧")+(s.Elapsed%600<410?"气闸即将开启":"气闸开启");
-            else if (s.Map==3 && Mathf.Abs(Mathf.Abs(game.Feet.x)-13)<5 && Mathf.Abs(Mathf.Abs(game.Feet.z)-10)<3)
+            else if (s.Map==5 && Data.Maps[5].Special(game.Feet.x,game.Feet.z)) tipLava.text="低重力区   ·   闪避推进增强";
+            else if (s.Map==3 && Data.Maps[3].Special(game.Feet.x,game.Feet.z))
                 tipLava.text="打滑";
             else if (s.Map==2 && s.Elapsed%850>=425 && s.Cooling==0)
             {

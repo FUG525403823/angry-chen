@@ -31,6 +31,12 @@ for (const [key,value] of Object.entries(d.collision)) {
   cpp += 'inline constexpr float k'+cap(key)+' = '+literal(value)+';\n';
   cs += '    public const float '+cap(key)+' = '+literal(value)+';\n';
 }
+for (const [key,value] of Object.entries(d.mechanisms)) {
+  const type=key.endsWith('Period') || key.endsWith('Ticks')?'int':'float';
+  const definition=type+' '+cap(key)+' = '+literal(value)+';\n';
+  cpp += 'inline constexpr '+type+' k'+definition.slice(type.length+1);
+  cs += '    public const '+definition;
+}
 // Two bits in the room selection identify the difficulty. Both the labels
 // and the combat multipliers participate in the client/server revision.
 assert.equal(d.difficulties.length, 4);
@@ -61,7 +67,7 @@ for (const role of d.roles) {
 }
 cpp += '}};\n';
 cs += '    };\n    public static readonly int[,] Loadouts = { '+d.roles.map(r=>'{'+r.slice(6).join(', ')+'}').join(', ')+' };\n';
-cpp += '#MAP_HEADER#struct MapInfo { int act; float limit; std::span<const Box> boxes, solids; std::array<Vec,5> route, nodes; std::array<Vec,2> stations; Vec start, bossStart; std::span<const Vec> zones; };\n';
+cpp += '#MAP_HEADER#struct GroundArea { Vec center,half; };\nstruct MapInfo { int act; float limit; std::span<const Box> boxes, solids; std::array<Vec,5> route, nodes; std::array<Vec,2> stations; Vec start, bossStart; std::span<const Vec> zones; std::span<const GroundArea> fields; bool special(Vec p) const { for(const auto& f:fields) if(std::abs(p.x-f.center.x)<f.half.x && std::abs(p.z-f.center.z)<f.half.z) return true; return false; } };\n';
 cpp += `template<std::size_t N> constexpr auto withStations(const std::array<Box,N>& boxes, std::array<Vec,2> stations) {
   std::array<Box,N+2> all{};
   for (std::size_t i=0;i<N;++i) all[i]=boxes[i];
@@ -91,13 +97,18 @@ d.maps.forEach((m, i) => {
   }
   cpp += '}};\n';
   cpp += 'inline constexpr auto kSolid'+i+' = withStations(kBoxes'+i+', '+points(m.stations)+');\n';
+  for (const [x,z,w,h] of m.fields)
+    assert(w>0 && h>0 && Math.abs(x)+w<=m.limit && Math.abs(z)+h<=m.limit);
+  cpp += 'inline constexpr std::array<GroundArea,'+m.fields.length+'> kFields'+i+'{{'+
+    m.fields.map(p=>'{'+vec(p.slice(0,2))+', '+vec(p.slice(2))+'}').join(', ')+'}};\n';
   const zones=m.zones.map(row=>row.slice(1));
   assert(zones.length && m.zones.every(row=>row.length===3 && row[0].trim().length));
   cpp += 'inline constexpr std::array<Vec,'+zones.length+'> kZones'+i+points(zones)+';\n';
-  maps += '  {'+m.act+', '+m.limit+', kBoxes'+i+', kSolid'+i+', '+points(m.route)+', '+points(m.nodes)+', '+points(m.stations)+', '+vec(m.start)+', '+vec(m.bossStart)+', kZones'+i+'},\n';
+  maps += '  {'+m.act+', '+m.limit+', kBoxes'+i+', kSolid'+i+', '+points(m.route)+', '+points(m.nodes)+', '+points(m.stations)+', '+vec(m.start)+', '+vec(m.bossStart)+', kZones'+i+', kFields'+i+'},\n';
   cs += '        }, '+positions(m.route)+', '+positions(m.nodes)+', '+positions(m.stations)+', new string[] { '+m.guide.map(t=>JSON.stringify(t)).join(', ')+' }, '+
     'new Point('+m.start.join(', ')+'), new Point('+m.bossStart.join(', ')+'), '+positions(zones)+', new string[] { '+
-    m.zones.map(row=>JSON.stringify(row[0])).join(', ')+' }),\n';
+    m.zones.map(row=>JSON.stringify(row[0])).join(', ')+' }, new GroundArea[] { '+
+    m.fields.map(row=>'new GroundArea('+row.map(literal).join(', ')+')').join(', ')+' }),\n';
   for (const [x,z] of [...m.stations,...m.route,...m.nodes,...zones,m.bossStart,
      ...[-3,-1,0,1,3].map(x=>[x+m.start[0],m.start[1]])]) {
     assert(Math.max(Math.abs(x),Math.abs(z)) < m.limit);

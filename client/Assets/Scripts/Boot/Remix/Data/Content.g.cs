@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0xeac3453bu;
+    public const uint Content = 0xbd1a0420u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -21,6 +21,16 @@ internal static class Data {
     public const float CacheRadius = 0.76f;
     public const float CartRadius = 0.91f;
     public const float CartOffset = 0.41f;
+    public const float TrainZ = -10;
+    public const float TrainSpeed = 0.27f;
+    public const int TrainPeriod = 500;
+    public const float CartLane = 5;
+    public const float CartSpeed = 0.223f;
+    public const int CartPeriod = 540;
+    public const int CartOffsetTicks = 270;
+    public const float BoostX = 30;
+    public const float BoostLength = 22;
+    public const float BoostWidth = 2;
     public static readonly string[] Difficulties = { "休闲", "普通", "疯狂", "地狱" };
     public static readonly Gun[] Weapons = {
         new Gun("闪电 · 手枪", 12, -1, 9, 46, 20, 1, 0, 54),
@@ -72,7 +82,7 @@ internal static class Data {
             new Obstacle(25, -5, 1.8f, 3, 3.4f, 1),
             new Obstacle(24, 16, 2.3f, 1.2f, 2.2f, 0),
             new Obstacle(26, -25, 0.35f, 4, 1.5f, 2),
-        }, new Point[] { new Point(0, -24), new Point(3, -12), new Point(0, 0), new Point(-1, 14), new Point(0, 29) }, new Point[] { new Point(0, 0), new Point(-24, -19), new Point(24, -14), new Point(-22, 19), new Point(0, 29) }, new Point[] { new Point(-14, -19), new Point(20, 10) }, new string[] { "击碎发光羊角", "引它冲向草垛或电网", "头部两侧的金色羊角", "直线冲撞，半血后追加落点爆破。", "背靠草垛，红线锁定后横向闪避。", "贴近侧面连斩羊角，冲撞临身时迎面弹反。" }, new Point(0, -24), new Point(0, 20), new Point[] { new Point(0, -25), new Point(-23, -20), new Point(23, -19), new Point(-23, 0), new Point(-24, 21), new Point(0, 0), new Point(0, 29), new Point(24, 21) }, new string[] { "牧场大门", "牲畜围栏", "麦田小径", "风车坡", "草垛迷宫", "牧场中央", "谷仓", "水塔田埂" }),
+        }, new Point[] { new Point(0, -24), new Point(3, -12), new Point(0, 0), new Point(-1, 14), new Point(0, 29) }, new Point[] { new Point(0, 0), new Point(-24, -19), new Point(24, -14), new Point(-22, 19), new Point(0, 29) }, new Point[] { new Point(-14, -19), new Point(20, 10) }, new string[] { "击碎发光羊角", "引它冲向草垛或电网", "头部两侧的金色羊角", "直线冲撞，半血后追加落点爆破。", "背靠草垛，红线锁定后横向闪避。", "贴近侧面连斩羊角，冲撞临身时迎面弹反。" }, new Point(0, -24), new Point(0, 20), new Point[] { new Point(0, -25), new Point(-23, -20), new Point(23, -19), new Point(-23, 0), new Point(-24, 21), new Point(0, 0), new Point(0, 29), new Point(24, 21) }, new string[] { "牧场大门", "牲畜围栏", "麦田小径", "风车坡", "草垛迷宫", "牧场中央", "谷仓", "水塔田埂" }, new GroundArea[] {  }),
         new MapData("咩叫游乐园", "彩帽问界", "穿过售票处前往摩天轮广场，注意巡游列车和旋转木马。", 2, 36, new Obstacle[] {
             new Obstacle(5, 0, 1.65f, 1.65f, 5, 3),
             new Obstacle(-12, -6, 2, 1.3f, 2.75f, 4),
@@ -97,8 +107,8 @@ internal static class Data {
             new Obstacle(-2, 31, 1.1f, 1, 3.2f, 18),
             new Obstacle(24, 23, 3, 2, 3, 4),
             new Obstacle(12, 30, 2, 1, 1.9f, 5),
-        }, new Point[] { new Point(0, -25), new Point(-3, -13), new Point(-5, 0), new Point(1, 13), new Point(8, 27) }, new Point[] { new Point(-5, 0), new Point(-24, -15), new Point(22, -23), new Point(-22, 21), new Point(14, 24) }, new Point[] { new Point(-18, -22), new Point(20, 9) }, new string[] { "击碎旋转盾星", "击败两只鼓手护卫", "身边绕圈的金色盾星", "冲撞前在目标周围布下五枚彩弹。", "护卫头顶带鼓形标记，每只都能削去半盾。", "站在盾星经过的位置挥锤，留意脚下彩弹。" }, new Point(0, -25), new Point(0, 21), new Point[] { new Point(0, -26), new Point(-24, -18), new Point(20, -11), new Point(1, 1), new Point(-24, 6), new Point(-12, 21), new Point(15, 24) }, new string[] { "彩灯入口", "西售票处", "巡游大道", "旋转木马", "礼物街", "摩天轮广场", "马戏舞台" }),
-        new MapData("烤全羊火山", "熔岩问界", "亮红色的地缝会涨潮。靠近蓝色冷却喷口按 E，可暂时压住熔岩。", 3, 24, new Obstacle[] {
+        }, new Point[] { new Point(0, -25), new Point(-3, -13), new Point(-5, 0), new Point(1, 13), new Point(8, 27) }, new Point[] { new Point(-5, 0), new Point(-24, -15), new Point(22, -23), new Point(-22, 21), new Point(14, 24) }, new Point[] { new Point(-18, -22), new Point(20, 9) }, new string[] { "击碎旋转盾星", "击败两只鼓手护卫", "身边绕圈的金色盾星", "冲撞前在目标周围布下五枚彩弹。", "护卫头顶带鼓形标记，每只都能削去半盾。", "站在盾星经过的位置挥锤，留意脚下彩弹。" }, new Point(0, -25), new Point(0, 21), new Point[] { new Point(0, -26), new Point(-24, -18), new Point(20, -11), new Point(1, 1), new Point(-24, 6), new Point(-12, 21), new Point(15, 24) }, new string[] { "彩灯入口", "西售票处", "巡游大道", "旋转木马", "礼物街", "摩天轮广场", "马戏舞台" }, new GroundArea[] {  }),
+        new MapData("烤全羊火山", "熔岩问界", "熔岩上涨时走带蓝色灯带的桥，或到冷却泵房与北塔压制热潮。", 3, 48, new Obstacle[] {
             new Obstacle(-13, -14, 2.5f, 2.5f, 3.3f, 6),
             new Obstacle(10, -14, 2.35f, 1.7f, 2.55f, 6),
             new Obstacle(-15, 4, 2, 3, 3.5f, 6),
@@ -109,8 +119,29 @@ internal static class Data {
             new Obstacle(16, 13, 2.5f, 1.5f, 3, 7),
             new Obstacle(-20, -7, 1, 2, 2, 6),
             new Obstacle(17, -5, 1, 2, 3, 6),
-        }, new Point[] { new Point(0, -16), new Point(-3, -8), new Point(1, 0), new Point(1, 9), new Point(0, 17) }, new Point[] { new Point(1, 0), new Point(-12, -6), new Point(12, -8), new Point(-15, 13), new Point(13, 8) }, new Point[] { new Point(-6, -13), new Point(12, 6) }, new string[] { "投掷冷却罐", "打碎熔岩装甲", "身侧两块发光装甲", "冲撞前放出六道向外扩散的熔岩。", "拾起蓝罐，沿抛物线投中首领或附近地面。", "沿火焰间隙靠近，挥锤击碎侧甲。" }, new Point(0, -16), new Point(0, 16), new Point[] { new Point(0, 0) }, new string[] { "烤全羊火山" }),
-        new MapData("午夜大卖场", "抢购问界", "当心中间两条购物车通道。蓝色冷冻地砖会让羊群和你一起打滑。", 1, 24, new Obstacle[] {
+            new Obstacle(-29, -33, 3.2f, 2.2f, 4.3f, 6),
+            new Obstacle(-35, -21, 2.1f, 4, 4, 6),
+            new Obstacle(-18, -31, 2.2f, 2.2f, 6.4f, 19),
+            new Obstacle(-25, -20, 2.8f, 1.6f, 2.2f, 7),
+            new Obstacle(-36, -11, 2.4f, 2.4f, 7, 19),
+            new Obstacle(-26, 2, 3, 2.1f, 3.7f, 7),
+            new Obstacle(-36, 6, 3.1f, 2.1f, 5.6f, 6),
+            new Obstacle(-30, 16, 2.5f, 3, 4, 6),
+            new Obstacle(-17, 20, 2.5f, 1.8f, 3.2f, 7),
+            new Obstacle(-26, 37, 3.6f, 1.9f, 3, 6),
+            new Obstacle(-11, 29, 2.6f, 3, 4.2f, 6),
+            new Obstacle(11, 30, 3.1f, 2.2f, 5, 6),
+            new Obstacle(22, 28, 2.3f, 2.3f, 7.8f, 19),
+            new Obstacle(35, 33, 3.4f, 2, 3.4f, 7),
+            new Obstacle(37, 17, 2, 2, 5.9f, 19),
+            new Obstacle(29, 3, 3.5f, 1.7f, 3, 7),
+            new Obstacle(36, -11, 2, 2, 6, 6),
+            new Obstacle(24, -17, 3, 1.8f, 2.4f, 7),
+            new Obstacle(17, -30, 2.1f, 3, 4, 6),
+            new Obstacle(31, -31, 2.2f, 2.2f, 7, 19),
+            new Obstacle(9, -37, 1.7f, 1.6f, 2, 7),
+        }, new Point[] { new Point(0, -32), new Point(-3, -17), new Point(1, 0), new Point(1, 16), new Point(-2, 35) }, new Point[] { new Point(1, 0), new Point(-29, -14), new Point(24, -24), new Point(-20, 26), new Point(30, 24) }, new Point[] { new Point(-22, -24), new Point(26, 12) }, new string[] { "投掷冷却罐", "打碎熔岩装甲", "身侧两块发光装甲", "冲撞前放出六道向外扩散的熔岩。", "拾起蓝罐，沿抛物线投中首领或附近地面。", "沿火焰间隙靠近，挥锤击碎侧甲。" }, new Point(0, -32), new Point(0, 25), new Point[] { new Point(0, -33), new Point(-30, -26), new Point(-30, -9), new Point(-20, 0), new Point(0, 0), new Point(21, 0), new Point(29, -25), new Point(30, 24), new Point(-2, 35), new Point(-28, 30) }, new string[] { "矿车驿站", "玄武岩矿场", "冷却泵房", "西吊桥", "火山心脏", "熔岩河东桥", "南冶炼场", "北冷却塔", "火山口", "熔洞" }, new GroundArea[] { new GroundArea(0, -8, 10, 1.6f), new GroundArea(0, 8, 10, 1.6f), new GroundArea(-38, -22, 6, 2.1f), new GroundArea(-14, -22, 9, 2.1f), new GroundArea(14, -22, 9, 2.1f), new GroundArea(38, -22, 6, 2.1f), new GroundArea(-38, 22, 6, 2.1f), new GroundArea(-14, 22, 9, 2.1f), new GroundArea(14, 22, 9, 2.1f), new GroundArea(38, 22, 6, 2.1f) }),
+        new MapData("午夜大卖场", "抢购问界", "沿卸货通道绕到仓库后方，穿越冷库时预留刹车距离。", 1, 48, new Obstacle[] {
             new Obstacle(-10, 0, 1.38f, 5, 3.13f, 8),
             new Obstacle(10, 0, 1.38f, 5, 3.13f, 8),
             new Obstacle(-17, 0, 1.37f, 5, 3.13f, 8),
@@ -121,7 +152,31 @@ internal static class Data {
             new Obstacle(-13, 16, 3.4f, 1.4f, 1.55f, 9),
             new Obstacle(0, 3, 1.28f, 1.42f, 1.83f, 10),
             new Obstacle(0, -6, 1.25f, 1.58f, 1.8f, 10),
-        }, new Point[] { new Point(0, -16), new Point(-5, -8), new Point(-4, 0), new Point(-4, 8), new Point(0, 17) }, new Point[] { new Point(-4, 0), new Point(-14, -10), new Point(13, -10), new Point(-13, 11), new Point(14, 11) }, new Point[] { new Point(-8, -12), new Point(7, 12) }, new string[] { "消灭能源护卫", "投掷冷冻罐", "带电池标记的两名护卫", "冲锋时推出三排购物车，冰面会打滑。", "蓝罐落地小范围爆开，未命中可再取。", "先击倒身边的护卫，避开冰面迎击。" }, new Point(0, -16), new Point(0, 16), new Point[] { new Point(0, 0) }, new string[] { "午夜大卖场" }),
+            new Obstacle(-13, -31, 1.4f, 3.6f, 1.7f, 20),
+            new Obstacle(-21, -31, 1.4f, 3.6f, 1.7f, 20),
+            new Obstacle(13, -31, 1.4f, 3.6f, 1.7f, 20),
+            new Obstacle(21, -31, 1.4f, 3.6f, 1.7f, 20),
+            new Obstacle(-31, -33, 1.3f, 1.6f, 1.8f, 10),
+            new Obstacle(-34, -24, 1.3f, 1.6f, 1.8f, 10),
+            new Obstacle(-26, -16, 1.3f, 1.6f, 1.8f, 10),
+            new Obstacle(-30, -7, 3.8f, 1.4f, 1.55f, 9),
+            new Obstacle(-35, 7, 1.38f, 5, 3.13f, 8),
+            new Obstacle(-27, 7, 1.38f, 5, 3.13f, 8),
+            new Obstacle(-31, 18, 3, 1.6f, 3.6f, 21),
+            new Obstacle(-36, 30, 2.3f, 3.1f, 4.1f, 21),
+            new Obstacle(-18, 27, 2.6f, 2.6f, 4, 21),
+            new Obstacle(-25, 37, 3.5f, 1.7f, 3, 21),
+            new Obstacle(-11, 38, 1.9f, 2.4f, 3.1f, 21),
+            new Obstacle(15, 32, 2.2f, 2.2f, 3.1f, 21),
+            new Obstacle(34, 35, 3.4f, 1.7f, 3.4f, 21),
+            new Obstacle(32, 20, 1.38f, 5, 3.13f, 8),
+            new Obstacle(27, 13, 3.8f, 1.4f, 1.55f, 9),
+            new Obstacle(34, -4, 4.2f, 1.4f, 1.55f, 9),
+            new Obstacle(25, -6, 1.38f, 5, 3.13f, 8),
+            new Obstacle(35, -21, 1.38f, 5, 3.13f, 8),
+            new Obstacle(27, -32, 1.38f, 5, 3.13f, 8),
+            new Obstacle(14, -23, 1.3f, 1.6f, 1.8f, 10),
+        }, new Point[] { new Point(0, -34), new Point(-4, -17), new Point(-4, 0), new Point(-4, 18), new Point(0, 36) }, new Point[] { new Point(-4, 0), new Point(-26, -23), new Point(29, -22), new Point(-27, 25), new Point(27, 34) }, new Point[] { new Point(-22, -14), new Point(23, 25) }, new string[] { "消灭能源护卫", "投掷冷冻罐", "带电池标记的两名护卫", "冲锋时推出三排购物车，冰面会打滑。", "蓝罐落地小范围爆开，未命中可再取。", "先击倒身边的护卫，避开冰面迎击。" }, new Point(0, -34), new Point(0, 27), new Point[] { new Point(0, -34), new Point(-29, -25), new Point(29, -22), new Point(-13, 0), new Point(3, 0), new Point(31, 5), new Point(-28, 26), new Point(0, 37), new Point(27, 30) }, new string[] { "收银大厅", "生鲜区", "家电卖场", "零食走廊", "购物车道", "冷库", "货运仓", "卸货通道", "分拣区" }, new GroundArea[] { new GroundArea(-13, -10, 5, 3), new GroundArea(-13, 10, 5, 3), new GroundArea(13, -10, 5, 3), new GroundArea(13, 10, 5, 3), new GroundArea(32, 5, 9, 6) }),
         new MapData("巨型弹珠台", "弹星问界", "沿两侧箭头加速穿行，诱导首领冲向连锁弹射柱。", 2, 36, new Obstacle[] {
             new Obstacle(-10, -6, 1.32f, 1.32f, 1.5f, 11),
             new Obstacle(10, -6, 1.32f, 1.32f, 1.5f, 11),
@@ -144,8 +199,8 @@ internal static class Data {
             new Obstacle(7, 28, 1.36f, 1.36f, 1.64f, 11),
             new Obstacle(-26, 0, 1, 3.6f, 1.72f, 12),
             new Obstacle(26, 0, 1, 3.6f, 1.72f, 12),
-        }, new Point[] { new Point(0, -25), new Point(4, -13), new Point(4, 0), new Point(0, 11), new Point(0, 26) }, new Point[] { new Point(0, 2), new Point(-25, -20), new Point(25, -20), new Point(-25, 21), new Point(25, 21) }, new Point[] { new Point(-19, -15), new Point(20, 15) }, new string[] { "诱导撞击弹射柱", "击碎弹跳盾星", "围绕首领上下弹跳的两颗星", "冲撞碰壁可折返一次，留意二次冲击。", "让首领和弹射柱对齐，锁定后横移。", "挥锤扫过低处盾星，贴近柱子时留出退路。" }, new Point(0, -25), new Point(0, 22), new Point[] { new Point(0, -26), new Point(-30, 0), new Point(30, 0), new Point(0, 2), new Point(-20, 23), new Point(20, 23), new Point(0, 29) }, new string[] { "发射区", "蓝色加速道", "粉色加速道", "中央竞技场", "西连锁区", "东连锁区", "大奖台" }),
-        new MapData("月背咩咩空间站", "月蚀问界", "闪避会短暂腾空。气闸亮起警示灯时，远离吸力区。", 3, 24, new Obstacle[] {
+        }, new Point[] { new Point(0, -25), new Point(4, -13), new Point(4, 0), new Point(0, 11), new Point(0, 26) }, new Point[] { new Point(0, 2), new Point(-25, -20), new Point(25, -20), new Point(-25, 21), new Point(25, 21) }, new Point[] { new Point(-19, -15), new Point(20, 15) }, new string[] { "诱导撞击弹射柱", "击碎弹跳盾星", "围绕首领上下弹跳的两颗星", "冲撞碰壁可折返一次，留意二次冲击。", "让首领和弹射柱对齐，锁定后横移。", "挥锤扫过低处盾星，贴近柱子时留出退路。" }, new Point(0, -25), new Point(0, 22), new Point[] { new Point(0, -26), new Point(-30, 0), new Point(30, 0), new Point(0, 2), new Point(-20, 23), new Point(20, 23), new Point(0, 29) }, new string[] { "发射区", "蓝色加速道", "粉色加速道", "中央竞技场", "西连锁区", "东连锁区", "大奖台" }, new GroundArea[] {  }),
+        new MapData("月背咩咩空间站", "月蚀问界", "气闸按东西交替开启，进入紫色低重力区闪避可获得更强推进。", 3, 48, new Obstacle[] {
             new Obstacle(-10, -9, 2.7f, 1.36f, 2.15f, 13),
             new Obstacle(10, -9, 2.7f, 1.36f, 2.15f, 13),
             new Obstacle(-10, 9, 2.7f, 1.36f, 2.15f, 13),
@@ -156,7 +211,28 @@ internal static class Data {
             new Obstacle(17, 13, 1.22f, 2, 2.4f, 14),
             new Obstacle(15, -14, 1.83f, 1.55f, 1.44f, 13),
             new Obstacle(-15, 14, 1.83f, 1.55f, 1.44f, 13),
-        }, new Point[] { new Point(0, -16), new Point(-3, -8), new Point(0, 0), new Point(3, 8), new Point(0, 17) }, new Point[] { new Point(0, 0), new Point(-15, -5), new Point(15, -5), new Point(-15, 6), new Point(15, 6) }, new Point[] { new Point(-5, -12), new Point(5, 12) }, new string[] { "拆除机械肩甲", "击毁轨道盾星", "机械肩部与外圈轨道上的星", "冲刺路径会留下七道延迟脉冲。", "肩甲和盾星可以各拆一个，避开两侧气闸。", "从侧面锤击肩部，弹反后立即离开脉冲区。" }, new Point(0, -16), new Point(0, 16), new Point[] { new Point(0, 0) }, new string[] { "月背咩咩空间站" }),
+            new Obstacle(-14, -29, 3, 2.1f, 2.7f, 13),
+            new Obstacle(-25, -32, 2.7f, 2.4f, 4.2f, 13),
+            new Obstacle(-37, -23, 2.2f, 4.2f, 3.7f, 13),
+            new Obstacle(-23, -14, 2.5f, 1.6f, 2.2f, 13),
+            new Obstacle(-31, -9, 2.1f, 1.3f, 2.7f, 13),
+            new Obstacle(14, -32, 2, 2.8f, 3.3f, 13),
+            new Obstacle(30, -30, 1.1f, 2, 3.3f, 14),
+            new Obstacle(39, -16, 1.1f, 2, 3.3f, 14),
+            new Obstacle(27, -10, 1.1f, 2, 3.3f, 14),
+            new Obstacle(19, 1, 1.1f, 2, 3.3f, 14),
+            new Obstacle(-19, 1, 1.1f, 2, 3.3f, 14),
+            new Obstacle(-32, 11, 2.3f, 1.9f, 2.9f, 13),
+            new Obstacle(-35, 26, 2.3f, 3, 3.1f, 13),
+            new Obstacle(-23, 31, 2.1f, 2.2f, 4.2f, 13),
+            new Obstacle(-12, 26, 1.1f, 2, 2.8f, 14),
+            new Obstacle(13, 26, 1.1f, 2, 2.8f, 14),
+            new Obstacle(32, 14, 2.3f, 1.7f, 3.4f, 13),
+            new Obstacle(38, 30, 1.1f, 2, 3.2f, 14),
+            new Obstacle(23, 36, 1.1f, 2, 3.2f, 14),
+            new Obstacle(6, 39, 2, 1.5f, 2.5f, 13),
+            new Obstacle(-8, 39, 2, 1.5f, 2.5f, 13),
+        }, new Point[] { new Point(0, -33), new Point(-3, -17), new Point(0, 0), new Point(3, 17), new Point(0, 34) }, new Point[] { new Point(0, 0), new Point(-27, -20), new Point(31, -14), new Point(-30, 30), new Point(24, 26) }, new Point[] { new Point(-23, 20), new Point(22, -22) }, new string[] { "拆除机械肩甲", "击毁轨道盾星", "机械肩部与外圈轨道上的星", "冲刺路径会留下七道延迟脉冲。", "肩甲和盾星可以各拆一个，避开两侧气闸。", "从侧面锤击肩部，弹反后立即离开脉冲区。" }, new Point(0, -33), new Point(0, 26), new Point[] { new Point(0, -32), new Point(-27, -20), new Point(31, -14), new Point(0, 0), new Point(-42, 0), new Point(42, 0), new Point(0, 31), new Point(24, 26), new Point(-30, 30) }, new string[] { "对接甲板", "货运舱", "东实验舱", "核心反应堆", "西气闸", "东气闸", "低重力试验区", "生物实验舱", "备用货舱" }, new GroundArea[] { new GroundArea(0, 30, 10, 7), new GroundArea(31, -17, 6, 6) }),
     };
     public static readonly string[][] Cards = {
         new[] { "准星过载", "弱点伤害倍率 +0.8", "精准猎手" },

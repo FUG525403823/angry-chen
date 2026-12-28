@@ -321,7 +321,7 @@ void Run::action(int slot, const Action& a) {
   } else if (f.press(a)) {
     if (a.op == Op::Dash) {
       if (p.card(22)) f.rage = std::min(100, f.rage + 10);
-      if (map == 5) { f.air = 48; f.force = f.force + f.dashDir * 3.8f; }
+      if (map == 5) { f.air = 48; f.force = f.force + f.dashDir * (layout().special(f.at)?8.3f:3.8f); }
       event(Fx::Dodge, slot, f.at, f.dashDir);
     }
     if (a.op == Op::Rage) event(Fx::Roar, slot, f.at);

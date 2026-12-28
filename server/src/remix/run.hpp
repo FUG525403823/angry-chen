@@ -157,7 +157,7 @@ struct Run {
   void pinball();
   void station();
   bool frozen(Vec at) const {
-    return map == 3 && std::abs(std::abs(at.x)-13) < 5 && std::abs(std::abs(at.z)-10) < 3;
+    return map == 3 && layout().special(at);
   }
   int lastStage() const;
   void objectiveStep();
