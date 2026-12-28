@@ -22,8 +22,10 @@ namespace Ac.Remix
             Rib(width+2,6,21,3,30,129,Dark);
             for(int j=0;j<5;++j) Rib(width+4,8,14+j*13,2,19,6,j==mod?Glass:Steel,18);
             PinAt(width+4,6,-34,6);
-            Box(0,39,shortGun?26:35,60,12,shortGun?193:212,Deep,4);
-            Rails(46,-68,19);
+            if(!heavy) {
+                Box(0,39,shortGun?9:35,60,12,shortGun?158:212,Deep,4);
+                Rails(46,-68,shortGun?15:19);
+            }
             if(shortGun) {
                 Hull(Rubber,(-184,17,-84,-35,8),(-162,30,-74,2,7),(-83,39,-33,28,9));
                 for(int i=0;i<4;i++) {
@@ -39,11 +41,14 @@ namespace Ac.Remix
                 Lathe(-6,back+6,-86,13,13,Steel,side*19);
                 Rib(32,-6,back+15,11,85,19,Dark);
             }
-            Box(0,-18,back,64,111,31,Rubber,8,-6);
-            Box(0,12,back/2-44,59,32,-back-85,paint,7);
             if(longGun || heavy) {
+                Box(0,-18,back,64,111,31,Rubber,8,-6);
+                Box(0,12,back/2-44,59,32,-back-85,paint,7);
                 Hull(metal,(back-6,26,-65,24,7),(back+25,31,-48,24,7),(-92,28,-15,18,4));
                 Box(0,33,back+80,69,20,132,Dark,5);
+            } else {
+                Box(0,7,-118,58,32,48,Deep,6);
+                for(int i=0;i<3;i++) Rib(31,7,-132+i*12,6,16,5,Glass);
             }
             float end=longGun?718:heavy?601:397;
             Lathe(7,111,end-14,heavy?26:18,longGun?12:17,Steel);
@@ -60,8 +65,13 @@ namespace Ac.Remix
             Lathe(7,end-26,end-16,28,28,mod==1?Heat:paint);
             a.Barrel(P(0,7,end-16),.026f,.012f,.016f,C(Edge),C(Void));
             if(heavy) {
-                Box(0,65,85,24,38,24,Dark,4);
-                Visor(104,-28,false);
+                Box(0,38,30,90,9,193,Void,3);
+                for(int i=-1;i<=1;i++) {
+                    Lathe(43,24,87,7,7,Brass,i*19);
+                    Lathe(43,87,106,7,2,Heat,i*19);
+                    Lathe(43,23,29,8,8,Pin,i*19);
+                }
+                Tube(P(-48,51,131),P(48,51,131),9,9,Steel);
                 for(int side=-1;side<=1;side+=2)
                     Link(P(side*26,-19,411),P(side*48,-92,291),14,19,Steel,3);
             } else if(longGun) {
@@ -76,6 +86,10 @@ namespace Ac.Remix
                 Lathe(106,-130,-129,36,36,Steel,0,28);
                 Lathe(106,-131,-130,33,33,Void,0,28);
                 Lathe(106,-132,-131,29,29,0x2244562,0,28);
+                Lathe(106,-62,-55,39,39,Steel);
+                Box(0,146,-58,6,4,12,Heat,1);
+                Rib(37,5,-29,7,20,133,Void);
+                Rib(40,5,-26,6,11,119,Steel);
                 for(int side=-1;side<=1;side+=2) {
                     Box(14*side,106,-133,19,1.6f,1,Deep);
                     Box(0,106+14*side,-133,1.6f,19,1,Deep);
@@ -90,14 +104,22 @@ namespace Ac.Remix
                 Box(0,53,284,19,24,14,Glass,3);
                 Box(0,-76,205,39,83,47,Dark,7,16);
                 for(int i=0;i<4;i++) Rib(20,-58-i*11,191+i*3,6,4,46,Steel,17);
+                Rib(38,23,217,6,23,138,Deep);
+                for(int i=0;i<8;i++) Rib(42,23,164+i*15,3,14,7,0x2468994,-19);
             }
         }
 
         // First person, teammate and bench all assemble the same moving pieces.
-        public static bool Articulated(int id) => id>=2 && id<=7 && id!=5;
         void MovingPart(int id,int mod)
         {
-            if(id==2) {
+            if(id==1) {
+                Visor(96,34,mod==2);
+                for(int side=-1;side<=1;side+=2) {
+                    Tube(P(side*42,84,43),P(side*49,84,43),6,6,Brass,12);
+                    Tube(P(side*49,84,43),P(side*50,84,43),3,3,Deep,6);
+                }
+                if(mod==2) RangeDial();
+            } else if(id==2) {
                 Box(0,-53,87,41,6,69,Dark,3);
                 Box(0,-57,85,29,4,44,Steel,2);
                 for(int i=0;i<4;i++) Box(0,-60,76+i*8,24,2,3,Brass);
@@ -116,9 +138,8 @@ namespace Ac.Remix
                     Lathe(9,124,344,25,23,metal,x);
                     Lathe(9,321,359,25,25,paint,x);
                     Lathe(9,354,364,26,26,Brass,x);
-                    Lathe(9,124,130,23,23,Brass,x);
-                    Lathe(9,123,124,15,15,Dark,x);
-                    Lathe(9,122,124,7,7,Pin,x);
+                    Lathe(9,124,130,24,24,Steel,x);
+                    Lathe(9,123,124,21,21,Void,x);
                     a.Barrel(P(x,9,363),.025f,.017f,.016f,C(Edge),C(Void));
                 }
                 Box(0,40,321,12,16,15,Heat,2);
@@ -148,6 +169,12 @@ namespace Ac.Remix
                     a.Box(P(0,148,61)+notch*.021f,P(4,11,5),j==0?Glass:Steel,.001f,0,j*30);
                 }
                 Box(0,158,70,4,3,21,Glass,1);
+            } else if(id==8) {
+                int paint=coat==0x1eb59b?0x2dd8db:coat;
+                for(int s=-1;s<=1;s+=2) Lathe(-6,-176,-94,9,9,Edge,s*19);
+                Box(0,-18,-177,64,111,31,Rubber,8,-6);
+                Box(0,12,-155,59,32,52,paint,7);
+                for(int i=0;i<4;i++) Rib(32,24-i*19,-176,4,9,24,i==0?Glass:Pin);
             }
         }
 

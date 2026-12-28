@@ -11,7 +11,7 @@ namespace Ac.Remix
     {
         const int Rate=24000;
         readonly AudioSource[] voices=new AudioSource[28];
-        readonly AudioClip[] clips=new AudioClip[23];
+        readonly AudioClip[] clips=new AudioClip[27];
         readonly System.Random noise=new System.Random(47421);
         int voice;
         readonly float[] levels=new float[28];
@@ -36,7 +36,8 @@ namespace Ac.Remix
         static double Wave(double phase) => Math.Sin(Math.PI*2*phase);
         AudioClip Make(int id)
         {
-            float length=id==8?.71f:id==4?.10f:id==5?.31f:id==10?.07f:.44f;
+            float length=id==8?.71f:id==4?.10f:id==5?.31f:id==10?.07f:
+                         id==24?.047f:id>=23?.17f:.44f;
             float[] samples=new float[(int)(length*Rate)];
             double low=0;
             for(int i=0;i<samples.Length;i++)
@@ -75,6 +76,24 @@ namespace Ac.Remix
                     case 20: v=(hiss+.72*Wave(t*118))*Math.Exp(-t*34)+low*1.1*Math.Exp(-t*19);break;
                     case 21: v=(.85*Wave(1321*t)+.42*Wave(2047*t)+.35*Wave(3401*t))*Math.Exp(-9*t)+hiss*Math.Exp(-46*t);break;
                     case 22: v=(.45*Wave((390-371*q)*t)+low*1.51)*Math.Exp(-5*t);break;
+                    case 23: // Sliding steel, short rough travel followed by a stop.
+                        v=(hiss-low)*Math.Exp(-q*3)*(.47+.26*Wave(t*138))+
+                          (low+Wave(587*t)*.35)*Math.Exp(-Math.Abs(t-.065)*79);
+                        break;
+                    case 24: // Small spring detent.
+                        v=(hiss*.61+Wave(t*2060)*.47+Wave(t*829)*.35)*Math.Exp(-126*t);
+                        break;
+                    case 25: // Latch closing against the receiver.
+                        v=(low*1.8+Wave(t*118)*.71)*Math.Exp(-36*t)+
+                          (hiss+Wave(t*1123)*.38)*Math.Exp(-Math.Abs(t-.014)*155);
+                        break;
+                    case 26: // Loose brass links settling at staggered intervals.
+                        v=0;
+                        for(int j=0;j<4;j++) {
+                            double age=t-j*(.021+j*.002);
+                            if(age>=0) v+=(Wave(age*(1550+j*189))*.51+hiss*.65)*Math.Exp(-age*61)/(1+.29*j);
+                        }
+                        break;
                     case 13: case 14:
                         double contact=id==13?.089:.048;
                         double tail=Math.Max(0,t-contact);

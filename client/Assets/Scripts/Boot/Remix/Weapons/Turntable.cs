@@ -49,8 +49,8 @@ namespace Ac.Remix
                 actor=new Squad(weapon,0);
                 dressed=new Player {Hp=100,Skin=skin,Role=role,Gun=gun,Mods=mod<<(gun*2)};
                 actor.Pose(dressed,0,0,true);
-            } else for(int i=0;i<=(int)Part.Mechanic;++i) {
-                if(i==(int)Part.Mechanic ? !GearMesh.Articulated(id) : kind==2 && i==2 || melee && i!=0) continue;
+            } else for(int i=0;i<=(int)Part.Accessory;++i) {
+                if(!GearMesh.HasPart(id,(Part)i) || kind==2 && i==(int)Part.Feed) continue;
                 var piece=GearMesh.Mount(weapon,gun,skin,mod,(Part)i,false,role);
                 if(i==1) mechanism=piece;
                 var local=piece.GetComponent<MeshFilter>().sharedMesh.bounds;

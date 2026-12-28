@@ -5,7 +5,7 @@ using static Ac.Remix.Art;
 
 namespace Ac.Remix
 {
-    internal enum Part { Frame, Slide, Feed, Mechanic, Grip, Support, LeftSleeve, RightSleeve, Fingers, Index }
+    internal enum Part { Frame, Slide, Feed, Mechanic, Accessory, Grip, Support, LeftSleeve, RightSleeve, Fingers, Index }
     // Coordinates here use a local art grid. The held rigs and the equipment
     // preview share meshes. Dye affects the enamel, leaving the metal and fabric intact.
     internal sealed partial class GearMesh
@@ -30,15 +30,16 @@ namespace Ac.Remix
             // Gloves only depend on the coat and grip, not on the attached magazine.
             int id=Data.Loadouts[role,gun];
             bool melee=id==5 || id==6;
-            if((melee && (part==Part.Slide || part==Part.Feed)) ||
-               (part==Part.Mechanic && !Articulated(id))) return Child(parent,part.ToString());
+            if(!HasPart(id,part)) return Child(parent,part.ToString());
             int rig=id==8?1:gun;
             int shape=part>=Part.Grip?0:mod;
             if(part==Part.Slide && rig==2 && mod!=3) shape=0;
             string name="C"+role+"-"+(gun+1)+"-"+skin+"-"+shape+"-"+part;
             var mesh=Cached(name,m=>{
                 var draw=new GearMesh(m,gun,skin);
+                if(part==Part.Accessory) { draw.Accessory(id);return; }
                 if(part==Part.Mechanic) { draw.MovingPart(id,mod);return; }
+                if(part==Part.Slide && id==7) { draw.BoltHandle();return; }
                 if(melee && part==Part.Frame) { draw.Forge(id,mod);return; }
                 if(id>=3 && part==Part.Frame) { draw.SpecialGun(id,mod);return; }
                 if(melee && (part==Part.Grip || part==Part.Support || part==Part.Index || part==Part.Fingers)) {
@@ -72,8 +73,14 @@ namespace Ac.Remix
                 }
                 renderer.SetPropertyBlock(firstPerson);
             }
-            if(part==Part.Frame && id==1) GlassPane(item,mod,held);
+            if(part==Part.Mechanic && id==1) GlassPane(item,mod,held);
             return item;
+        }
+        public static bool HasPart(int id,Part part)
+        {
+            if(part==Part.Accessory) return id==2 || id==3 || id==4 || id==7 || id==8;
+            if(part==Part.Mechanic) return id!=0 && id!=5;
+            return (part!=Part.Feed && part!=Part.Slide) || (id!=5 && id!=6);
         }
         static V P(float x,float y,float z)=>new V(x,y,z)*.001f;
         void Box(float x,float y,float z,float width,float height,float depth,int c,

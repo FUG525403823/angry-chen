@@ -146,8 +146,9 @@ namespace Ac.Remix
             if(model) {model.gameObject.SetActive(false);Object.Destroy(model.gameObject);}
             model=Child(gun,"Equipment");
             GearMesh.Mount(model,weapon,skin,mod,Part.Frame,false,role);
-            if(GearMesh.Articulated(Data.Loadouts[role,weapon]))
-                GearMesh.Mount(model,weapon,skin,mod,Part.Mechanic,false,role);
+            for(Part part=Part.Mechanic;part<=Part.Accessory;part++)
+                if(GearMesh.HasPart(Data.Loadouts[role,weapon],part))
+                    GearMesh.Mount(model,weapon,skin,mod,part,false,role);
             mechanism=GearMesh.Mount(model,weapon,skin,mod,Part.Slide,false,role);
             magazine=GearMesh.Mount(model,weapon,skin,mod,Part.Feed,false,role);
             loader=default; pump=0;

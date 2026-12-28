@@ -39,7 +39,9 @@ namespace Ac.Remix
             PinAt(39,-31,49,5);
             Box(0,48,30,43,7,215,Quiet,2);
             Rails(53,-68,21,38);
-            Visor(96,34,mod==2);
+            // The sight and its glass pivot together on the left rail.
+            Lathe(60,26,64,6,6,Steel,-31);
+            Lathe(60,30,42,7,7,Brass,-31);
             // Layered cooling jacket with a metallic inner tube behind the vents.
             Lathe(7,112,427,19,16,Steel);
             Hull(Dark,(132,32,-32,37,10),(144,38,-41,45,10),(190,38,-41,45,13),(196,33,-28,33,13));
@@ -81,6 +83,9 @@ namespace Ac.Remix
             Box(0,-45,108,39,28,63,Quiet,6);
             Lathe(-44,126,148,14,14,Steel);Lathe(-44,148,151,10,10,Glass);
             Lathe(31,3,172,15,15,Brass);
+            // Fixed chamber under the sliding inspection window.
+            Box(0,62,35,17,10,38,Brass,2);
+            for(int i=0;i<3;i++) Box(0,67,24+i*10,13,2,3,Steel);
             Lathe(31,172,185,18,19,Dark);
             a.Barrel(P(0,31,185),.019f,.012f,.012f,C(Edge),C(Void));
             if(mod==1) {
@@ -113,8 +118,6 @@ namespace Ac.Remix
             PinAt(50,20,60,6);
             PinAt(50,1,-37,6);
             Box(0,-49,87,46,6,73,Void,3);
-            Lathe(-49,65,110,13,13,0xe93929);
-            Lathe(-49,62,71,14,14,Brass);
             for(int i=0;i<3;i++) {
                 float z=i*28-29;
                 Tube(P(-49,-43,z),P(-49,-4,z+5),12,12,0xe93929);

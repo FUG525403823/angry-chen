@@ -466,7 +466,7 @@ namespace Ac.Remix
         }
         int inspected,startingAmmo,lastFrame=-1;
         float nextSwitch;
-        bool checkedRest,checkCancel;
+        bool checkedRest,checkCancel,checkedFull;
         void ReviewInspection(State s)
         {
             var p=session.Me;
@@ -479,7 +479,7 @@ namespace Ac.Remix
                 // The next snapshot may already contain the replacement gun.
                 Debug.Log("[proof] interrupted weapon="+Data.Loadouts[p.Role,slot]);
                 ++inspected;lastFrame=-1;nextSwitch=Clock+.13f;
-                checkedRest=checkCancel=false;
+                checkedRest=checkCancel=checkedFull=false;
                 return;
             }
             if(p.Reload>0 || p.Dash>0 || p.Parry>0 || p.Stagger>0 || p.Cooldown>0 || s.Elapsed<31) return;
@@ -491,7 +491,7 @@ namespace Ac.Remix
             pose.X=s.Elapsed/86%2==0?1:-1;
             if(checkedRest) {
                 if(!weapon.Inspecting) {weapon.Inspect();return;}
-                if(weapon.InspectFrame<9) return;
+                if(weapon.InspectProgress<.49f) return;
                 // One representative of each interruption, using ordinary battle inputs.
                 if(p.Weapon==7) pose.Held|=Held.Aim;
                 else if(p.Weapon==5) Press(Op.Parry);
@@ -512,14 +512,18 @@ namespace Ac.Remix
             }
             int frame=weapon.InspectFrame;
             if(frame<0) {
-                Debug.Log("[proof] inspected weapon="+p.Weapon+" ammo="+p.Ammo[slot]+" endFrame="+lastFrame);
+                Debug.Log("[proof] inspected weapon="+p.Weapon+" quick="+checkedFull+" ammo="+p.Ammo[slot]+" endFrame="+lastFrame);
+                if(!checkedFull) {
+                    checkedFull=true; lastFrame=-1;return;
+                }
                 Capture("rest-"+p.Weapon);
                 checkedRest=true;
                 return;
             }
             if(frame==lastFrame) return;
             lastFrame=frame;
-            Capture("inspect-"+p.Weapon+"-"+frame.ToString("000"));
+            int sample=Mathf.FloorToInt(weapon.InspectProgress*12);
+            Capture("inspect-"+p.Weapon+"-"+(checkedFull?"quick":"full")+"-"+sample.ToString("00"));
         }
 
         int lastCycle=-1;

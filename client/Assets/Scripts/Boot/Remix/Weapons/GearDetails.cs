@@ -27,6 +27,11 @@ namespace Ac.Remix
             for(int side=-1;side<=1;side+=2) {
                 Link(P(side*32,-32,194),P(side*32,-32,310),18,16,Steel,4);
                 Link(P(side*41,-32,211),P(side*41,-32,300),4,5,Brass,1);
+            }
+        }
+        void RangeDial()
+        {
+            for(int side=-1;side<=1;side+=2) {
                 V Knob(float x) => P(side*x,89,72);
                 Tube(Knob(35),Knob(48),15,15,Dark);
                 Tube(Knob(48),Knob(52),16,14,Brass);

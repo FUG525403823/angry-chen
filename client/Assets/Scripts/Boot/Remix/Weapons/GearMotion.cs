@@ -17,7 +17,8 @@ namespace Ac.Remix
                 PinAt(33,21,3);
                 Box(0,60,9,29,5,195,Steel,2);
                 Box(0,64,32,26,4,72,Deep,1);
-                Box(0,67,35,17,3,43,Brass,1);
+                Box(0,68,35,22,3,43,Quiet,1);
+                for(int i=0;i<3;i++) Box(0,70,24+i*10,14,1,3,i==1?Glass:Steel);
                 Box(0,65,-65,53,11,32,Dark,3);
                 SlideBack(mod);
             } else if(gun==1) {

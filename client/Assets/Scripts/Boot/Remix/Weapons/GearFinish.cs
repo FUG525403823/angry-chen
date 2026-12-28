@@ -58,8 +58,6 @@ namespace Ac.Remix
                 Link(P(0,-22,140),P(0,-44,153),61,26,Quiet,4);
                 Rib(35,-40,151,8,26,27,Steel,-12);
                 for(int side=-1;side<=1;side+=2) {
-                    Tube(P(side*42,84,43),P(side*49,84,43),6,6,Brass,12);
-                    Tube(P(side*49,84,43),P(side*50,84,43),3,3,Deep,6);
                     for(int i=0;i<3;i++) Box(side*28,61,18+i*8,6,3,3,Pin,1);
                 }
                 for(int i=0;i<7;i++) Box(0,27,455+i*5,16,6,2,Steel);

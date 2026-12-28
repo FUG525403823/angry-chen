@@ -17,7 +17,7 @@ namespace Ac.Remix
         public bool Firing => flash.gameObject.activeSelf;
         public float LoadFraction => loader.Fraction;
         public bool Inspecting => inspect>0;
-        readonly Transform[] gun=new Transform[3], slide=new Transform[3], feed=new Transform[3],
+        readonly Transform[] gun=new Transform[3], slide=new Transform[3], feed=new Transform[3], accessory=new Transform[3],
                              support=new Transform[3], grip=new Transform[3], mechanic=new Transform[3],
                              fingers=new Transform[3], index=new Transform[3], leftSleeve=new Transform[3], rightSleeve=new Transform[3];
         readonly int[] built={-1,-1,-1};
@@ -64,6 +64,7 @@ namespace Ac.Remix
             Add(Part.Frame);slide[g]=Add(Part.Slide);feed[g]=Add(Part.Feed);
             grip[g]=Add(Part.Grip);support[g]=Add(Part.Support);
             mechanic[g]=Add(Part.Mechanic);
+            accessory[g]=Add(Part.Accessory);
             fingers[g]=Add(Part.Fingers);index[g]=Add(Part.Index);
             fingers[g].SetParent(support[g],false);
             index[g].SetParent(grip[g],false);

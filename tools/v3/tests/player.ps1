@@ -191,8 +191,12 @@ try {
     if($Case -eq 'Inspect') {
         foreach($item in $expected) {
             $id=$item.Split('-')[1]
-            $frames=Get-ChildItem -LiteralPath $target -Filter "inspect-$id-*.jpg"
-            if($frames.Count -lt 12 -or !($lines -match "inspected weapon=$id ") -or !($lines -match "interrupted weapon=$id$")){throw "Inspection $id incomplete"}
+            foreach($check in 'full','quick'){
+                $frames=Get-ChildItem -LiteralPath $target -Filter "inspect-$id-$check-*.jpg"
+                $quick=$check -eq 'quick'
+                if($frames.Count -lt 9 -or !($lines -match "inspected weapon=$id quick=$quick ")){throw "Inspection $id $check incomplete"}
+            }
+            if(!($lines -match "interrupted weapon=$id$")){throw "Inspection $id was not interrupted"}
         }
     }
     if($Case -eq 'Clip') {
