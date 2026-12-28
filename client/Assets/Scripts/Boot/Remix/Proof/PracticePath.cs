@@ -17,7 +17,7 @@ namespace Ac.Remix
             V line=to-from;
             var ray=new Ray(from,line);
             float length=line.magnitude;
-            foreach(var box in Data.Maps[map].Boxes) {
+            foreach(var box in Data.Maps[map].Solids) {
                 var bounds=new Bounds(new V(box.X,.5f*box.H,box.Z),new V(2*box.W,box.H,2*box.D));
                 if(bounds.IntersectRay(ray,out float hit) && hit<length-.01f) return false;
             }

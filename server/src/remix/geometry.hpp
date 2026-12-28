@@ -25,9 +25,13 @@ struct Box {
   float height;
   int material;
 };
+// A zero height disc is a live actor. Only physical props stop a shot.
+struct Disc { Vec center; float radius, height = 0; };
 struct Arena {
   float limit = 24;
   std::span<const Box> boxes{};
+  std::span<const Disc> contacts{};
+  float step = .15f;
   bool free(Vec p, float r) const {
     if (std::max(std::abs(p.x), std::abs(p.z)) + r > limit) return false;
     for (const auto& b : boxes)
@@ -35,13 +39,32 @@ struct Arena {
           std::abs(p.z - b.center.z) < b.half.z + r) return false;
     return true;
   }
-  // Separate axes for wall slides. Substeps keep dash and knockback inside thin rails.
+  // Project each short movement onto the contact tangent. A constraint may
+  // push against another wall/body, so accept only positions that improve or
+  // preserve every separation. This also lets a reconnected player escape.
   Vec move(Vec p, Vec delta, float r) const {
-    const int steps = 1 + static_cast<int>(delta.len() * 4);
+    const int steps = 1 + static_cast<int>(delta.len() / step);
     delta = delta * (1.f / static_cast<float>(steps));
     for (int i = 0; i < steps; ++i) {
-      if (free({p.x + delta.x, p.z}, r)) p.x += delta.x;
-      if (free({p.x, p.z + delta.z}, r)) p.z += delta.z;
+      Vec v = p;
+      if (free({v.x + delta.x, v.z}, r)) v.x += delta.x;
+      if (free({v.x, v.z + delta.z}, r)) v.z += delta.z;
+      bool touched = false;
+      for (const auto& b : contacts) {
+        const float gap = r + b.radius;
+        const Vec d = v - b.center;
+        if (d.dot(d) >= gap*gap) continue;
+        const Vec normal = d.dot(d) < 1e-8f ? Vec{1,0} : d.unit();
+        const Vec next = b.center + normal * (gap + .0001f);
+        if (free(next,r)) v = next;
+        touched = true;
+      }
+      if (touched) for (const auto& b : contacts) {
+        const Vec d = v-b.center, before=p-b.center;
+        const float gap=r+b.radius;
+        if (d.dot(d)+.00001f < std::min(gap*gap,before.dot(before))) { v=p; break; }
+      }
+      p = v;
     }
     return p;
   }
@@ -62,6 +85,16 @@ struct Arena {
           slab(p.z, dir.z, b.half.z + pad, nearT, farT) &&
           slab(y - b.height * .5f, slope, b.height * .5f, nearT, farT))
         distance = nearT;
+    }
+    for (const auto& body:contacts) {
+      if (body.height<=0) continue;
+      const auto offset=body.center-origin;
+      const float along=offset.dot(dir), across=offset.dot(dir.right());
+      const float chord=(body.radius+pad)*(body.radius+pad)-across*across;
+      if(chord<0) continue;
+      const float extent=std::sqrt(chord);
+      float first=std::max(0.f,along-extent),last=std::min(distance,along+extent);
+      if(first<=last && slab(y-body.height*.5f,slope,body.height*.5f,first,last)) distance=first;
     }
     return distance;
   }

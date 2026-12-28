@@ -104,6 +104,13 @@ void Run::escort() {
   const int i = std::min(3, static_cast<int>(phaseT));
   const auto& waypoints = layout().route;
   objective = waypoints[i] + (waypoints[i+1] - waypoints[i]) * (phaseT - static_cast<float>(i));
+  // Resolve the new hull before publishing this tick, including turns.
+  for (int slot=0;slot<4;++slot) {
+    auto& p=players[slot];
+    if(!p.online || p.body.hp<=0) continue;
+    std::array<Disc,48> contacts{};
+    p.body.at=movement(slot,contacts).move(p.body.at,{},kPlayerRadius);
+  }
   if (progress >= required) {
     if (transporting()) {
       sector=1;
@@ -196,7 +203,7 @@ void Run::pinball() {
     auto& p=players[i];
     if(!p.present || !p.online || p.body.hp<=0) continue;
     if (p.bounce>0) {--p.bounce; continue;}
-    const auto impulse=contact(p.body.at,.38f);
+    const auto impulse=contact(p.body.at,kPlayerRadius);
     if(impulse.len()<1) continue;
     p.body.force=impulse*1.55f;
     p.bounce=25;
@@ -233,7 +240,10 @@ void Run::market() {
       auto& p = players[i];
       if (!p.online || p.body.hp<=0) continue;
       const auto d = p.body.at - cart;
-      if (std::abs(d.x)<1.22f && std::abs(d.z)<1.58f) wound(i,10,cart,kick);
+      if (std::abs(d.x)<1.22f && std::abs(d.z)<1.58f) {
+        wound(i,10,cart,kick);
+        pushAside(p.body.at,kPlayerRadius,{cart.x,cart.z+std::clamp(d.z,-.57f,.57f)},.82f,i);
+      }
     }
     for (auto& s : herd) {
       const auto d = s.at - cart;
@@ -263,9 +273,12 @@ void Run::carnival() {
     return Vec{};
   };
   for (int i=0; i<4; ++i) {
-    const auto& p = players[i];
-    if (!p.online) continue;
-    const auto kick = strike(p.body.at,.38f);
+    auto& p = players[i];
+    if (!p.online || p.body.hp<=0) continue;
+    const auto kick = strike(p.body.at,kPlayerRadius);
+    const auto axle=center+axis*std::clamp((p.body.at-center).dot(axis),-5.8f,5.8f);
+    pushAside(p.body.at,kPlayerRadius,axle,.46f,i);
+    pushAside(p.body.at,kPlayerRadius,{train.x+std::clamp(p.body.at.x-train.x,-2.2f,2.2f),train.z},.83f,i);
     if (kick.len() > 0) wound(i,8,p.body.at - kick,kick);
   }
   for (auto& s : herd) {

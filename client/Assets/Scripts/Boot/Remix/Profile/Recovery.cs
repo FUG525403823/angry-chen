@@ -71,7 +71,7 @@ namespace Ac.Remix
                 if(visible)
                 {
                     caches[i].position=XZ(Data.Maps[s.Map].Nodes[i+1]);
-                    caches[i].rotation=Quaternion.Euler(0,Clock*45,0);
+                    caches[i].rotation=Quaternion.identity;
                 }
             }
         }

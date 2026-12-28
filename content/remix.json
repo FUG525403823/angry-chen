@@ -11,6 +11,11 @@
   "dashCooldown": 100,
   "dashMeters": 4,
   "walk": 6.4,
+  "collision": {
+    "playerRadius": 0.38, "travelStep": 0.15, "allyPush": 2.4,
+    "supplyWidth": 0.61, "supplyDepth": 0.41, "supplyHeight": 1.55,
+    "cacheRadius": 0.76, "cartRadius": 0.91, "cartOffset": 0.41
+  },
   "sprint": 9.1,
   "parryTicks": 12,
   "parryCooldown": 45,

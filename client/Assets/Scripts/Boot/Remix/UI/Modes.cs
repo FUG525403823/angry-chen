@@ -172,7 +172,7 @@ namespace Ac.Remix
                 int segment=Mathf.Clamp((int)(k>=4?8-k:k),0,3);
                 cart.rotation=Quaternion.LookRotation((XZ(path[segment+1])-XZ(path[segment]))*(roundTrip && s.Sector>0?-1:1));
             }
-            if(cart) cart.gameObject.SetActive(escorting && (cart.position-feet).sqrMagnitude>1.75f);
+            if(cart) cart.gameObject.SetActive(escorting);
             bool visible=s.Goal==Goal.Hold || s.Goal==Goal.Escort || (s.Goal==Goal.Evac && s.Picked==15);
             if(visible && !objective) {
                 objective=Put(arenaRoot,Cached("Capture zone",a=>{

@@ -16,7 +16,7 @@ if ($NetworkReport) {
     New-Item -ItemType Directory -Force -Path (Split-Path $NetworkReport) | Out-Null
 }
 New-Item -ItemType Directory -Force -Path (Split-Path $exe) | Out-Null
-$files = @('Data/Gun.cs','Data/MapData.cs','Data/Content.g.cs','Network/InputStream.cs','Network/Replication.cs','Network/Session.cs','Network/OnlineChannel.cs') | ForEach-Object { Join-Path $src $_ }
+$files = @('Data/Gun.cs','Data/MapData.cs','Data/Contacts.cs','Data/Content.g.cs','Network/InputStream.cs','Network/Replication.cs','Network/Session.cs','Network/OnlineChannel.cs') | ForEach-Object { Join-Path $src $_ }
 & (Join-Path $RoslynDirectory 'csc.exe') /nologo /warnaserror /langversion:latest /out:$exe $files (Join-Path $PSScriptRoot "$fixture.cs")
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $options = @((Resolve-Path -LiteralPath $Server).Path)

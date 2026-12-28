@@ -81,7 +81,7 @@ void Fighter::walk(const Controls& c, const Arena& arena, float speedScale) {
   Vec delta = c.direction() * (speed * tune.speed * speedScale / kHz);
   if (stagger) delta = {};
   else if (dash > 0) delta = dashDir * (static_cast<float>(kDashMeters) / kDashTicks);
-  at = arena.move(at, delta + force * (1.f / kHz), .38f);
+  at = arena.move(at, delta + force * (1.f / kHz), kPlayerRadius);
   force = force * (air > 0 ? .95f : .84f);
   reduce(air);
   height = air > 0 ? 1.36f * std::sin(static_cast<float>(air) * (3.14159265f / 48)) : 0.f;

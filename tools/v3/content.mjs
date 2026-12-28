@@ -26,6 +26,11 @@ for (const key of nums) {
   cpp += 'inline constexpr '+type+' k'+tail;
   cs += '    public const '+type+' '+tail;
 }
+for (const [key,value] of Object.entries(d.collision)) {
+  assert(Number.isFinite(value) && value>0);
+  cpp += 'inline constexpr float k'+cap(key)+' = '+literal(value)+';\n';
+  cs += '    public const float '+cap(key)+' = '+literal(value)+';\n';
+}
 // Two bits in the room selection identify the difficulty. Both the labels
 // and the combat multipliers participate in the client/server revision.
 assert.equal(d.difficulties.length, 4);
@@ -56,7 +61,15 @@ for (const role of d.roles) {
 }
 cpp += '}};\n';
 cs += '    };\n    public static readonly int[,] Loadouts = { '+d.roles.map(r=>'{'+r.slice(6).join(', ')+'}').join(', ')+' };\n';
-cpp += '#MAP_HEADER#struct MapInfo { int act; float limit; std::span<const Box> boxes; std::array<Vec,5> route, nodes; std::array<Vec,2> stations; };\n';
+cpp += '#MAP_HEADER#struct MapInfo { int act; float limit; std::span<const Box> boxes, solids; std::array<Vec,5> route, nodes; std::array<Vec,2> stations; };\n';
+cpp += `template<std::size_t N> constexpr auto withStations(const std::array<Box,N>& boxes, std::array<Vec,2> stations) {
+  std::array<Box,N+2> all{};
+  for (std::size_t i=0;i<N;++i) all[i]=boxes[i];
+  for (std::size_t i=0;i<2;++i)
+    all[N+i]={stations[i],{kSupplyWidth,kSupplyDepth},kSupplyHeight,-1};
+  return all;
+}
+`;
 let maps = '';
 cs += '    public static readonly MapData[] Maps = {\n';
 d.maps.forEach((m, i) => {
@@ -77,7 +90,8 @@ d.maps.forEach((m, i) => {
     cs += '            new Obstacle('+b.map(literal).join(', ')+'),\n';
   }
   cpp += '}};\n';
-  maps += '  {'+m.act+', '+m.limit+', kBoxes'+i+', '+points(m.route)+', '+points(m.nodes)+', '+points(m.stations)+'},\n';
+  cpp += 'inline constexpr auto kSolid'+i+' = withStations(kBoxes'+i+', '+points(m.stations)+');\n';
+  maps += '  {'+m.act+', '+m.limit+', kBoxes'+i+', kSolid'+i+', '+points(m.route)+', '+points(m.nodes)+', '+points(m.stations)+'},\n';
   cs += '        }, '+positions(m.route)+', '+positions(m.nodes)+', '+positions(m.stations)+', new string[] { '+m.guide.map(t=>JSON.stringify(t)).join(', ')+' }),\n';
   for (const [x,z] of [...m.stations,...m.route,...m.nodes,[-3,-16],[-1,-16],[1,-16],[3,-16],[0,16]]) {
     assert(Math.max(Math.abs(x),Math.abs(z)) < m.limit);

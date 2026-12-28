@@ -110,7 +110,10 @@ struct Run {
   std::deque<Event> events;
 
   const MapInfo& layout() const { return kMaps[map]; }
-  Arena arena() const { return {layout().limit, layout().boxes}; }
+  Arena arena() const { return {layout().limit, layout().solids, {}, kTravelStep}; }
+  Arena movement(int slot, std::span<Disc> buffer) const;
+  Vec cartAxis() const;
+  void pushAside(Vec& at, float radius, Vec center, float margin, int slot);
   int people(bool connected = false) const;
   int add(std::string name);
   void remove(int slot);

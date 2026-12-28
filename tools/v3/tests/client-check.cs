@@ -20,6 +20,18 @@ internal static class Check
     }
     static void Main()
     {
+        var scene=new State();
+        var herd=new Herd{Count=1};
+        herd.Rows[0]=new Sheep{At=new Point(0,0),Radius=1.55f,Hp=100,Breed=Breed.Boss};
+        var body=new Contacts();
+        var start=new Point(0,-3);
+        body.Read(scene,herd,0,start);
+        var stopped=body.Move(start,0,11);
+        Assert(stopped.Z<=-1.929f && stopped.Z>=-1.951f,"no tunnelling through boss");
+        Assert(body.Move(stopped,2,0).X>1.9f,"slide along contact");
+        foreach(var level in Data.Maps) foreach(var locker in level.Stations)
+            Assert(!level.Free(locker.X,locker.Z,Data.PlayerRadius),"locker is solid");
+        Console.WriteLine("REMIX CONTACTS PASS");
         var modes=new[]{(800,450),(1920,1080),(1920,1080),(2560,1440),(3840,2160)};
         var desktop=new DisplayModes(2560,1440,true,modes);
         Assert(desktop.Count==4 && desktop.Selected==(2560,1440),"native and deduplicated");

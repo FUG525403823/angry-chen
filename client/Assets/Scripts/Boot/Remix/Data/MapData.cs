@@ -20,18 +20,23 @@ namespace Ac.Remix
         public readonly string[] Guide;
         public readonly int Act;
         public readonly float Limit;
-        public readonly Obstacle[] Boxes;
+        public readonly Obstacle[] Boxes, Solids;
         public readonly Point[] Route, Nodes, Stations;
         public MapData(string name, string boss, string tip, int act, float limit,
                        Obstacle[] boxes, Point[] route, Point[] nodes, Point[] stations, string[] guide)
         {
             Name = name; Boss = boss; Tip = tip; Act = act; Limit = limit;
             Boxes = boxes; Route = route; Nodes = nodes; Stations = stations; Guide = guide;
+            Solids = new Obstacle[boxes.Length+stations.Length];
+            Array.Copy(boxes, Solids, boxes.Length);
+            for(int i=0;i<stations.Length;i++)
+                Solids[boxes.Length+i]=new Obstacle(stations[i].X,stations[i].Z,
+                    Data.SupplyWidth,Data.SupplyDepth,Data.SupplyHeight,-1);
         }
         public bool Free(float x, float z, float r)
         {
             if (Math.Max(Math.Abs(x), Math.Abs(z)) + r > Limit) return false;
-            foreach (var b in Boxes)
+            foreach (var b in Solids)
                 if (Math.Abs(x - b.X) < b.W + r && Math.Abs(z - b.Z) < b.D + r) return false;
             return true;
         }

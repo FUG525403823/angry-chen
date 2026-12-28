@@ -90,7 +90,10 @@ void Run::attack(Sheep& s, int slot) {
       event(Fx::Crash, slot, s.at, {}, big ? 190 : 80);
       return;
     }
-    s.at = s.at + delta;
+    std::array<Disc,8> contacts{};
+    const auto field=movement(-1,contacts);
+    const Vec before=s.at;
+    s.at=field.move(before,delta,s.radius);
     for (int i = 0; i < 4; ++i) {
       if (!players[i].online || players[i].body.hp <= 0 || (s.contacts & (1 << i)) ||
           (players[i].body.at - s.at).len() >= contact) continue;
@@ -98,7 +101,13 @@ void Run::attack(Sheep& s, int slot) {
       if (deflect(i, s)) return;
       wound(i, big ? 24 : 15, s.at, s.heading * 15.f);
     }
-    if (s.timer == 0) s.state = Intent::Chase;
+    // A pinned hero stops a charge. Keep the contact check above, including
+    // its exact parry timing, before ending the rush.
+    if ((s.at-before).dot(s.heading)<.02f) {
+      s.state=Intent::Dizzy;
+      s.timer=big ? 35 : 26;
+      event(Fx::Crash,slot,s.at);
+    } else if (s.timer == 0) s.state = Intent::Chase;
     return;
   }
   const bool clear = arena().trace(s.at, to.unit(), distance, .8f) >= distance - .05f;
@@ -160,7 +169,18 @@ void Run::attack(Sheep& s, int slot) {
     if (gap > 0) push = push + d.unit() * (gap * 3.f);
   }
   const float speed = s.speed * (s.slow ? .45f : 1.f);
-  s.at = arena().move(s.at, (s.heading * speed + push) * (1.f / kHz), s.radius);
+  std::array<Disc,8> contacts{};
+  auto field=movement(-1,contacts);
+  // Steer around movable cargo instead of walking forever into its centre.
+  for(const auto& item:field.contacts) {
+    if(item.height<=0) continue;
+    const auto delta=item.center-s.at;
+    const float width=s.radius+item.radius;
+    if(delta.len()>width+.42f || delta.dot(s.heading)<=0) continue;
+    const auto tangent=delta.unit().right();
+    push=push+tangent*((tangent.dot(s.heading)<0?-1.f:1.f)*speed);
+  }
+  s.at = field.move(s.at, (s.heading * speed + push) * (1.f / kHz), s.radius);
 }
 
 void Run::enemies() {
@@ -208,7 +228,8 @@ void Run::enemies() {
       }
     }
     if (s.hp <= 0) continue;
-    s.at = arena().move(s.at, s.impulse * (1.f / kHz), s.radius);
+    std::array<Disc,8> contacts{};
+    s.at = movement(-1,contacts).move(s.at, s.impulse * (1.f / kHz), s.radius);
     s.impulse = s.impulse * .84f;
     const int index = nearest(s.at);
     if (s.freeze) --s.freeze;

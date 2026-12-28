@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x6af3a807u;
+    public const uint Content = 0x26f8fb25u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -12,6 +12,15 @@ internal static class Data {
     public const int ParryTicks = 12;
     public const int ParryCooldown = 45;
     public const int StaggerTicks = 20;
+    public const float PlayerRadius = 0.38f;
+    public const float TravelStep = 0.15f;
+    public const float AllyPush = 2.4f;
+    public const float SupplyWidth = 0.61f;
+    public const float SupplyDepth = 0.41f;
+    public const float SupplyHeight = 1.55f;
+    public const float CacheRadius = 0.76f;
+    public const float CartRadius = 0.91f;
+    public const float CartOffset = 0.41f;
     public static readonly string[] Difficulties = { "休闲", "普通", "疯狂", "地狱" };
     public static readonly Gun[] Weapons = {
         new Gun("闪电 · 手枪", 12, -1, 9, 46, 20, 1, 0, 54),

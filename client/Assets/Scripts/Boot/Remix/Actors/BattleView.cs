@@ -22,7 +22,9 @@ namespace Ac.Remix
         int poolMap=-1;
         readonly V[] frameDelta = new V[128];
         readonly uint[] frameId = new uint[128];
+        readonly Contacts contacts=new Contacts();
         V delta;
+        float bump;
         int shotsPredicted;
         public V Feet => feet;
         public float AimSpread => weapon.Bloom;
@@ -70,7 +72,7 @@ namespace Ac.Remix
             foreach (var t in danger) if (t) t.gameObject.SetActive(false);
             ping.gameObject.SetActive(false);
             resetOn=0;
-            kick=localDash=shotTime=0;
+            kick=localDash=shotTime=bump=0;
             correction=delta=V.zero;
             Array.Clear(frameId,0,frameId.Length);
         }
@@ -164,8 +166,10 @@ namespace Ac.Remix
         void Predict(float dt)
         {
             var p=session.Me;
-            var map=Data.Maps[session.State.Map];
             V start=feet;
+            var origin=new Point(feet.x,feet.z);
+            contacts.Read(session.State,session.Herd,session.Slot,origin);
+            if(p.Hp<=0 || session.Resuming) { feet=XZ(p.At); correction=V.zero; return; }
             if(p.Hp>0 && p.Stagger==0 && page==Page.Battle && !session.Resuming)
             {
                 float speed=(pose.Held&Held.Aim)!=0?Data.Walk*.68f:(pose.Held&Held.Sprint)!=0?Data.Sprint:Data.Walk;
@@ -176,8 +180,9 @@ namespace Ac.Remix
                     change=dashDir*(Data.DashMeters*Data.Hz/(float)Data.DashTicks)*Mathf.Min(dt,localDash);
                     localDash=Mathf.Max(0,localDash-dt);
                 }
-                if (map.Free(feet.x+change.x,feet.z,.38f)) feet.x+=change.x;
-                if (map.Free(feet.x,feet.z+change.z,.38f)) feet.z+=change.z;
+                feet=XZ(contacts.Move(origin,change.x,change.z,dt));
+                if(change.sqrMagnitude>.00001f && (feet-start).sqrMagnitude<change.sqrMagnitude*.2f &&
+                    (p.Dash>0 || localDash>0)) bump=.85f;
             }
             delta+=feet-start;
             uint frame=session.Frame;
@@ -186,7 +191,17 @@ namespace Ac.Remix
                 frameDelta[frame%128]=delta; frameId[frame%128]=frame; delta=V.zero;
             }
             var adj=correction*(1-Mathf.Exp(-dt*17));
-            feet+=adj; correction-=adj;
+            var moved=XZ(contacts.Move(new Point(feet.x,feet.z),adj.x,adj.z));
+            // Reconciliation must not interpolate through a wall. If a turn
+            // stranded prediction on the wrong side, recover at the server pose.
+            if(correction.sqrMagnitude>.36f && (moved-feet).sqrMagnitude<adj.sqrMagnitude*.01f &&
+                Data.Maps[session.State.Map].Free(p.At.X,p.At.Z,Data.PlayerRadius-.011f)) {
+                moved=XZ(p.At);
+                correction=delta=V.zero;
+                Array.Clear(frameId,0,frameId.Length);
+            } else correction-=moved-feet;
+            feet=moved;
+            bump=Mathf.MoveTowards(bump,0,dt*5);
         }
         void OnEffect(Effect e)
         {
@@ -331,7 +346,7 @@ namespace Ac.Remix
             bool moving=pose.X!=0 || pose.Z!=0;
             swayClock+=dt*(moving?11:2.7f);
             view.transform.position=feet+V.up*((p.Hp<=0?.64f:1.55f+p.Height)+Mathf.Sin(swayClock)*(moving?.019f:.005f));
-            view.transform.rotation=Quaternion.Euler(-pose.Pitch-kick,pose.Yaw,-pose.X*(p.Dash>0?4:.77f));
+            view.transform.rotation=Quaternion.Euler(-pose.Pitch-kick+bump,pose.Yaw,-pose.X*(p.Dash>0?4:.77f));
             kick=Mathf.MoveTowards(kick,0,dt*8);
             float fov=(pose.Held&Held.Aim)!=0 && p.Reload==0 && !s.Carrying && p.Hp>0?Fov*(p.Weapon==7?.37f:.7324f):p.Dash>0?Fov+15:p.Fury>0?Fov+8:Fov;
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,dt*17);

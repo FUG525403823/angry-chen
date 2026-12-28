@@ -157,6 +157,7 @@ void Run::load() {
     auto& p = players[i];
     auto& f = p.body;
     f.at = {team == 1 ? 0.f : static_cast<float>(i * 2 - 3), -16};
+    if (goal==Goal::Escort) f.at.z -= 2.5f;
     p.wantsOut = p.endured = f.switched = false;
     p.lastHit = 0;
     p.stationLock = {};
@@ -379,7 +380,22 @@ void Run::playerStep(int slot) {
   const bool dashing = f.dash > 0 && f.hp > 0;
   auto controls = p.input.controls;
   if (p.carrying) { controls.held &= ~Automatic; f.clicks.clear(); }
-  auto shot = f.step(now, controls, arena(), herd, frozen(f.at) ? .46f : 1.f);
+  std::array<Disc,48> blockers{};
+  const Arena field=movement(slot,blockers);
+  if (f.hp>0) {
+    Vec separation{};
+    for (int i=0;i<4;++i) {
+      const auto& mate=players[i];
+      if (i==slot || !mate.online || mate.body.hp<=0) continue;
+      const Vec gap=f.at-mate.body.at;
+      const float d=gap.len(), width=2*kPlayerRadius;
+      if(d>=width) continue;
+      const Vec away=d<.0001f ? Vec{slot<i?-1.f:1.f,0} : gap*(1.f/d);
+      separation=separation+away*((1-d/width)*kAllyPush/kHz);
+    }
+    f.at=field.move(f.at,separation,kPlayerRadius);
+  }
+  auto shot = f.step(now, controls, field, herd, frozen(f.at) ? .46f : 1.f);
   if (dashing) ram(slot);
   if (!shot) return;
   // Zero means the shot ran out of range. The impact uses the firing
@@ -443,6 +459,7 @@ void Run::step() {
       enemies();
       if (mode == Mode::Endless) endless();
       mechanisms();
+      for(auto& p:players) if(p.online && p.body.hp>0) p.body.history.record(now,p.body.at,p.body.height);
       hazardsStep();
       parryStep();
       bool alive = false;
