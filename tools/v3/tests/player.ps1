@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Bosses','Inspect','Arsenal','Clip','Showroom','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime')][string]$Case='Field',
+    [ValidateSet('Bosses','Inspect','Arsenal','Clip','Showroom','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,3)][int]$Role=0,
     [ValidateRange(0,7)][int]$Route=7,
@@ -101,7 +101,8 @@ $extra=switch($Case) {
         $expected=@('battle-0',"field-$Map")
         @('-proofMode','2','-proofShort','1')
     }
-    'FrameTime' {
+    {$_ -in 'FrameTime','Startup'} {
+        if($Case -eq 'Startup'){$Seconds=4}
         $limit=$Seconds+50
         @('-proofMode','6','-proofDuration',$Seconds)
     }
@@ -176,7 +177,7 @@ try {
     if($Case -eq 'Showroom' -and @($lines -match 'bench action, drag, zoom and reset gun=').Count -ne 3) {
         throw 'Incomplete weapon controls'
     }
-    if($Case -in 'Ranch','Tour','Endless','Pause','FrameTime' -and !($lines -match 'career readback=True')) {
+    if($Case -in 'Ranch','Tour','Endless','Pause','FrameTime','Startup' -and !($lines -match 'career readback=True')) {
         throw 'Missing career readback'
     }
     if($Case -eq 'Menus' -and !($lines -match 'feedback draft checked from Home')){throw 'Home feedback'}
@@ -203,7 +204,7 @@ try {
     if($Case -eq 'Menus' -and !($lines -match 'default slots, legacy upgrade and custom bindings verified')){throw 'Legacy keybindings'}
     if($Case -eq 'Pause' -and !($lines -match "current boss guide returned to pause map=$Map")){throw 'Pause guide'}
     if($Case -eq 'Pause' -and !($lines -match 'pause freeze ticks=')){throw 'Pause clock'}
-    if($Case -eq 'FrameTime') {
+    if($Case -in 'FrameTime','Startup') {
         $frames=Import-Csv -LiteralPath "$target/playback.csv"
         $last=$frames[-1]
         if(!($lines -match 'screen=1920x1080 .*screenshotRenders=0') -or
@@ -212,7 +213,7 @@ try {
             [long]$last.reconnects -ne 0 -or [long]$last.fightFrames -le 0 -or
             @(Get-ChildItem -LiteralPath $target -Filter '*.png').Count) { throw 'Incomplete frame timing data' }
         $last|ConvertTo-Json|Write-Output
-        if([long]$last.p95us -gt 20000 -or [long]$last.p99us -gt 33000){throw 'Frame budget missed'}
+        if($Case -eq 'FrameTime' -and ([long]$last.p95us -gt 20000 -or [long]$last.p99us -gt 33000)){throw 'Frame budget missed'}
     }
     $lines|Where-Object {$_ -match '\[proof\]|\[metrics\] result='}|Select-Object -Last 4
     Write-Output "REMIX $Case PASS"

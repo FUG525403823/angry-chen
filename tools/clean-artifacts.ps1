@@ -18,89 +18,19 @@ $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $RepoPrefix = $RepoRoot.TrimEnd('\') + '\'
 
 if (-not ('AcSafeTree' -as [type])) {
-  $code = @'
-using System;
-using System.IO;
-using System.Collections.Generic;
-
-public static class AcSafeTree
-{
-    private static string Long(string p)
-    {
-        if (p.Length >= 240 && !p.StartsWith(@"\\?\")) return @"\\?\" + p;
-        return p;
-    }
-
-    private static bool IsReparse(FileAttributes a)
-    {
-        return (a & FileAttributes.ReparsePoint) != 0;
-    }
-
-    // Deletes a file/directory tree; reparse points are unlinked, never followed.
-    public static void Delete(string path)
-    {
-        string p = Long(path);
-        FileAttributes attr = File.GetAttributes(p);
-        if (IsReparse(attr))
-        {
-            if ((attr & FileAttributes.Directory) != 0) Directory.Delete(p, false);
-            else File.Delete(p);
-            return;
-        }
-        if ((attr & FileAttributes.Directory) != 0)
-        {
-            foreach (string child in Directory.EnumerateFileSystemEntries(p)) Delete(child);
-            Directory.Delete(p, false);
-        }
-        else
-        {
-            File.SetAttributes(p, FileAttributes.Normal);
-            File.Delete(p);
-        }
-    }
-
-    // Returns { files, dirs, bytes }; does not follow reparse points.
-    public static long[] Stats(string path)
-    {
-        long files = 0, dirs = 0, bytes = 0;
-        var stack = new Stack<string>();
-        stack.Push(path);
-        while (stack.Count > 0)
-        {
-            string p = Long(stack.Pop());
-            FileAttributes attr = File.GetAttributes(p);
-            bool isDir = (attr & FileAttributes.Directory) != 0;
-            if (IsReparse(attr))
-            {
-                if (isDir) dirs++; else files++;
-                continue;
-            }
-            if (isDir)
-            {
-                dirs++;
-                foreach (string child in Directory.EnumerateFileSystemEntries(p)) stack.Push(child);
-            }
-            else
-            {
-                files++;
-                try { bytes += new FileInfo(p).Length; } catch { }
-            }
-        }
-        return new long[] { files, dirs, bytes };
-    }
-}
-'@
-  Add-Type -TypeDefinition $code -Language CSharp
+  Add-Type -Path (Join-Path $PSScriptRoot 'lib/SafeTree.cs')
 }
 
 $repoTargets = @(
-  'build',
+  'build/scratch',
+  'build/server-windows',
+  'build/v3/checks',
+  'build/v3/server',
+  'build/v3/temp',
+  'build/v3/updater',
   'client/Build',
-  'client/Logs',
   'client/TestResults',
-  'client/UserSettings',
   'server/build',
-  'data',
   'ac-gate-solo-data',
   'ac-runtime-test-data',
   'ac-runtime-expedition-test-data',
@@ -196,6 +126,13 @@ $targets = New-Object System.Collections.ArrayList
 foreach ($rel in $repoTargets) {
   $full = [IO.Path]::GetFullPath((Join-Path $RepoRoot $rel))
   if (-not $full.StartsWith($RepoPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw "refusing path outside repo: $full" }
+  # Nested allow-list entries must not traverse a junction in a parent directory.
+  for ($parent = Split-Path $full; $parent -ne $RepoRoot; $parent = Split-Path $parent) {
+    if (!$parent -or ((Test-Path -LiteralPath $parent) -and
+        ((Get-Item -LiteralPath $parent -Force).Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+      throw "unsafe parent for cleanup: $full"
+    }
+  }
   if (Test-ContainsTracked $rel) { throw "refusing tracked path: $rel" }
   [void]$targets.Add([pscustomobject]@{ Path = $full; Rel = $rel; External = $false })
 }
@@ -241,6 +178,7 @@ foreach ($t in $targets) {
   }
 }
 
+Write-Output '  [keep] local configuration, installers, archives, user settings and saves'
 if (-not $IncludeUnityCache) { Write-Output '  [keep] client/Library (pass -IncludeUnityCache to delete)' }
 if (-not $IncludeCodelyTooling) { Write-Output '  [keep] client/.codely-cli, client/.codely.packages (required by manifest; pass -IncludeCodelyTooling to delete)' }
 if (-not $IncludeExternalBackups) { Write-Output '  [keep] external backups (pass -IncludeExternalBackups to delete)' }

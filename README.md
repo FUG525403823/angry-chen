@@ -6,7 +6,7 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 
 ## 3.2.0 本地预览
 
-`main` 已加入实体碰撞、三张 72 米与三张 96 米地图、每人独立选择的四种开局能力、六套首领模型和九套武器检视。保留协议 4，客户端与服务端需匹配相同的内容标识。
+`main` 已加入实体碰撞、三张 72 米与三张 96 米地图、每人独立选择的四种开局能力、六套首领模型、九把武器的交替检视、连续刀光和枪械后坐力与扩散。保留协议 4，客户端与服务端需匹配相同的内容标识。
 
 [本地组队与操作](docs/v3/play.md#320-本地预览) · [专精与混搭](docs/v3/play.md#选择核心能力) · [各图路线](docs/v3/play.md#地图与移动) · [源码构建](#从源码构建)
 
@@ -54,23 +54,25 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 | tools/v3/ | 构建、内容生成、测试和安装程序 |
 | docs/v3/ | 玩家说明、部署与阶段记录 |
 | docs/evidence/ | 验证记录与真人反馈 |
-| build/v3/ | 本地配置、工具、编译副本、测试和归档，不用于分发 |
+| build/v3/ | 本地配置、打包工具与正式发行中间产物 |
 
 ## 从源码构建
 
 在仓库根目录使用 Windows PowerShell。需要 Git、Node.js、CMake 3.28 以上、Visual Studio 2022 的 MSBuild 和 x64 C++ 组件，以及已激活的团结引擎 2022.3.62t16 与 Windows Mono 模块。若编辑器安装在其他位置，将环境变量 `AC_UNITY` 指向其可执行文件。按[联机服务维护](docs/v3/online.md)准备公开的服务地址和证书指纹，保存到 `build/v3/config/online.cfg`，或用 `-OnlineConfig` 指定文件。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -Run preview
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -InstallLocal
 ```
 
-脚本默认从 Git HEAD 生成隔离副本，检查两端数据、编译服务端、运行 CTest 和 UDP 联测、再构建并校验播放器。中间产物在 `build/v3/packages/preview/`，包含 `player/`、玩家说明和各文件的 SHA-256 清单 `manifest.json`。重复构建用新编号。需要验证未提交代码时换一个编号并加 `-WorkingTree`，产物会标为本地版。
+本机已有安装时，先退出游戏和本地服务端，使用上面的命令。脚本核对 Windows 安装记录和桌面快捷方式，从 Git HEAD 在工程外构建并校验。它只替换安装清单中有变化的文件，随后用独立存档静音运行 4 秒单人战斗。启动失败时恢复原文件，结束时清理临时构建和验证文件。成功后双击原来的桌面图标即可游玩。
+
+需要测试未提交代码时加 `-WorkingTree`。需要单独的便携构建时，用 `-Run local` 代替 `-InstallLocal`。输出位于 `%LOCALAPPDATA%\Temp\AngryChen\preview-local`，包含 `player/`、玩家说明和 SHA-256 清单。不会覆盖已有目录。正式发行仍使用 `-Release`。
 
 [客户端入口](client/README.md) · [服务端入口](server/README.md) · [双端内容源](content/remix.json) · [打包脚本](tools/v3/build.ps1)
 
 ## 正式发行
 
-构建安装包、签名、更新与回滚见[发行维护](docs/v3/distribution.md)。开发预览到 `player/` 即可试玩。
+构建安装包、签名、更新与回滚见[发行维护](docs/v3/distribution.md)。
 
 ## 验证
 
@@ -79,23 +81,25 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -Run prev
 | 改动 | 最短验证路径 |
 |---|---|
 | 双端配置 | 修改 `content/remix.json`，运行 `node tools/v3/content.mjs` 重新生成 |
-| 服务端玩法 | 在已有构建目录运行 CTest，覆盖断言及七种模式各一局，可按场景单独复现 |
+| 服务端玩法 | 在已有服务端构建目录运行 CTest，覆盖断言及七种模式各一局，可按场景单独复现 |
 | 客户端预测与快照 | `./tools/p0-ci-offline-client.ps1` |
-| 联机流程 | `./tools/v3/tests/smoke.ps1 -Server build/v3/packages/preview/player/ac_server.exe` |
+| 联机流程 | 使用下方的游戏目录执行 `./tools/v3/tests/smoke.ps1 -Server "$player/ac_server.exe"` |
 | 外观和手感 | 按改动选一个播放器场景，`Field` 进入指定地图短战，`Bosses` 逐角度取景，`Inspect` 按角色录制检视 |
 | 战斗性能 | 仅在性能有变化时用 `FrameTime`，默认采样 20 秒 |
 
-例如在 Windows 上查看扩建后的游乐园，或让四个本地窗口同房并断线重连。每次指定新的输出目录。
+例如在 Windows 上查看扩建后的游乐园，或让四个本地窗口同房并断线重连。按需选用，检查完及时删除临时截图和录像。
 
 ```powershell
-$player = 'build/v3/packages/preview/player'
-./tools/v3/tests/player.ps1 -Player $player -Output build/v3/checks/fair -Case Field -Map 1 -Silent
-./tools/v3/tests/party.ps1 -Player $player -Output build/v3/checks/team -Players 4 -Mode Endless -Map 5 -MixedRoles -Reconnect
+$link = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '陈sir Vs 羊问界.lnk'
+$player = (New-Object -ComObject WScript.Shell).CreateShortcut($link).WorkingDirectory
+$checks = Join-Path $env:TEMP ('ac-check-' + [guid]::NewGuid().ToString('N'))
+./tools/v3/tests/player.ps1 -Player $player -Output "$checks/fair" -Case Field -Map 1 -Silent
+./tools/v3/tests/party.ps1 -Player $player -Output "$checks/team" -Players 4 -Mode Endless -Map 5 -MixedRoles -Reconnect
 ```
 
 ## 旧版与工作区
 
 - 旧客户端回归参数为 `-classic`，旧服务端使用 `--serve`。原有 [client/build.ps1](client/build.ps1) 和[运维手册](docs/运维手册.md) 记录独立客户端和旧版部署流程。
-- `build/`、`client/Build/`、`server/build/` 和 `client/Logs/` 保存本地产物。清理前先备份试玩包、日志与截图，再用 `powershell -NoProfile -File tools/clean-artifacts.ps1` 预览，确认范围后加 `-Apply`。
+- 使用 `powershell.exe -NoProfile -File tools/clean-artifacts.ps1` 预览可再生成的产物，核对后加 `-Apply`。默认保留联机配置、历史归档、正式发行目录、存档和编辑器个人设置。
 - 保留 `client/Library`、`client/.codely-cli`、`client/.codely.packages`。后两者用于编辑器本地包解析，重制版隔离构建会排除编辑器专用依赖。
 - 旧 TypeScript 源码可从 Git 历史 `cea8adb^` 恢复，见 [v1 冻结资料](docs/evidence/v1-frozen-reference.md)。

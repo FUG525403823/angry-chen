@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$OnlineConfig = 'build/v3/config/online.cfg',
     [string]$Editor = $env:AC_UNITY,
@@ -6,9 +6,12 @@ param(
     [string]$Run = (Get-Date -Format 'yyyyMMdd-HHmmss'),
     [switch]$Development,
     [switch]$WorkingTree,
+    [switch]$InstallLocal,
     [switch]$Release
 )
 $ErrorActionPreference = 'Stop'
+if($InstallLocal -and ($Development -or $Release)) { throw 'Local installation requires a normal preview' }
+if(!$Release -and !$PSBoundParameters.ContainsKey('Run')){$Run='local'}
 if($Release -and ($WorkingTree -or $Development -or $Configuration -ne 'Release')) {
     throw 'A release requires a committed non-development Release build'
 }
@@ -18,8 +21,17 @@ $oldTemp=$env:TEMP
 $oldTmp=$env:TMP
 $oldPath=$env:Path
 $oldEditor=$env:AC_UNITY
+$scratch=$null
 Push-Location $repo
 try {
+    if($InstallLocal){
+        . "$PSScriptRoot/local-install.ps1"
+        $target=Get-RemixInstallRoot
+        if($target -eq $repo -or $target.StartsWith($repo+'\',[StringComparison]::OrdinalIgnoreCase)){
+            throw 'Local installation must be outside the checkout'
+        }
+        if(!$PSBoundParameters.ContainsKey('OnlineConfig')){$OnlineConfig=Join-Path $target '游戏文件/online.cfg'}
+    }
     $OnlineConfig=(Resolve-Path -LiteralPath $OnlineConfig).Path
     if((Split-Path -Leaf $OnlineConfig) -ne 'online.cfg'){throw 'Provide the public online.cfg'}
     if(!$Editor){$Editor=Join-Path $env:ProgramFiles 'Tuanjie/Hub/Editor/2022.3.62t16/Editor/Tuanjie.exe'}
@@ -38,8 +50,26 @@ try {
     }
     $head=git rev-parse --verify HEAD
     if($LASTEXITCODE -or $head -notmatch '^[0-9a-f]{40}$'){throw 'No Git revision'}
-    $folder = Join-Path $repo "build/v3/packages/$Run"
-    if (Test-Path -LiteralPath $folder) { throw "Output already exists $folder" }
+    if($Release) {
+        $folder=Join-Path $repo "build/v3/packages/$Run"
+        if (Test-Path -LiteralPath $folder) { throw "Output already exists $folder" }
+    } else {
+        if(!('AcSafeTree' -as [type])){Add-Type -Path "$PSScriptRoot/../lib/SafeTree.cs"}
+        # Keep all disposable editor imports outside the checkout, even when
+        # the caller redirected TEMP to an old project build directory.
+        $tempRoot=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Temp'
+        $tempRoot=[IO.Directory]::CreateDirectory($tempRoot).FullName
+        $output=Join-Path $tempRoot "AngryChen/preview-$Run"
+        if(!$InstallLocal -and (Test-Path -LiteralPath "$tempRoot/AngryChen") -and
+            ((Get-Item -LiteralPath "$tempRoot/AngryChen" -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){
+            throw 'Refusing redirected preview output'
+        }
+        if(!$InstallLocal -and (Test-Path -LiteralPath $output)){throw "Output already exists $output"}
+        $name='ac-'+[guid]::NewGuid().ToString('N')
+        $folder=Join-Path $tempRoot $name
+        if($folder.StartsWith($repo+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Choose a temp directory outside the checkout'}
+        $scratch=New-Item -ItemType Directory -Path $folder
+    }
     $project = Join-Path $folder 'src/client'
     $stage = Join-Path $folder 'stage'
     $native = Join-Path $folder 'native'
@@ -95,7 +125,11 @@ try {
                  '-Log',"$folder/build.log",'-Output',$stage)
     if ($Development) { $options += '-Development' }
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/p0-engine-local.ps1 @options
-    if ($LASTEXITCODE) { throw "Player failed. See $folder/build.log" }
+    if ($LASTEXITCODE) {
+        if($Release){throw "Player failed. See $folder/build.log"}
+        Get-Content -LiteralPath "$folder/build.log" -Tail 45 -ErrorAction SilentlyContinue | Write-Host
+        throw 'Player build failed'
+    }
     & ./tools/v3/stage.ps1 -Folder $folder -OnlineConfig $OnlineConfig -Server $server -Commit $head -BuildTime $buildTime -Development:$Development -Release:$Release
     $admission=Get-Content -LiteralPath "$repo/tools/codely-admission.json" -Raw -Encoding utf8|ConvertFrom-Json
     $absent=@($admission.packages | Where-Object {!(Test-Path -LiteralPath (Join-Path $repo $_.path))})
@@ -106,10 +140,31 @@ try {
         if($Release){throw 'Release requires an independent runtime dependency audit'}
         Write-Warning 'Local preview only. Optional editor package sources unavailable for the separate release audit.'
     }
+    if($InstallLocal) {
+        if((Get-RemixInstallRoot) -ne $target){throw 'Installation changed during build'}
+        Install-RemixLocalPlayer -Root $target -Package $folder -Check {
+            param($installation)
+            & "$PSScriptRoot/tests/player.ps1" -Player $installation -Output "$folder/check" -Case Startup -Silent
+        }
+        Write-Host "Desktop installation verified: $target"
+    } elseif(!$Release) {
+        # A standalone preview is explicitly retained, never the editor project.
+        $null=New-Item -ItemType Directory -Path $output
+        foreach($entry in 'player','manifest.json','操作与联机说明.txt'){
+            Move-Item -LiteralPath (Join-Path $folder $entry) -Destination $output
+        }
+        Write-Host "Standalone preview: $output"
+    }
 } finally {
     Pop-Location
     $env:TEMP=$oldTemp
     $env:TMP=$oldTmp
     $env:Path=$oldPath
     $env:AC_UNITY=$oldEditor
+    if($scratch){
+        if($scratch.Parent.FullName -ne $tempRoot -or $scratch.Name -ne $name -or $name -notmatch '^ac-[a-f0-9]{32}$'){
+            throw 'Unexpected temporary build directory'
+        }
+        [AcSafeTree]::Delete($scratch.FullName)
+    }
 }

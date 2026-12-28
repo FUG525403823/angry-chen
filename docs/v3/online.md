@@ -62,14 +62,16 @@ openssl x509 -in /opt/angry-chen-remix/server.crt -outform DER | openssl dgst -s
 启动日志应有 `Online ready TCP+UDP 8789`，内容标识与游戏文件中的 version.json 一致。验证命令中的 game 为含游戏程序和 online.cfg 的目录。每次测试使用新的输出路径。
 
 ```powershell
-$game = 'build/v3/packages/preview/player'
+$link = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '陈sir Vs 羊问界.lnk'
+$game = (New-Object -ComObject WScript.Shell).CreateShortcut($link).WorkingDirectory
+$checks = Join-Path $env:TEMP ('ac-online-' + [guid]::NewGuid().ToString('N'))
 ./tools/v3/tests/smoke.ps1 -Server "$game/ac_server.exe" -OnlineConfig "$game/online.cfg" -HostTimeout
-./tools/v3/tests/party.ps1 -Player $game -Output build/v3/checks/duo -Online -Players 2 -Mode Endless -Map 5 -Circuit
-./tools/v3/tests/party.ps1 -Player $game -Output build/v3/checks/change -Online -Players 3 -Mode Endless -HostLeaves
-./tools/v3/tests/party.ps1 -Player $game -Output build/v3/checks/quad -Online -Players 4 -Mode Tour -Route 7
+./tools/v3/tests/party.ps1 -Player $game -Output "$checks/duo" -Online -Players 2 -Mode Endless -Map 5 -Circuit
+./tools/v3/tests/party.ps1 -Player $game -Output "$checks/change" -Online -Players 3 -Mode Endless -HostLeaves
+./tools/v3/tests/party.ps1 -Player $game -Output "$checks/quad" -Online -Players 4 -Mode Tour -Route 7
 ```
 
-`-Circuit` 用两个独立播放器在同一进程生命周期内打完四局，依次检查同房重开、回房重选、退房重建和再次加入。每一端都检查配装与战绩读回。测试档案、房码与日志放在独立输出目录。
+`-Circuit` 用两个独立播放器在同一进程生命周期内打完四局，依次检查同房重开、回房重选、退房重建和再次加入。每一端都检查配装与战绩读回。测试档案、房码与日志放在独立临时目录。只在客户端与线上服务端内容标识相同时执行上述公网检查。检查完成后清理临时输出。
 
 默认回归先验证四人连接和双人五局，再让两人同时中断收发 2.45 秒，检查原席位恢复、重新确认及第六局撤离。
 
