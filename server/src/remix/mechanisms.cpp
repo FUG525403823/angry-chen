@@ -183,6 +183,10 @@ void Run::station() {
 
 void Run::pinball() {
   if (chainClock > 0 && --chainClock==0) combo=0;
+  // Arrows along opposite rails accelerate traffic in the indicated direction.
+  for(auto& p:players) if(p.online && p.body.hp>0 &&
+      std::abs(std::abs(p.body.at.x)-30.f)<2.f && std::abs(p.body.at.z)<22.f)
+    p.body.force.z=std::clamp(p.body.force.z+std::copysign(1.45f,p.body.at.x),-12.f,12.f);
   const float angle = 18.f + 31.f * std::sin(static_cast<float>(elapsed) * .052f);
   auto contact = [&](Vec at,float radius) {
     for(const auto& b:layout().boxes) {
@@ -202,8 +206,13 @@ void Run::pinball() {
   for(int i=0;i<4;++i) {
     auto& p=players[i];
     if(!p.present || !p.online || p.body.hp<=0) continue;
-    if (p.bounce>0) {--p.bounce; continue;}
     const auto impulse=contact(p.body.at,kPlayerRadius);
+    for (float k:{-1.f,1.f}) {
+      const Vec axis=forward(-k*(90.f-angle));
+      const Vec pivot{k*12,-15};
+      pushAside(p.body.at,kPlayerRadius,pivot+axis*std::clamp((p.body.at-pivot).dot(axis),0.f,7.4f),.52f,i);
+    }
+    if (p.bounce>0) {--p.bounce; continue;}
     if(impulse.len()<1) continue;
     p.body.force=impulse*1.55f;
     p.bounce=25;
@@ -262,7 +271,7 @@ void Run::carnival() {
   const auto axis = forward(static_cast<float>(elapsed) * .84f);
   const Vec center{5,0};
   const int trainTick = elapsed % 500;
-  const Vec train{-29 + static_cast<float>(trainTick) * .27f, -10};
+  const Vec train{-(layout().limit+5) + static_cast<float>(trainTick) * .27f, -10};
   const auto strike = [&](Vec at, float radius) {
     const auto offset = at - center;
     const float along = std::clamp(offset.dot(axis),-5.8f,5.8f);

@@ -29,23 +29,38 @@ namespace Ac.Remix
         readonly Mesh[] numbers = new Mesh[10];
         void Pinball()
         {
-            Atmosphere(0x210f57,0x4d26a7,0xff729b,0x8ca1c7,0xffc8ea,1.14f,1.45f,39,84);
+            Atmosphere(0x210f57,0x4d26a7,0xff729b,0x8ca1c7,0xffc8ea,1.14f,1.45f,52,120);
+            int edge=(int)Data.Maps[4].Limit;
             for(int i=0;i<10;i++) {
                 int j=i;
                 numbers[i]=Cached("Arcade digit "+j,a=>Digit(a,j));
             }
-            for(int i=0;i<6;i++) scoreDigits[i]=Put(Root,numbers[0],At(4.25f-1.7f*i,6.8f,23.98f),false);
+            for(int i=0;i<6;i++) scoreDigits[i]=Put(Root,numbers[0],At(4.25f-1.7f*i,6.8f,edge-.02f),false);
             Put(Root,Cached("Pinball • circuit",a=>{
-                a.Box(V.down*.354f,At(51,.7f,51),0x131b4c);
-                for(int j=-24;j<=24;j+=3)
+                a.Box(V.down*.354f,At(edge*2+3,.7f,edge*2+3),0x131b4c);
+                for(int j=-edge;j<=edge;j+=3)
                 {
-                    a.Box(At(j,.002f,0),At(.028f,.009f,48),Lit(0x554086));
-                    a.Box(At(0,.002f,j),At(48,.009f,.028f),Lit(0x554086));
+                    a.Box(At(j,.002f,0),At(.028f,.009f,edge*2),Lit(0x554086));
+                    a.Box(At(0,.002f,j),At(edge*2,.009f,.028f),Lit(0x554086));
                 }
                 for(int i=0;i<7;i++) a.Ring(At(0,.017f,2),3.6f+i*.34f,.149f,
                     Lit(i%3==0?NeonPink:0x903edf),36,true);
                 for(int j=-1;j<=1;j+=2)
                 {
+                    int rail=j<0?NeonBlue:NeonPink;
+                    a.Box(At(j*30,.014f,0),At(4,.013f,44),0x483479);
+                    for(int side=-1;side<=1;side+=2) {
+                        a.Box(At(j*30+2*side,.026f,0),At(.094f,.014f,44),Lit(rail));
+                        for(int z=-20;z<=20;z+=4)
+                            a.Beam(At(j*30+1.36f*side,.032f,z-j),At(j*30,.032f,z+j),.29f,.019f,Lit(rail));
+                    }
+                    // Traces link consecutive rebound targets along each outer lane.
+                    V prev=At(j*8,.019f,-24);
+                    foreach(V next in new[]{At(j*23,.019f,-12),At(j*22,.019f,11),At(j*15,.019f,22),At(j*7,.019f,28)}) {
+                        a.Beam(prev,next,.11f,.018f,Lit(rail));
+                        a.Ring(next,2.58f,.094f,Lit(Gold),28,true);
+                        prev=next;
+                    }
                     a.Beam(At(j*18,.024f,18),At(j*4,.024f,5),.18f,.012f,Lit(NeonBlue));
                     a.Beam(At(j*18,.024f,-18),At(j*4,.024f,-6),.19f,.012f,Lit(NeonPink));
                     for(int k=-1;k<=1;k+=2)
@@ -59,26 +74,26 @@ namespace Ac.Remix
                 for(int k=0;k<4;k++)
                 {
                     var rot=Quaternion.Euler(0,k*90,0);
-                    for(int i=0;i<24;++i)
+                    for(int i=0;i<edge;++i)
                     {
-                        V p=rot*At(-23+2*i,0,24.35f);
+                        V p=rot*At(1-edge+2*i,0,edge+.35f);
                         a.Box(p+V.up*.81f,At(2,1.66f,.66f),0x482466,0,0,k*90);
                         a.Box(p+V.up*1.61f,At(2,.21f,.76f),Lit(k%2==0?NeonBlue:NeonPink),0,0,k*90);
                         a.Round(p-rot*V.forward*.38f+V.up*.8f,.143f,Lit(Gold));
                         float h=R(7,29);
-                        V building=rot*At(-34+3*i,h/2,R(33,58));
+                        V building=rot*At(-52+3*i,h/2,R(edge+8,edge+29));
                         a.Box(building,At(3.18f,h,3.14f),i%2==0?0x1e174a:0x31176b);
                         for(int n=0;n<h-2;n+=2) a.Box(building+V.up*(n+1-h/2),At(3.23f,.38f,3.17f),
                             Lit(i%3==0?0x7137a9:0x354aa1));
                     }
                 }
-                a.Box(At(0,6.6f,25),At(17,5.48f,1.51f),0x1c132c,.35f);
+                a.Box(At(0,6.6f,edge+1),At(17,5.48f,1.51f),0x1c132c,.35f);
                 for(int j=-1;j<=1;j+=2)
                 {
-                    a.Box(At(0,6.67f+j*2.48f,24.03f),At(16.8f,.22f,.31f),Lit(NeonPink));
-                    a.Box(At(8.2f*j,6.67f,24.03f),At(.24f,5.07f,.32f),Lit(NeonBlue));
-                    a.Box(At(7*j,2.06f,24.69f),At(.88f,4.29f,.67f),0x3b235d);
-                    a.Star(At(6.73f*j,6.82f,23.93f),.97f,Lit(NeonBlue));
+                    a.Box(At(0,6.67f+j*2.48f,edge+.03f),At(16.8f,.22f,.31f),Lit(NeonPink));
+                    a.Box(At(8.2f*j,6.67f,edge+.03f),At(.24f,5.07f,.32f),Lit(NeonBlue));
+                    a.Box(At(7*j,2.06f,edge+.69f),At(.88f,4.29f,.67f),0x3b235d);
+                    a.Star(At(6.73f*j,6.82f,edge-.07f),.97f,Lit(NeonBlue));
                 }
                 foreach(var b in Data.Maps[4].Boxes) {
                     V p=At(b.X,0,b.Z);

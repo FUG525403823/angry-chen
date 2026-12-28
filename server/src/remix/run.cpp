@@ -156,7 +156,7 @@ void Run::load() {
   for (int i = 0; i < 4; ++i) {
     auto& p = players[i];
     auto& f = p.body;
-    f.at = {team == 1 ? 0.f : static_cast<float>(i * 2 - 3), -16};
+    f.at = layout().start + Vec{team == 1 ? 0.f : static_cast<float>(i * 2 - 3), 0};
     if (goal==Goal::Escort) f.at.z -= 2.5f;
     p.wantsOut = p.endured = f.switched = false;
     p.lastHit = 0;
@@ -219,7 +219,7 @@ void Run::fight() {
     quota = (bossRound() ? 10 : 14) + (team-1)*9 + std::min(wave,24);
     required = quota;
   }
-  if (bossRound()) spawn(Breed::Boss, {0, 16});
+  if (bossRound()) spawn(Breed::Boss, layout().bossStart);
 }
 void Run::complete() {
   rewardStage();

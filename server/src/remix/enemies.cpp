@@ -201,10 +201,28 @@ void Run::enemies() {
   if (spawned < quota && elapsed >= due &&
       herd.size() < 36 && elapsed % 4 == 0) {
     for (int tries = 0; tries < 12; ++tries) {
-      Vec at = forward(static_cast<float>(random(360))) * 21.f;
-      if (spawned < 3 && tries == 0) at = {static_cast<float>(spawned * 6 - 6), 3.f};
-      const int near = nearest(at);
-      if (near < 0 || !arena().free(at, 1.1f) || (players[near].body.at - at).len() < 8) continue;
+      // Alternate named sectors and nearby flanks. No global centre ring:
+      // the fight follows the group even in the far corners of a large map.
+      Vec at;
+      if (spawned<3 && !tries) at=layout().start+Vec{static_cast<float>(spawned*6-6),19};
+      else if (tries<4) {
+        const auto& sectors=layout().zones;
+        at=sectors[random(static_cast<int>(sectors.size()))]+
+           forward(static_cast<float>(random(360)))*static_cast<float>(random(7));
+      } else {
+        int seat=random(4);
+        for(int j=0;j<4;++j,seat=(seat+1)%4)
+          if(players[seat].online && players[seat].body.hp>0) break;
+        at=players[seat].body.at+forward(static_cast<float>(random(360)))*
+           static_cast<float>(12+random(12));
+      }
+      const int near=nearest(at);
+      if (near<0 || !arena().free(at,1.1f)) continue;
+      const auto distance=(players[near].body.at-at).len();
+      if (distance<9 || distance>27) continue;
+      if (std::any_of(herd.begin(),herd.end(),[&](const Sheep& other){
+            return (other.at-at).len()<other.radius+1.f;
+          })) continue;
       const int roll = random(10);
       const auto breed = spawned == 0 || roll < 4 ? Breed::Wool : roll < 6 ? Breed::Runner :
                          roll < 8 ? Breed::Ram : roll == 8 ? Breed::Tank : Breed::Spitter;

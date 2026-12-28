@@ -75,7 +75,9 @@ namespace Ac.Remix
                         face=button.transform;
                     }
                     Picture(face,g,id,2,-26,336,175,12);
-                    Label(face,Data.Maps[id].Name,-4,88,23,on?Dark:Paper,307);
+                    Label(face,Data.Maps[id].Name,-46,88,22,on?Dark:Paper,237);
+                    var side=(int)Data.Maps[id].Limit*2;
+                    Label(face,side+" × "+side+" m",111,89,16,on?Dark:Aqua,108);
                     if(on) {
                         Panel(face,139,-85,48,41,Sun,9);
                         Mark(face,Icon.Tick,139,-85,30,Dark);

@@ -170,7 +170,7 @@ AC_TEST(remix_parry_six_boss_charges_halves_full_shield_and_allows_mixed_break) 
     r.regroup();
     auto& b=*r.leader();
     auto& f=r.players[0].body;
-    b.at={0,-13.45f}; b.heading={0,-1}; b.state=Intent::Rush; b.timer=25;
+    b.at=f.at+Vec{0,2.55f}; b.heading={0,-1}; b.state=Intent::Rush; b.timer=25;
     f.immune=0; edge(r,Op::Parry); r.step();
     AC_CHECK(b.state==Intent::Dizzy && f.hp==100 && f.riposte && !f.stagger);
     AC_CHECK(b.barrier.hp==b.barrier.maximum/2);
@@ -251,7 +251,7 @@ AC_TEST(remix_six_leaders_fixed_contact_on_twenty_links_and_delayed_counterattac
     auto& p=r.players[0];
     auto& f=p.body;
     f.immune=0;
-    boss.at={0,-9.54f}; boss.heading={0,-1}; boss.state=Intent::Rush; boss.timer=45;
+    boss.at=f.at+Vec{0,6.46f}; boss.heading={0,-1}; boss.state=Intent::Rush; boss.timer=45;
     const int transit=(ms+39)/40;
     const int half=boss.barrier.maximum/2;
     const Action guard{1,r.now,r.epoch,Op::Parry};

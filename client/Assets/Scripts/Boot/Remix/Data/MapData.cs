@@ -21,11 +21,25 @@ namespace Ac.Remix
         public readonly int Act;
         public readonly float Limit;
         public readonly Obstacle[] Boxes, Solids;
-        public readonly Point[] Route, Nodes, Stations;
+        public readonly Point[] Route, Nodes, Stations, Zones;
+        public readonly Point Start, BossStart;
+        public readonly string[] ZoneNames;
+        public string Region(float x,float z)
+        {
+            float best=float.MaxValue;int id=0;
+            for(int i=0;i<Zones.Length;i++) {
+                float dx=x-Zones[i].X,dz=z-Zones[i].Z;
+                float d=dx*dx+dz*dz;
+                if(d<best) {best=d;id=i;}
+            }
+            return ZoneNames[id];
+        }
         public MapData(string name, string boss, string tip, int act, float limit,
-                       Obstacle[] boxes, Point[] route, Point[] nodes, Point[] stations, string[] guide)
+                       Obstacle[] boxes, Point[] route, Point[] nodes, Point[] stations, string[] guide,
+                       Point start, Point bossStart, Point[] zones, string[] zoneNames)
         {
             Name = name; Boss = boss; Tip = tip; Act = act; Limit = limit;
+            Start=start; BossStart=bossStart; Zones=zones; ZoneNames=zoneNames;
             Boxes = boxes; Route = route; Nodes = nodes; Stations = stations; Guide = guide;
             Solids = new Obstacle[boxes.Length+stations.Length];
             Array.Copy(boxes, Solids, boxes.Length);

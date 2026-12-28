@@ -7,11 +7,11 @@ namespace Ac.Remix
     // send ordinary movement buttons. A route never edits an authoritative pose.
     internal sealed class PracticePath
     {
-        const int Size=49;
-        readonly int[] previous=new int[Size*Size], queue=new int[Size*Size];
+        int size,limit;
+        int[] previous,queue;
         int start=-1, goal=-1, next, version=-1;
-        static int Id(int x,int z) => (z+24)*Size+x+24;
-        static V Point(int id) => new V(id%Size-24,0,id/Size-24);
+        int Id(int x,int z) => (Mathf.Clamp(z,-limit,limit)+limit)*size+Mathf.Clamp(x,-limit,limit)+limit;
+        V Point(int id) => new V(id%size-limit,0,id/size-limit);
         public static bool Sight(int map,V from,V to)
         {
             V line=to-from;
@@ -25,6 +25,10 @@ namespace Ac.Remix
         }
         public V Waypoint(int map,V from,V to)
         {
+            if(version!=map) {
+                limit=Mathf.CeilToInt(Data.Maps[map].Limit); size=2*limit+1;
+                previous=new int[size*size]; queue=new int[size*size]; start=goal=-1; version=map;
+            }
             int a=Id(Mathf.RoundToInt(from.x),Mathf.RoundToInt(from.z));
             int b=Id(Mathf.RoundToInt(to.x),Mathf.RoundToInt(to.z));
             if(a==b || (to-from).sqrMagnitude<3.5f) return to;

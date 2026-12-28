@@ -458,7 +458,8 @@ namespace Ac.Remix
             int span=(s.Elapsed-104)/118;
             int direction=s.Elapsed<104?0:(span%2==0?1:-1);
             if(feet.x*direction<7.7f) pose.X=direction;
-            pose.Z=feet.z<-17?1:feet.z>-14?-1:0;
+            float baseline=Data.Maps[s.Map].Start.Z;
+            pose.Z=feet.z<baseline-1?1:feet.z>baseline+2?-1:0;
             if(s.Elapsed>104)
                 pose.Yaw=Mathf.MoveTowardsAngle(pose.Yaw,-feet.x*2.9f,Time.unscaledDeltaTime*97);
             if(lastCycle!=cycle) {lastCycle=cycle;Press(Op.Switch,gun);}

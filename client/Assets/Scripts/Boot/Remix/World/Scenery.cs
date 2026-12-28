@@ -76,25 +76,27 @@ namespace Ac.Remix
 
         void Ranch()
         {
-            Atmosphere(0x1685eb,0xc2f7ff,0xfff0a0,0x9da2b3,0xffedd3,1.22f);
+            Atmosphere(0x1685eb,0xc2f7ff,0xfff0a0,0x9da2b3,0xffedd3,1.22f,0,49,122);
+            float edge=Data.Maps[0].Limit;
             Put(Root,Cached("Ranch · foothills", a =>
             {
                 for (int i=0; i<32; ++i)
                 {
                     float angle = i*11.25f;
-                    V p = Radius(angle,R(50,68));
+                    V p = Radius(angle,R(73,92));
                     float h = R(9,25);
                     a.Ball(p+V.down*3,At(15,h,16),i%2==0 ? 0x347fb0 : 0x50a9bc,9,6);
                     if (i%3 == 0) a.Ball(p+V.up*(h*.73f-3),At(9,h*.31f,9),0xfffdf6,9,5);
-                    var q = Radius(angle,R(34,46));
+                    var q = Radius(angle,R(65,75));
                     a.Ball(q+V.down*3,At(12,R(5,11),11),i%3==0 ? 0x78ba5f : 0x399971,9,5);
-                    var c = Radius(angle,R(46,64)) + V.up*R(11,26);
+                    var c = Radius(angle,R(63,76)) + V.up*R(11,26);
                     if (i%2==0) for(int j=0;j<5;++j)
                         a.Ball(c+At((j-2)*2, j==2 ? 1.4f : 0,0),At(3,R(1,2.5f),3),Lit(0xfffbee),8,5);
                 }
                 for (int i=0; i<74; ++i)
                 {
-                    V t = Radius(i*360f/74,R(27,37));
+                    V t = Radius(i*360f/74,1);
+                    t*=(edge+R(4.5f,13))/Mathf.Max(Mathf.Abs(t.x),Mathf.Abs(t.z));
                     float h = R(3.5f,7.8f);
                     a.Tube(t,t+V.up*(h*.8f),.38f,.19f,0x77382a,7);
                     if (i%3!=0)
@@ -113,13 +115,13 @@ namespace Ac.Remix
             Put(Root,Cached("Ranch · clover and dust", a =>
             {
                 a.Box(At(0,-.41f,0),At(96,.8f,96),0x8fcb4d);
-                for (int i=0; i<14; ++i)
-                    a.Box(At(-22.75f+i*3.5f,-.023f,0),At(3.49f,.04f,49),i%2==0?0x9edc51:0x8bd04b);
+                for (int i=0; i<24; ++i)
+                    a.Box(At(-edge+1.5f+i*3,-.023f,0),At(2.995f,.04f,edge*2+1),i%2==0?0x9edc51:0x8bd04b);
                 for (int i=0;i<3;++i)
-                    a.Box(At(0,.001f+i*.002f,0),At(i==0?5:3,.004f,52),0xf2bf6e,0,0,i*60);
-                for (int i=0; i<1200; ++i)
+                    a.Box(At(0,.001f+i*.002f,0),At(i==0?5:3,.004f,edge*2.15f),0xf2bf6e,0,0,i*60);
+                for (int i=0; i<2350; ++i)
                 {
-                    V p = At(R(-24,24),.008f+R(0,.004f),R(-24,24));
+                    V p = At(R(-edge,edge),.008f+R(0,.004f),R(-edge,edge));
                     bool road = Mathf.Abs(p.x) < 2.5f || Mathf.Abs(p.x*.5f+p.z*.866f)<1.55f || Mathf.Abs(p.x*.5f-p.z*.866f)<1.55f;
                     if (!road && i%4==0)
                     {
@@ -137,26 +139,59 @@ namespace Ac.Remix
                 for (int i=0;i<4;++i)
                 {
                     var q = Quaternion.Euler(0,90*i,0);
-                    for (int j=0;j<=16;++j)
+                    for (int j=0;j<=edge*2/3;++j)
                     {
-                        V foot = q*At(j*3-24,0,24);
+                        V foot = q*At(j*3-edge,0,edge);
                         a.Box(foot+V.up*.83f,At(.29f,1.67f,.29f),0x975333,.037f);
                         a.Box(foot+V.up*1.64f,At(.34f,.22f,.34f),Cream);
-                        if (j==16) continue;
+                        if (j==edge*2/3) continue;
                         for(int k=0;k<2;++k) a.Beam(foot+V.up*(.56f+k*.62f),
                             foot+V.up*(.56f+k*.62f)+q*V.right*3,.13f,.23f,k==1?0xf6c484:0xcd8542);
                     }
                 }
             }));
+            Put(Root,Cached("Ranch · wheat and paddock tracks",a=>{
+                for(int k=-1;k<=1;k+=2) {
+                    a.Box(At(0,.006f,19*k),At(69,.006f,2.72f),0xd9b260);
+                    a.Box(At(21*k,.009f,0),At(2.43f,.006f,65),0xe4b75e);
+                }
+                for(int row=0;row<11;row++) for(int col=0;col<20;col++) {
+                    var p=At(17+col*.81f+R(-.13f,.13f),.03f,-32+row*.92f);
+                    if(Mathf.Abs(p.x-21)<1.5f || Mathf.Abs(p.x-26)<1.5f) continue;
+                    var end=p+At(.12f,R(.32f,.66f),0);
+                    a.Beam(p,end,.04f,.04f,0x8d9e31);
+                    a.Tube(end,end+At(.081f,.21f,0),.084f,.02f,Gold,5);
+                }
+            }),default,false);
             Put(Root,Cached("Ranch · barn and obstacles", a =>
             {
-                Barn(a, At(0,0,29));
-                Silo(a, At(-9,0,29));
-                Silo(a, At(-13,0,30));
+                Barn(a, At(0,0,28));
+                Silo(a, At(-11,0,28));
                 foreach (var b in Data.Maps[0].Boxes)
                 {
                     var foot = At(b.X,0,b.Z);
                     if (b.Art == 0) Hay(a,b);
+                    if (b.Art==15) {
+                        a.Box(foot+V.up*b.H*.5f,At(b.W*2,b.H,b.D*2),0xc73839);
+                        bool side=b.D>b.W;
+                        int boards=side?14:6;
+                        for(int k=0;k<boards;k++) {
+                            float u=(k+.5f)/boards*2-1;
+                            a.Box(foot+At(side?0:b.W*u,2.91f,side?b.D*u:0),
+                                At(side?b.W*2+.04f:.51f,5.77f,side?.55f:b.D*2+.04f),k%2==0?0xd93936:0xe54937);
+                        }
+                    }
+                    if (b.Art==17) {
+                        V axis=b.W>b.D?V.right:V.forward;
+                        float span=Mathf.Max(b.W,b.D);
+                        for (int n=0;n<5;n++) {
+                            V peg=foot+axis*(span*(n*.5f-1));
+                            a.Box(peg+V.up*.72f,At(.31f,1.44f,.31f),0x713b26,.045f);
+                            a.Box(peg+V.up*1.45f,At(.36f,.15f,.36f),Cream);
+                        }
+                        for(int n=0;n<3;n++) a.Beam(foot-axis*span+V.up*(n*.41f+.31f),
+                            foot+axis*span+V.up*(n*.41f+.31f),.16f,.23f,0xe9a051,.025f);
+                    }
                     if (b.Art == 1)
                     {
                         a.Box(foot+V.up*b.H*.5f,At(b.W*2,b.H,b.D*2),0xa95931,.09f);
@@ -184,7 +219,7 @@ namespace Ac.Remix
                     }
                 }
                 for(int k=0;k<6;++k) {
-                    var p=At(-22+8*k,4,22);
+                    var p=At(-20+8*k,4,edge);
                     a.Tube(p-V.up*4,p,.09f,.07f,Brown);
                     if (k==5) continue;
                     for(int j=0;j<10;++j) {
@@ -221,7 +256,18 @@ namespace Ac.Remix
         }
         static void Barn(Art a,V p)
         {
-            a.Box(p+V.up*2.9f,At(13,5.8f,8),0xd93936);
+            a.Box(p+V.up*.011f,At(12.8f,.02f,8),0xad6440);
+            for(int i=-7;i<=7;i++) {
+                a.Box(p+At(i*.78f,.019f,0),At(.75f,.021f,7.9f),i%2==0?0xd18a57:0xc88152);
+                if(i%3==0) a.Beam(p+At(-6,5.43f,i*.51f),p+At(6,5.43f,i*.51f),.25f,.3f,Brown);
+            }
+            for(int k=-1;k<=1;k+=2) {
+                V lamp=p+At(0,4.66f,k*2.6f);
+                a.Tube(lamp,lamp+V.up*.9f,.03f,.03f,Ink);
+                a.Tube(lamp,lamp+V.up*.34f,.5f,.1f,0x256378);
+                a.Round(lamp,.21f,Lit(Gold));
+                a.Box(p+At(k*5.78f,1.89f,0),At(.07f,.42f,7.72f),Cream);
+            }
             for(int i=0;i<2;++i)
             {
                 int d = i==0?1:-1;
@@ -231,8 +277,10 @@ namespace Ac.Remix
                 a.Box(p+At(d*5,3,-4.12f),At(2.3f,2.3f,.4f),Cream);
                 a.Box(p+At(d*5,3,-4.34f),At(1.94f,1.94f,.1f),0x245478);
                 for(int k=0;k<2;++k) a.Box(p+At(d*5,3,-4.44f),At(.14f,2.1f,.1f),Cream,0,0,0,90*k);
-                a.Box(p+At(d*1.35f,2.5f,-4.16f),At(2.65f,5,.32f),0x8c3033);
-                for(int k=-1;k<=1;k+=2) a.Box(p+At(d*1.35f,2.5f,-4.42f),At(.23f,5.56f,.15f),Cream,0,0,0,k*27);
+                for(int k=-1;k<=1;k+=2) {
+                    a.Box(p+At(d*3.18f,2.72f,k*4.1f),At(.25f,5.5f,.34f),Cream);
+                    a.Box(p+At(0,5.52f,k*4.08f),At(12.7f,.48f,.32f),Cream);
+                }
             }
             a.Box(p+At(0,5.5f,-4.37f),At(13,.37f,.42f),Cream);
             a.Star(p+At(0,7.52f,-4.24f),1.41f,Lit(Gold));

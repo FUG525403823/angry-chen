@@ -132,7 +132,7 @@ internal static class NetworkTrial
             var me=game.Me;
             string key=$"parry RTT={rtt} loss={loss} tick={state.Tick}";
             Require(me.Role==2 && me.Gun==1 && me.Shots==0 && me.DashLock==0 && me.ToolLock==0 &&
-                me.At.X==0 && me.At.Z==-16, "stagger cancelled "+key);
+                me.At.X==Data.Maps[state.Map].Start.X && me.At.Z==Data.Maps[state.Map].Start.Z, "stagger cancelled "+key);
             if(me.ParryLock==0) return;
             int age=Data.ParryCooldown-me.ParryLock;
             uint activation=state.Tick-(uint)age;

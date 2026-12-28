@@ -8,7 +8,7 @@ namespace Ac.Remix
 {
     internal sealed partial class Overlay
     {
-        Text health, reserve, ammo, target, clock, tip, damage, boss, score, exitVotes, shields, combo;
+        Text location, health, reserve, ammo, target, clock, tip, damage, boss, score, exitVotes, shields, combo;
         static readonly string[] News={"","流星雨","羊群突袭","狂欢补给"};
         Meter hpBar, clipBar, progressBar, barrierBar;
         Text barrierHelp, heroNotice, heroWeapon;
@@ -46,6 +46,7 @@ namespace Ac.Remix
             tipLava=Label(page,"",0,-226,21,Sun,640,TextAnchor.MiddleCenter,false,2);
             beacon=Label(page,"",0,0,23,Aqua,240,TextAnchor.MiddleCenter,false,2);
             Panel(page,-667,-387,171,52,Alpha(Dark,.85f),12);
+            location=Label(page,"",-337,-389,19,Aqua,216,TextAnchor.MiddleCenter,false,2);
             targetIcon=Mark(page,Icon.Sheep,-720,-388,41,Sun);
             target=Digits(page,"",-640,-390,28,Paper,142);
             if(s.Mode==Mode.Endless) {
@@ -206,6 +207,7 @@ namespace Ac.Remix
                 s.Mode==Mode.Tour && s.Goal==Goal.Escort?2:
                 s.Mode==Mode.Tour && s.Goal==Goal.Hold || s.Mode<=Mode.Tour && s.Goal==Goal.Cull?3:1;
             progressBar.Set(isBoss?1-ratio:ratio,parts);
+            location.text=Data.Maps[s.Map].Region(game.Feet.x,game.Feet.z);
             clock.text=TimeText(s.Time);
             clock.color=s.Time<500?Coral:Paper;
             targetIcon.Shape=s.Barrier>0?Icon.ShieldBreak:isBoss?Icon.Crown:

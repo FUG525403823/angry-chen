@@ -34,6 +34,8 @@ class Paths {
 
  public:
   void build(Arena a, float pad) {
+    if (a.boxes.data()==arena_.boxes.data() && a.boxes.size()==arena_.boxes.size() &&
+        pad==pad_ && a.limit==arena_.limit) return;
     arena_ = a;
     pad_ = pad;
     points_.clear();
@@ -66,7 +68,7 @@ class Paths {
     for (std::size_t i = 0; i < n; ++i) {
       const Vec p = points_[i];
       const float first = (from - p).len();
-      if (first < .08f || !visible(from, p)) continue;
+      if (first < .08f || first+(p-to).len()>=best || !visible(from, p)) continue;
       for (std::size_t j = 0; j < n; ++j) {
         const float cost = first + distance_[i*n+j] + tail[j];
         if (cost < best) { best = cost; result = p; }

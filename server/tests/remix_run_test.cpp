@@ -322,7 +322,7 @@ AC_TEST(remix_carousel_and_train_push_both_factions) {
   r.carnival();
   AC_CHECK(p.hp < 100 && p.force.x > 0);
   AC_CHECK(r.herd[0].impulse.x < 0);
-  p.immune = 0; p.at = {-2,-10}; r.elapsed = 100;
+  p.immune = 0; p.at = {27-r.layout().limit-5,-10}; r.elapsed = 100;
   r.carnival();
   AC_CHECK(p.force.x > 15);
 }
@@ -368,10 +368,28 @@ AC_TEST(remix_tide_warns_and_vents_suppress_damage_for_everyone) {
 }
 AC_TEST(remix_all_cart_segments_clear_static_cover) {
   for (const auto& m : kMaps) {
-    Arena a{m.limit,m.boxes};
+    Arena a{m.limit,m.solids};
+    for(int dx:{-3,-1,0,1,3})
+      for(float dz:{0.f,-2.5f}) AC_CHECK(a.free(m.start+Vec{static_cast<float>(dx),dz},kPlayerRadius));
+    AC_CHECK(a.free(m.bossStart,1.55f));
+    for(auto target:m.nodes) AC_CHECK(a.free(target,.45f));
+    // Verify actual graph waypoints, not only the two endpoints.
+    for(float clearance:{.77f,1.55f}) {
+      Paths paths; paths.build(a,clearance);
+      for(auto target:m.nodes) {
+        auto from=m.bossStart;
+        for(int n=0;n<32 && (target-from).len()>.01f;++n) {
+          const auto next=paths.next(from,target);
+          const auto delta=next-from;
+          AC_CHECK(a.trace(from,delta.unit(),delta.len(),.1f,0,clearance)>=delta.len()-.01f);
+          from=next;
+        }
+        AC_CHECK((target-from).len()<.01f);
+      }
+    }
     for (int i=0; i<4; ++i) for(int step=0;step<=80;++step) {
       Vec pos = m.route[i]+(m.route[i+1]-m.route[i])*(static_cast<float>(step)/80.f);
-      AC_CHECK(a.free(pos,1.08f));
+      AC_CHECK(a.free(pos,1.32f));
     }
   }
 }

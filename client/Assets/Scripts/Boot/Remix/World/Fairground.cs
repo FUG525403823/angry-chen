@@ -24,33 +24,34 @@ namespace Ac.Remix
         }
         void Fairground()
         {
-            Atmosphere(0x160e52,0xff909a,0xffefce,0x9381ae,0xffdeb6,1.08f,.97f,42,98);
+            Atmosphere(0x160e52,0xff909a,0xffefce,0x9381ae,0xffdeb6,1.08f,.97f,50,126);
+            int edge=(int)Data.Maps[1].Limit;
             Put(Root,Cached("Boardwalk",a=>{
-                a.Box(At(0,-.31f,0),At(90,.6f,90),0x322651);
-                for(int i=-24;i<24;++i)
-                    for(int j=0;j<6;++j)
-                        a.Box(At(i+.5f,-.045f,-20+8*j+(i%2)*1.3f),At(.974f,.09f,7.93f),
+                a.Box(At(0,-.31f,0),At(125,.6f,125),0x322651);
+                for(int i=-edge;i<edge;++i)
+                    for(int j=0;j<edge/4;++j)
+                        a.Box(At(i+.5f,-.045f,-edge+4+8*j+(i%2)*1.3f),At(.974f,.09f,7.93f),
                             (i+j)%3==0 ? 0x604375:0x704b81);
                 for(int j=0;j<4;++j) {
                     var rot=Quaternion.Euler(0,j*90,0);
-                    for(int i=0;i<=16;++i) {
-                        var p=rot*At(-24+i*3,0,24);
+                    for(int i=0;i<=2*edge/3;++i) {
+                        var p=rot*At(-edge+i*3,0,edge);
                         a.Tube(p,p+V.up*1.4f,.15f,.13f,Blue,7);
                         a.Round(p+V.up*1.5f,.23f,Lit(i%2==0?Gold:Mint));
-                        if(i<16) a.Beam(p+V.up,p+V.up+rot*V.right*3,.17f,.2f,Pink);
+                        if(i<2*edge/3) a.Beam(p+V.up,p+V.up+rot*V.right*3,.17f,.2f,Pink);
                     }
                 }
-                for(int i=0;i<260;++i)
+                for(int i=0;i<440;++i)
                 {
-                    V p=At(R(-24,24),.016f,R(-24,24));
+                    V p=At(R(-edge,edge),.016f,R(-edge,edge));
                     a.Box(p,At(.045f,.004f,.14f),i%2==0?Gold:Pink,0,0,R(0,360));
                 }
                 for(int i=-1;i<=1;i+=2)
-                    a.Box(At(0,.025f,-10+i*.73f),At(55,.04f,.092f),Lit(Gold));
-                for(int i=-14;i<=14;i++) a.Box(At(2*i,.008f,-10),At(.25f,.046f,1.88f),Ink);
+                    a.Box(At(0,.025f,-10+i*.73f),At(edge*2+7,.04f,.092f),Lit(Gold));
+                for(int i=-edge/2;i<=edge/2;i++) a.Box(At(2*i,.008f,-10),At(.25f,.046f,1.88f),Ink);
                 for(int i=0;i<8;++i)
                 {
-                    var p=Radius(i*45f+18,37);
+                    var p=Radius(i*45f+18,58);
                     Tent(a,p,5+2*(i%2),6);
                     for(int j=0;j<6;++j) {
                         var end=p+At(R(-5,5),R(12,19),R(-3,3));
@@ -58,10 +59,27 @@ namespace Ac.Remix
                         a.Ball(end,At(.85f,1.1f,.85f),j%3==0?Pink:j%3==1?Gold:Mint);
                     }
                 }
+                // Concentric paving around the wheel and striped ticket lanes.
+                for(int j=0;j<4;++j) {
+                    a.Ring(At(-8,.017f,23),5+j*.44f,.14f,Lit(j%2==0?Gold:Pink),48,true);
+                    a.Ring(At(5,.017f,0),6.2f+j*.19f,.08f,Lit(j%2==0?Mint:Pink),42,true);
+                }
+                for(int j=-1;j<=1;j+=2) {
+                    for(int k=0;k<16;++k) {
+                        var p=At(j*(8+k*1.4f),.02f,-19);
+                        a.Box(p,At(.69f,.018f,1.8f),k%2==0?Gold:Pink);
+                    }
+                    for(int k=0;k<13;++k)
+                        a.Box(At(j*31,.02f,-30+k*5),At(.28f,.01f,2.7f),Lit(Mint));
+                }
                 foreach (var b in Data.Maps[1].Boxes)
                 {
                     V p=At(b.X,0,b.Z);
-                    if (b.Art==3) {
+                    if(b.Art==18) {
+                        a.Box(p+V.up*b.H*.5f,At(2*b.W,b.H,2*b.D),Blue,.16f);
+                        for(int j=0;j<4;++j)
+                            a.Box(p+V.up*(.5f+j*.63f),At(2*b.W+.07f,.22f,2*b.D+.07f),Lit(j%2==0?Gold:Pink));
+                    } else if (b.Art==3) {
                         a.Tube(p,p+V.up*5,1.63f,1.63f,Violet,12);
                         for(int i=0;i<12;i++) a.Beam(p+Radius(i*30,1.65f),p+Radius(i*30,1.65f)+V.up*5,.12f,.12f,Lit(Gold));
                         for(int i=0;i<24;++i) {
@@ -94,7 +112,7 @@ namespace Ac.Remix
                     }
                 }
                 // Elevated coaster track on the eastern skyline.
-                V Rail(float k) => At(29+Mathf.Sin(k*6)*4,9+Mathf.Sin(k*8)*5,-37+74*k);
+                V Rail(float k) => At(46+Mathf.Sin(k*6)*4,9+Mathf.Sin(k*8)*5,-49+98*k);
                 for(int i=0;i<48;i++)
                 {
                     V p=Rail(i/48f),q=Rail((i+1)/48f);
@@ -103,9 +121,9 @@ namespace Ac.Remix
                     a.Beam(p-V.right,p+V.right,.09f,.1f,Pink);
                 }
             }));
-            V hub=At(-7,12,30);
+            V hub=At(-8,15,31);
             Put(Root,Cached("Ferris legs",a=>{
-                for(int k=-1;k<=1;k+=2) a.Beam(V.zero,At(k*6,-12,0),.58f,.79f,Blue);
+                for(int k=-1;k<=1;k+=2) a.Beam(V.zero,At(k*6,-15,0),.58f,.79f,Blue);
             }),hub);
             Transform wheel=Put(Root,Cached("Star wheel",a=>{
                 a.Star(V.back,2.1f,Lit(Gold));
@@ -150,7 +168,7 @@ namespace Ac.Remix
             }));
             movers.Add(t=>{
                 spin.localRotation=Quaternion.Euler(0,t*42,0);
-                train.localPosition=At(-29+(t%10)*13.5f,0,-10);
+                train.localPosition=At(-(edge+5)+(t%10)*13.5f,0,-10);
             });
         }
         const int AquaColor=0x53f2ff;
