@@ -82,6 +82,7 @@ struct ShotPattern {
   float height = 0;
   int count = 0;
   std::array<Impact, 8> extra{};
+  int step = 0;
 };
 struct Shot {
   int weapon = 0;
@@ -93,9 +94,9 @@ struct Shot {
 
 struct Recoil {
   float pitch = 0, yaw = 0, bloom = 0, motion = 0;
-  int quiet = 0;
-  void settle(const Controls& input, bool dashing);
-  void kick(const Weapon& weapon, int round, bool aimed, int sustained);
+  int quiet = 0, next = 0;
+  void settle(const GunPattern& pattern, const Controls& input, bool dashing);
+  void kick(int weaponId, bool aimed, int sustained);
 };
 struct Fighter {
   Vec at{}, dashDir{}, force{};
@@ -106,7 +107,7 @@ struct Fighter {
   bool aimed = false, switched = false;
   float height = 0;
   Recoil recoil{};
-  float cone() const;
+  float cone(bool afterShot = false) const;
   int role = 0, parry = 0, parryLock = 0, stagger = 0, riposte = 0;
   int combo = 0, comboTime = 0, sustained = 0, streakTime = 0;
   float bladeReach = 0, hammerReach = 0, partDamage = 1;

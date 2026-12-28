@@ -79,6 +79,8 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.pos(self.body.force);
   const auto& recoil = self.body.recoil;
   w.fixed(recoil.yaw); w.fixed(recoil.pitch); w.fixed(self.body.cone());
+  // Only the owner predicts. Preserve modifiers and bracing in the next cone.
+  w.u8(recoil.next); w.fixed(self.body.cone(true));
   const auto& build=self.build;
   w.u8(build.hunt); w.u8(build.surge); w.u8(build.frost); w.u16(build.emergency);
   for (int cooldown : r.players[slot].stationLock) w.u16(cooldown);
@@ -124,7 +126,10 @@ Writer eventPacket(const Run& r, Token key) {
   w.u8(static_cast<int>(r.events.size() - start));
   for (; start < r.events.size(); ++start) {
     const auto& e = r.events[start];
-    w.u32(e.id); w.u8(static_cast<int>(e.kind)); w.u8(e.slot); w.u32(e.amount); w.u8(e.flags);
+    w.u32(e.id); w.u8(static_cast<int>(e.kind)); w.u8(e.slot); w.u32(e.amount);
+    // The low shot bit is the primary impact. The upper bits name the
+    // original impulse for teammate animations, even if snapshots skip a shot.
+    w.u8(e.kind == Fx::Shot ? e.flags | (e.pattern.step << 1) : e.flags);
     w.pos(e.at); w.pos(e.dest);
     if (e.kind == Fx::Shot) {
       auto height = [&](float y) { w.u16(static_cast<int>(std::lround(y * 32.f))); };

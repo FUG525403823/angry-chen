@@ -21,6 +21,11 @@ namespace Ac.Remix
     {
         static readonly Color Slate=C(0x303959);
         static readonly string[] ArmoryTabs={"手枪","主武器","第二武器","工具","契约","涂装"};
+        static readonly string[] HandlingHints={
+            "静止首发精准  ·  快速回正","短点射集中  ·  长连射上爬","直线上跳  ·  九丸圆形弹群",
+            "起手后坐重  ·  连射趋稳","左右交替  ·  八丸横向扇形","","",
+            "停步开镜精准  ·  回正较慢","低上抬  ·  左右横扫"
+        };
         static string ContractText(int role,int id,bool details=false)
         {
             var item=Data.Contracts[id];
@@ -86,6 +91,7 @@ namespace Ac.Remix
                     string damage=specs.Damage+(specs.Pellets>1?" × "+specs.Pellets:"");
                     Label(page,g.Key(Bind.Pistol+gun)+" 键   /   伤害 "+damage+(specs.Clip>0?"   /   弹匣 "+specs.Clip:"   /   范围 "+specs.Range+" 米")+
                         (gun==0?"    无限备弹":""),-433,-164,18,Aqua,482,TextAnchor.MiddleLeft);
+                    if(specs.Clip>0) Label(page,HandlingHints[id],-28,-164,18,Paper,322,TextAnchor.MiddleRight);
                 }
                 if(tab!=5) PictButton(page,WeaponMark(id),Data.Weapons[id].Clip>0?"试射":"试挥",-89,209,142,44,Aqua,Bench.Fire,true,19);
                 var reset=ActionButton(page,"",52,209,66,44,Slate,Bench.ResetAngle);

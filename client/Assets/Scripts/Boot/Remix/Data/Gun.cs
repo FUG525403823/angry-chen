@@ -1,5 +1,32 @@
 namespace Ac.Remix
 {
+    internal readonly struct KickStep
+    {
+        public readonly float Side, Rise;
+        public KickStep(float side,float rise) { Side=side; Rise=rise; }
+    }
+    internal readonly struct GunPattern
+    {
+        public readonly float AimKick, PitchCap, SpreadX, SpreadY;
+        public readonly int SettleTicks;
+        public readonly bool Alternate;
+        public readonly KickStep[] Kicks;
+        public GunPattern(float aimKick,float pitchCap,float spreadX,float spreadY,int settleTicks,bool alternate,KickStep[] kicks)
+        {
+            AimKick=aimKick; PitchCap=pitchCap; SpreadX=spreadX; SpreadY=spreadY; Kicks=kicks;
+            SettleTicks=settleTicks; Alternate=alternate;
+        }
+        public KickStep Predict(Gun gun,int step,bool aimed,int sustained,float yaw,float pitch)
+        {
+            float grip=(aimed?AimKick:1)*(1-Data.BraceStep*sustained);
+            var impulse=Kicks[step];
+            float side=yaw+gun.Drift*grip*impulse.Side;
+            float rise=pitch+gun.Recoil*grip*impulse.Rise*(1-Data.RecoilTaper*pitch);
+            return new KickStep(System.Math.Max(-Data.DriftLimit,System.Math.Min(Data.DriftLimit,side)),
+                                System.Math.Min(PitchCap,rise));
+        }
+    }
+
     internal readonly struct Gun
     {
         public readonly string Name;

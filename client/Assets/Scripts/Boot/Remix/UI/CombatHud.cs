@@ -270,7 +270,7 @@ namespace Ac.Remix
             float halfHeight=Root.parent is RectTransform canvas?canvas.rect.height*.5f:450;
             float radius=halfHeight*Mathf.Tan(game.AimSpread*Mathf.Deg2Rad)/
                 Mathf.Tan(.5f*view.fieldOfView*Mathf.Deg2Rad);
-            float gap=p.Melee || s.Carrying?16:Mathf.Max(aiming?11:13,radius+7.5f);
+            var pattern=Data.Patterns[p.Weapon];
             for(int i=0;i<4;++i)
             {
                 var ally=s.Players[i];
@@ -290,6 +290,10 @@ namespace Ac.Remix
                 }
                 marker[i].gameObject.SetActive(since<.14f);
                 reticle[i].gameObject.SetActive(!scoped && sight);
+                // The arms are 90 degrees apart. Project the same two axes
+                // used for ray tests, including the short gun's flat fan.
+                float extent=radius*((i&1)==0?pattern.SpreadY:pattern.SpreadX);
+                float gap=p.Melee || s.Carrying?16:Mathf.Max(aiming?11:13,extent+7.5f);
                 reticle[i].anchoredPosition=new Vector2(0,gap);
             }
             if(p.Revive>0) hint="救援   "+(p.Revive*100/p.RescueTicks)+"%";

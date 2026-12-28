@@ -14,13 +14,14 @@ namespace Ac.Remix
             upper=new Transform[2], lower=new Transform[2], hand=new Transform[2];
         Transform outfit, model, mechanism, magazine;
         ReloadMotion loader;
-        float pump,cut;
+        float shotAge=1,cut;
+        int shotStep;
         int cutStep;
         BladeStroke strokeLight;
         Strike.Pose startStrike;
         public void Dispose() => strokeLight?.Dispose();
         int marks=-1,lastWeapon=-1;
-        float cycle,motion,lean,down,reviving,fire,stagger,lastWound,turn,air;
+        float cycle,motion,lean,down,reviving,stagger,lastWound,turn,air;
         V last;
         readonly int seat;
         readonly Mesh defaultHead,defaultPack;
@@ -151,7 +152,7 @@ namespace Ac.Remix
                     GearMesh.Mount(model,weapon,skin,mod,part,false,role);
             mechanism=GearMesh.Mount(model,weapon,skin,mod,Part.Slide,false,role);
             magazine=GearMesh.Mount(model,weapon,skin,mod,Part.Feed,false,role);
-            loader=default; pump=0;
+            loader=default; shotAge=1;shotStep=0;
         }
         static void Limb(Transform piece,V a,V b)
         {
@@ -159,12 +160,16 @@ namespace Ac.Remix
             piece.localPosition=a;piece.localScale=At(1,1,axis.magnitude);
             piece.localRotation=Quaternion.LookRotation(axis,Mathf.Abs(axis.normalized.y)>.97f?V.forward:V.up);
         }
-        public void Hide() {Root.gameObject.SetActive(false);fire=stagger=motion=down=reviving=air=pump=lean=cut=0;lastWound=0;loader=default;}
+        public void Hide() {Root.gameObject.SetActive(false);shotAge=1;stagger=motion=down=reviving=air=lean=cut=0;lastWound=0;loader=default;}
         public void Swing(int step) {
             cutStep=step;cut=1;
             startStrike=new Strike.Pose(gun.localPosition,gun.localRotation);
         }
-        public V Fire() {fire=pump=1;return burst.position;}
+        public V Fire(int id,int step) {
+            shotAge=0;shotStep=step;
+            if(id==4) burst.localPosition=Armory.Muzzle(id,0,step+1);
+            return burst.position;
+        }
         public void Pose(Player p,float dt,float t,bool display=false)
         {
             bool fresh=!Root.gameObject.activeSelf;
@@ -172,7 +177,7 @@ namespace Ac.Remix
             int g=p.Gun;
             int mod=(p.Mods>>(2*g))&3;
             Dress(p.Skin,g,mod,p.Role);
-            burst.localPosition=Armory.Muzzle(p.Weapon,mod,p.Shots);
+            burst.localPosition=Armory.Muzzle(p.Weapon,mod,p.Weapon==4?shotStep+1:p.Shots);
             V pos=display?V.zero:XZ(p.At,p.Height);
             float rate=fresh?1:1-Mathf.Exp(-dt*27);
             V from=fresh?pos:Root.localPosition;
@@ -202,15 +207,14 @@ namespace Ac.Remix
             int rig=p.Weapon==8?1:g;
             loader.Step(rig,p.Reload,dt);
             float load=loader.Tilt;
-            float stroke=rig==2?Mathf.Sin(Mathf.PI*pump)*.078f:g==1?fire*.039f:fire*.046f;
-            pump=Mathf.MoveTowards(pump,0,dt*2.56f);
-            mechanism.localPosition=V.back*stroke;
+            var shot=ShotMotion.Sample(p.Weapon,shotStep,shotAge,p.Sustained);
+            shot.Cycle(mechanism);
             V rest=g==0?At(-.037f,-.084f,-.01f):At(-.033f,-.043f,.217f);
             if(rig==2) rest+=mechanism.localPosition;
             V offHand=loader.MoveFeed(magazine,rig,p.Weapon==3?3:mod,rest,out var rotation);
-            gun.localPosition=At(.156f,.142f+fire*.039f+load*.014f,.508f-.073f*fire);
-            gun.localRotation=Quaternion.Euler(-p.Pitch*.72f+8-fire*11+load*18+reviving*26-(display?17:0),
-                -7-load*34+(display?-31:0),-6-load*28);
+            gun.localPosition=At(.156f,.142f+load*.014f,.508f)+shot.Grip;
+            gun.localRotation=Quaternion.Euler(At(-p.Pitch*.72f+8+load*18+reviving*26-(display?17:0),
+                -7-load*34+(display?-31:0),-6-load*28)+shot.Angles);
             if(p.Role==1) {
                 gun.localPosition+=At(.025f,-.055f,-.023f);
                 chest.localRotation*=Quaternion.Euler(-3,7,0);
@@ -244,8 +248,8 @@ namespace Ac.Remix
                 chest.localRotation*=Quaternion.Euler(16*miss,0,9*miss);
             }
             model.gameObject.SetActive(p.Hp>0 && reviving<.83f);
-            burst.gameObject.SetActive(!p.Melee && fire>.47f && model.gameObject.activeSelf);
-            fire=Mathf.MoveTowards(fire,0,dt*11);
+            burst.gameObject.SetActive(!p.Melee && shot.Flash>.18f && model.gameObject.activeSelf);
+            shotAge=Mathf.Min(1,shotAge+dt);
             for(int i=0;i<2;++i) {
                 int side=2*i-1;
                 float walk=side*pace;

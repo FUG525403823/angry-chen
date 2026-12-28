@@ -12,18 +12,16 @@ namespace Ac.Remix
         public Vector2 Offset { get; private set; }
         public float Cone { get; private set; }
 
-        public void Predict(State state,Player p,int shot,bool aimed)
+        public void Predict(State state,Player p,int shot,int step,bool aimed)
         {
             if(weapon!=p.Weapon) this=default;
             var gun=Data.Weapons[p.Weapon];
-            float grip=(aimed?Data.AimRecoil:1)*(1-Data.BraceStep*p.Sustained);
-            float side=Mathf.Sin((shot%32)*(Data.DriftDegrees*Mathf.Deg2Rad));
-            float pitch=state.RecoilPitch;
-            preview=new Vector2(Mathf.Clamp(state.RecoilYaw+gun.Drift*grip*side,-Data.DriftLimit,Data.DriftLimit),
-                Mathf.Min(Data.PitchLimit,pitch+gun.Recoil*grip*(1-Data.RecoilTaper*pitch)));
-            float scale=aimed?gun.AimScale:1;
-            previewCone=Mathf.Min((gun.Spread+gun.MaxBloom)*scale,
-                Mathf.Max(gun.Spread*scale,state.Spread)+gun.Bloom*scale);
+            var pattern=Data.Patterns[p.Weapon];
+            var target=pattern.Predict(gun,step,aimed,p.Sustained,state.RecoilYaw,state.RecoilPitch);
+            preview=new Vector2(target.Side,target.Rise);
+            // The owner snapshot already includes cards, mods and bracing.
+            // For a same-frame ADS transition, approximate only the change of zoom.
+            previewCone=state.NextSpread*(aimed==p.Aiming?1:aimed?gun.AimScale:1/gun.AimScale);
             weapon=p.Weapon;
             pending=shot;
             age=0;

@@ -243,6 +243,8 @@ namespace Ac.Remix
             {
                 if ((received && tick <= State.Tick) || epoch < State.Epoch || instance < State.Instance) return;
                 if (!pending.Read(r, tick, epoch, instance) || !pending.Players[Slot].Present) return;
+                var pattern=Data.Patterns[pending.Players[Slot].Weapon];
+                if(pending.NextKick>=(pattern.Kicks?.Length??1)) return;
                 if (State.Instance != instance || epoch != State.Epoch) { Herd.Count = 0; Herd.Tick = 0; }
                 var temp = State; State = pending; pending = temp;
                 lastState = now; received = true; Resuming = false;
@@ -268,6 +270,8 @@ namespace Ac.Remix
                     e.Height=r.U16()/32f;
                     e.Count=r.Byte();
                     if((uint)e.Amount>=Data.Weapons.Length || e.Count>8 || e.Count+1!=Data.Weapons[e.Amount].Pellets) return;
+                    e.ShotStep=e.Flags>>1; e.Flags&=1;
+                    if(e.ShotStep>=(Data.Patterns[e.Amount].Kicks?.Length??0)) return;
                     if(e.Count>0 && e.Extra==null) e.Extra=new Pellet[8];
                     for(int j=0;j<e.Count;++j)
                         e.Extra[j]=new Pellet { At=r.Pos(), Height=r.U16()/32f, Solid=r.Byte()!=0 };

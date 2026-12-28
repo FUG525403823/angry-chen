@@ -62,6 +62,52 @@ for (const w of d.weapons) {
 }
 cpp += '}};\n';
 cs += '    };\n';
+// One entry per firearm. A path describes successive trigger pulls, while
+// a pellet map describes simultaneous rays on one pull. Only the authority
+// samples rays. The client needs the path and the axes of the same envelope.
+const shotModes=['normal','aimed','steady'];
+cpp += 'enum class Precision { Normal, Aimed, Steady };\n' +
+  'struct KickStep { float side, rise; };\nstruct PelletOffset { float x, y; };\n' +
+  'struct GunPattern {\n  float aimKick, pitchCap, spreadX, spreadY;\n' +
+  '  std::span<const KickStep> kicks;\n  int holdTicks, settleTicks, spreadTicks;\n' +
+  '  float returnPower, motionScale, density;\n  Precision firstShot;\n  bool alternate;\n' +
+  '  float rotation;\n  std::span<const PelletOffset> pelletMap;\n};\n';
+let patterns='inline constexpr std::array<GunPattern, 9> kPatterns{{\n';
+cs += '    public static readonly GunPattern[] Patterns = {\n';
+const pairs=rows=>rows.map(pair=>'{'+pair.map(literal).join(', ')+'}').join(', ');
+for (const [id,w] of d.weapons.entries()) {
+  const h=w.handling;
+  if (!w.clip) {
+    assert(!h);
+    patterns+='  {},\n';
+    cs+='        default,\n';
+    continue;
+  }
+  assert(h && h.aimKick>0 && h.aimKick<1 && h.pitchCap>=w.recoil && h.pitchCap<=d.ballistics.pitchLimit);
+  assert([h.holdTicks,h.settleTicks,h.spreadTicks].every(Number.isInteger) && h.holdTicks>=2 &&
+         Math.min(h.settleTicks,h.spreadTicks)>h.holdTicks && Math.max(h.settleTicks,h.spreadTicks)<=d.hz);
+  assert(h.returnPower>=1 && h.motionScale>0 && shotModes.includes(h.firstShot));
+  assert(Math.max(h.spreadX,h.spreadY)===1 && Math.min(h.spreadX,h.spreadY)>0);
+  assert(h.kicks.length>0 && h.kicks.length<=32 && h.kicks.every(([x,y,...rest])=>
+    !rest.length && Math.abs(x)<=1 && y>0 && y<=1.5));
+  assert(h.kicks[0][1]===1 && (!h.alternate || h.kicks.length===2));
+  cpp+='inline constexpr KickStep kKicks'+id+'[] = {'+pairs(h.kicks)+'};\n';
+  if (w.pellets>1) {
+    assert(h.firstShot==='normal' && h.pelletMap.length===w.pellets && h.rotation>=0 && h.rotation<=180);
+    assert.deepEqual(h.pelletMap[0],[0,0]);
+    assert(h.pelletMap.every(([x,y,...rest])=>!rest.length && x*x+y*y<=1.00001));
+    assert(new Set(h.pelletMap.map(p=>p.join(','))).size===w.pellets);
+    cpp+='inline constexpr PelletOffset kPellets'+id+'[] = {'+pairs(h.pelletMap)+'};\n';
+  } else assert(!h.pelletMap && h.density>0);
+  const common=[h.aimKick,h.pitchCap,h.spreadX,h.spreadY].map(literal).join(', ');
+  const settle=[h.holdTicks,h.settleTicks,h.spreadTicks,h.returnPower,h.motionScale,h.density??0].map(literal).join(', ');
+  patterns+='  {'+common+', kKicks'+id+', '+settle+', Precision::'+cap(h.firstShot)+', '+
+    (h.alternate??false)+', '+literal(h.rotation??0)+', '+(w.pellets>1?'kPellets'+id:'{}')+'},\n';
+  cs+='        new GunPattern('+common+', '+h.settleTicks+', '+(h.alternate??false)+', new KickStep[] { '+
+    h.kicks.map(pair=>'new KickStep('+pair.map(literal).join(', ')+')').join(', ')+' }),\n';
+}
+cpp+=patterns+'}};\n';
+cs+='    };\n';
 cpp += 'inline constexpr std::array<std::array<int,3>,4> kLoadouts{{\n';
 cs += '    public static readonly string[][] Roles = {\n';
 for (const role of d.roles) {

@@ -36,7 +36,7 @@ internal static class RoomTest
         foreach (var session in team) session?.Dispose();
         team = new Session[2];
         var sawOffline = new bool[2];
-        bool recoil=false, pattern=false;
+        bool recoil=false, pattern=false, forecast=false, followup=false;
         var oldPose = new Sample { Seen = 150 * Data.Hz, Yaw = 130, Pitch = -17, X = -1, Held = Held.Aim };
         for (int i = 0; i < team.Length; ++i) {
             var s = team[i] = new Session(endpoint, "陈sir", i == 0 ? 0 : team[0].Code, Mode.Endless, 0, 0, Now, online);
@@ -44,6 +44,14 @@ internal static class RoomTest
                 var mate = state.Players[1 - s.Slot];
                 if(s.Slot==1 && state.Players[1].Weapon==2 && state.RecoilPitch>0 && state.Spread>0)
                     recoil=true;
+                var me=state.Players[s.Slot];
+                if(s.Slot==0 && me.Weapon==1 && me.Shots==1 && state.NextKick==1 &&
+                   state.Spread>0 && state.NextSpread>state.Spread) {
+                    var kick=Data.Patterns[1].Predict(Data.Weapons[1],0,me.Aiming,0,0,0);
+                    // A received impulse can already be a couple of ticks into recovery.
+                    forecast |= Math.Abs(state.RecoilYaw-kick.Side)<.025f &&
+                                Math.Abs(state.RecoilPitch-kick.Rise)<.16f;
+                }
                 if (mate.Present && !mate.Online) sawOffline[s.Slot] = true;
             };
             Until(() => s.Connected);
@@ -73,11 +81,15 @@ internal static class RoomTest
             if(e.Kind==Fx.Shot && e.Slot==1 && e.Amount==2 && e.Count==8 &&
                e.Extra[0].At.X!=e.Extra[1].At.X) pattern=true;
         };
+        team[1].Effect = e => {
+            if(e.Kind==Fx.Shot && e.Slot==0 && e.Amount==1 && e.ShotStep==1 && e.Flags<=1) followup=true;
+        };
         team[1].Press(Op.Switch,oldPose,2);
         Until(() => team[1].Me.Weapon==2 && team[1].Me.Cooldown==0);
         foreach (var s in team) s.Press(Op.Fire, oldPose);
-        Until(() => recoil && pattern && Array.TrueForAll(team, s => s.Me.Shots == 1));
-        Console.WriteLine("REMIX pattern PASS one remote shotgun shot, nine rays, local recoil and spread");
+        team[0].Press(Op.Fire,oldPose);
+        Until(() => recoil && pattern && forecast && followup && team[0].Me.Shots==2 && team[1].Me.Shots==1);
+        Console.WriteLine("REMIX pattern PASS nine remote shotgun rays, rifle forecast and second impulse");
         foreach (var s in team) s.Press(Op.Extract, oldPose, 1);
         Until(() => Array.TrueForAll(team, s => s.State.Result == Outcome.Evacuated));
         Console.WriteLine("REMIX recreate PASS both seats connected, loadout, fire and evacuation");

@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0xffd3922fu;
+inline constexpr std::uint32_t kContent = 0xccb5efafu;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -38,12 +38,10 @@ inline constexpr float kBumperRange = 2.06f;
 inline constexpr float kCacheRadius = 0.76f;
 inline constexpr float kCartRadius = 0.91f;
 inline constexpr float kCartOffset = 0.41f;
-inline constexpr float kAimRecoil = 0.72f;
 inline constexpr float kBraceStep = 0.0625f;
 inline constexpr float kRecoilTaper = 0.074f;
 inline constexpr float kPitchLimit = 6.3f;
-inline constexpr float kDriftLimit = 1.35f;
-inline constexpr float kDriftDegrees = 78.75f;
+inline constexpr float kDriftLimit = 1.85f;
 inline constexpr float kOffstage = 5;
 inline constexpr float kCarouselX = 5;
 inline constexpr float kCarouselZ = 0;
@@ -72,15 +70,48 @@ inline constexpr std::array<Difficulty, 4> kDifficulties{{
 }};
 struct Weapon { int clip, reserve, interval, reload, damage, pellets; float spread, range, aimScale, recoil, drift, bloom, maxBloom; };
 inline constexpr std::array<Weapon, 9> kWeapons{{
-  {12, -1, 9, 46, 20, 1, 0.57f, 54, 0.32f, 1.46f, 0.28f, 0.67f, 1.92f},
-  {30, 180, 5, 65, 30, 1, 0.76f, 48, 0.34f, 1.23f, 0.31f, 0.5f, 2.65f},
-  {6, 42, 29, 19, 18, 9, 5.7f, 22, 0.76f, 3.52f, 0.38f, 0.87f, 1.1f},
-  {75, 300, 5, 111, 32, 1, 1.95f, 52, 0.52f, 1.55f, 0.48f, 0.39f, 1.18f},
-  {4, 36, 21, 18, 16, 8, 8.4f, 17, 0.82f, 4.13f, 0.59f, 1.1f, 1.45f},
+  {12, -1, 9, 46, 20, 1, 0.57f, 54, 0.32f, 1.82f, 0.34f, 0.74f, 1.78f},
+  {30, 180, 5, 65, 30, 1, 0.7f, 48, 0.34f, 1.16f, 0.56f, 0.48f, 2.72f},
+  {6, 42, 29, 19, 18, 9, 5.45f, 22, 0.76f, 3.65f, 0.16f, 0.87f, 1.1f},
+  {75, 300, 5, 111, 32, 1, 2.12f, 52, 0.54f, 1.94f, 0.81f, 0.39f, 1.22f},
+  {4, 36, 21, 18, 16, 8, 9.65f, 17, 0.86f, 4.84f, 1.18f, 1.1f, 1.45f},
   {0, -1, 15, 0, 108, 1, 62, 2.76f, 1, 0, 0, 0, 0},
   {0, -1, 37, 0, 212, 1, 180, 3.42f, 1, 0, 0, 0, 0},
-  {8, 64, 24, 81, 98, 1, 2.96f, 86, 0.062f, 3.78f, 0.29f, 0.75f, 1.36f},
-  {40, 240, 3, 56, 18, 1, 1.3f, 33, 0.51f, 0.81f, 0.38f, 0.41f, 2.84f},
+  {8, 64, 24, 81, 98, 1, 3.6f, 86, 0.054f, 4.28f, 0.14f, 0.98f, 1.48f},
+  {40, 240, 3, 56, 18, 1, 1.48f, 33, 0.56f, 0.64f, 0.68f, 0.46f, 3.32f},
+}};
+enum class Precision { Normal, Aimed, Steady };
+struct KickStep { float side, rise; };
+struct PelletOffset { float x, y; };
+struct GunPattern {
+  float aimKick, pitchCap, spreadX, spreadY;
+  std::span<const KickStep> kicks;
+  int holdTicks, settleTicks, spreadTicks;
+  float returnPower, motionScale, density;
+  Precision firstShot;
+  bool alternate;
+  float rotation;
+  std::span<const PelletOffset> pelletMap;
+};
+inline constexpr KickStep kKicks0[] = {{0.62f, 1}, {-0.86f, 1.08f}, {1, 1.14f}, {-0.52f, 0.96f}};
+inline constexpr KickStep kKicks1[] = {{0.1f, 1}, {0.17f, 0.88f}, {0.24f, 0.97f}, {0.69f, 1.12f}, {1, 1.19f}, {0.67f, 1.11f}, {-0.31f, 1.06f}, {-0.89f, 1.15f}, {-1, 1.03f}, {-0.81f, 0.96f}, {-0.33f, 1.02f}, {0.45f, 1.14f}};
+inline constexpr KickStep kKicks2[] = {{-0.8f, 1}};
+inline constexpr PelletOffset kPellets2[] = {{0, 0}, {0.48f, 0}, {0, 0.48f}, {-0.48f, 0}, {0, -0.48f}, {0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, 0.7f}, {-0.7f, -0.7f}};
+inline constexpr KickStep kKicks3[] = {{-1, 1}, {0.55f, 1.14f}, {-0.92f, 1.02f}, {0.46f, 1.08f}, {0.79f, 0.94f}, {-0.37f, 0.88f}, {0.86f, 0.93f}, {-0.45f, 0.84f}};
+inline constexpr KickStep kKicks4[] = {{1, 1}, {-1, 1}};
+inline constexpr PelletOffset kPellets4[] = {{0, 0}, {-0.97f, 0.18f}, {0.97f, -0.18f}, {-0.66f, -0.59f}, {0.66f, -0.59f}, {-0.33f, 0.85f}, {0.33f, 0.85f}, {0, -0.52f}};
+inline constexpr KickStep kKicks7[] = {{0.66f, 1}};
+inline constexpr KickStep kKicks8[] = {{-0.53f, 1}, {-0.94f, 0.84f}, {-0.88f, 0.79f}, {0.46f, 1.13f}, {0.87f, 0.76f}, {1, 0.82f}, {0.88f, 0.83f}, {-0.49f, 1.04f}, {-0.92f, 0.74f}, {-0.78f, 0.95f}};
+inline constexpr std::array<GunPattern, 9> kPatterns{{
+  {0.61f, 3.2f, 0.84f, 1, kKicks0, 2, 12, 14, 1.75f, 0.82f, 1.32f, Precision::Steady, false, 0, {}},
+  {0.69f, 5.6f, 0.71f, 1, kKicks1, 2, 18, 21, 1.08f, 1.12f, 0.85f, Precision::Aimed, false, 0, {}},
+  {0.78f, 5.1f, 1, 1, kKicks2, 3, 22, 20, 1.54f, 0.25f, 0, Precision::Normal, false, 180, kPellets2},
+  {0.84f, 5.8f, 1, 0.86f, kKicks3, 2, 20, 15, 1.46f, 1.32f, 0.52f, Precision::Normal, false, 0, {}},
+  {0.81f, 6.3f, 1, 0.43f, kKicks4, 3, 19, 23, 1.32f, 0.16f, 0, Precision::Normal, true, 12, kPellets4},
+  {},
+  {},
+  {0.58f, 5.5f, 1, 1, kKicks7, 4, 23, 22, 1.12f, 1.75f, 0.44f, Precision::Aimed, false, 0, {}},
+  {0.74f, 3.05f, 1, 0.58f, kKicks8, 2, 11, 16, 1.96f, 0.47f, 0.6f, Precision::Normal, false, 0, {}},
 }};
 inline constexpr std::array<std::array<int,3>,4> kLoadouts{{
   {0, 1, 2},

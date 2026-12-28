@@ -10,40 +10,55 @@ int scaled(int base, float scale) {
 void reduce(int& ticks) { if (ticks > 0) --ticks; }
 }  // namespace
 
-void Recoil::settle(const Controls& input, bool dashing) {
+void Recoil::settle(const GunPattern& pattern, const Controls& input, bool dashing) {
+  if (pattern.kicks.empty()) { *this = {}; return; }
   const bool moving = input.x != 0 || input.z != 0;
   motion = dashing ? 2.1f : !moving ? 0.f : (input.held & Aim) ? .48f :
            (input.held & Sprint) ? 1.48f : .72f;
-  // A brief impulse plateau also makes a single tap visible at 25 Hz.
-  if (quiet < 24) ++quiet;
-  if (quiet <= 2) return;
-  const float decay = quiet <= 6 ? .93f : .76f;
-  pitch *= decay;
-  yaw *= decay;
-  bloom *= quiet <= 6 ? .965f : .79f;
-  if (pitch < .014f || quiet == 24) pitch = 0;
-  if (std::abs(yaw) < .008f || quiet == 24) yaw = 0;
-  if (bloom < .018f || quiet == 24) bloom = 0;
+  // Keep one impulse visible at snapshot rate. The ratio of consecutive
+  // samples reaches exactly zero, without an abrupt cutoff at the last tick.
+  if (quiet >= std::max(pattern.settleTicks, pattern.spreadTicks)) return;
+  if (++quiet <= pattern.holdTicks) return;
+  auto ratio = [this](int end) {
+    const float left = static_cast<float>(std::max(0, end - quiet));
+    return left / (left + 1.f);
+  };
+  if (pitch || yaw) {
+    const float decay = std::pow(ratio(pattern.settleTicks), pattern.returnPower);
+    pitch *= decay;
+    yaw *= decay;
+  }
+  if (bloom) bloom *= std::pow(ratio(pattern.spreadTicks), .8f);
+  // An ordinary burst starts over after recovery. A break-action fires
+  // the other barrel even when there was a pause between its two shots.
+  if (quiet >= pattern.settleTicks && !pattern.alternate) next = 0;
 }
 
-void Recoil::kick(const Weapon& weapon, int round, bool aimed, int sustained) {
-  const float grip = (aimed ? kAimRecoil : 1.f) * (1.f - kBraceStep * static_cast<float>(sustained));
-  const float lateral = std::sin(static_cast<float>(round % 32) * (kDriftDegrees * kRad));
-  pitch = std::min(kPitchLimit, pitch + weapon.recoil * grip * (1.f - kRecoilTaper * pitch));
-  yaw = std::clamp(yaw + weapon.drift * grip * lateral, -kDriftLimit, kDriftLimit);
+void Recoil::kick(int weaponId, bool aimed, int sustained) {
+  const auto& weapon = kWeapons[weaponId];
+  const auto& pattern = kPatterns[weaponId];
+  const auto impulse = pattern.kicks[next];
+  next = (next + 1) % static_cast<int>(pattern.kicks.size());
+  const float grip = (aimed ? pattern.aimKick : 1.f) * (1.f - kBraceStep * static_cast<float>(sustained));
+  pitch = std::min(pattern.pitchCap, pitch + weapon.recoil * grip * impulse.rise * (1.f - kRecoilTaper * pitch));
+  yaw = std::clamp(yaw + weapon.drift * grip * impulse.side, -kDriftLimit, kDriftLimit);
   bloom = std::min(weapon.maxBloom, bloom + weapon.bloom);
   quiet = 0;
 }
 
-float Fighter::cone() const {
+float Fighter::cone(bool afterShot) const {
   if (melee() || hp <= 0) return 0;
   const int id = weaponId(gun);
   const auto& w = spec(gun);
-  if (recoil.bloom == 0 && recoil.motion == 0 && (id == 0 || (aimed && (id == 1 || id == 7)))) return 0;
-  const float brace = 1.f - kBraceStep * static_cast<float>(sustained);
+  const auto& pattern = kPatterns[id];
+  const float bloom = afterShot ? std::min(w.maxBloom, recoil.bloom + w.bloom) : recoil.bloom;
+  if (bloom == 0 && recoil.motion == 0 &&
+      (pattern.firstShot == Precision::Steady || (aimed && pattern.firstShot == Precision::Aimed))) return 0;
+  const int braced = afterShot && id == 3 ? std::min(12, sustained+1) : sustained;
+  const float brace = 1.f - kBraceStep * static_cast<float>(braced);
   const float aim = aimed ? w.aimScale * (tune.focus ? .5f : 1.f) : 1.f;
-  const float motion = recoil.motion * (shellLoad() ? .21f : 1.f);
-  return (w.spread * (1.f + motion) + recoil.bloom) * brace * tune.spread * tune.dispersion[gun] * aim;
+  const float motion = recoil.motion * pattern.motionScale;
+  return (w.spread * (1.f + motion) + bloom) * brace * tune.spread * tune.dispersion[gun] * aim;
 }
 
 Fighter::Fighter() { choose(0); }
@@ -131,7 +146,7 @@ void Fighter::walk(const Controls& c, const Arena& arena, float speedScale) {
 std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& arena,
                                   std::span<Sheep> herd, float speedScale) {
   if (hp <= 0) { clicks.clear(); recoil = {}; return {}; }
-  recoil.settle(input, dash > 0);
+  recoil.settle(kPatterns[weaponId(gun)], input, dash > 0);
   walk(input, arena, speedScale);
   history.record(now, at, height);
   reduce(cooldown);
@@ -169,7 +184,7 @@ std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& 
   --ammo[gun];
   auto shot = shoot(now, a, arena, herd);
   // Use the pre-shot aim for the entire pattern. Kick belongs to the next round.
-  recoil.kick(spec(gun), shots, aimed, sustained);
+  recoil.kick(weaponId(gun), aimed, sustained);
   if (weaponId(gun) == 3) { sustained = std::min(12, sustained+1); streakTime = 15; }
   return shot;
 }
@@ -232,16 +247,27 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
   const float up = std::sin(elevation), flat = std::cos(elevation);
   const float coneRadius = std::tan(cone() * kRad);
   Shot report{weaponId(gun), origin, origin + axis * weapon.range, {}};
-  // Reproducible disk samples around the actual sight line, including at
-  // steep elevations. Rotate the whole shotgun pattern on each trigger pull.
+  report.pattern.step = recoil.next;
+  // Work in the sight plane, so a wide fan remains horizontal when looking
+  // uphill. Simultaneous pellets share a roll, never a separate trigger.
+  const auto& pattern = kPatterns[weaponId(gun)];
   const unsigned seed = static_cast<unsigned>(shots) + 17u * static_cast<unsigned>(owner + 1);
-  const float turn = static_cast<float>((seed * 13751u) % 36000u) * .01f * kRad;
+  const float turn = static_cast<float>((seed * 13751u) % 36000u) / 18000.f - 1.f;
+  const float angle = turn * (weapon.pellets == 1 ? 180.f : pattern.rotation) * kRad;
+  const float cosine = std::cos(angle), sine = std::sin(angle);
   for (int i = 0; i < weapon.pellets; ++i) {
-    const float arc = turn + static_cast<float>(i) * 2.39996323f;
-    const float area = weapon.pellets == 1 ? (static_cast<float>((seed * 37u) % 101u) + .5f) / 101.f :
-                       static_cast<float>(i) / static_cast<float>(weapon.pellets - 1);
-    const float radial = coneRadius * std::sqrt(area);
-    const float dx = std::sin(arc) * radial, dy = std::cos(arc) * radial;
+    PelletOffset sampleOffset{};
+    if (weapon.pellets == 1) {
+      const float area = (static_cast<float>((seed * 37u) % 101u) + .5f) / 101.f;
+      const float radial = std::pow(area, pattern.density);
+      sampleOffset = {sine * radial, cosine * radial};
+    } else {
+      const auto p = pattern.pelletMap[i];
+      sampleOffset = {p.x * cosine - p.y * sine, p.y * cosine + p.x * sine};
+      if (pattern.alternate && recoil.next) sampleOffset.y = -sampleOffset.y;
+    }
+    const float dx = coneRadius * pattern.spreadX * sampleOffset.x;
+    const float dy = coneRadius * pattern.spreadY * sampleOffset.y;
     const Vec plane = axis * (flat - up * dy) + axis.right() * dx;
     const float horizontal = plane.len();
     const Vec dir = horizontal < .0001f ? axis : plane * (1.f / horizontal);

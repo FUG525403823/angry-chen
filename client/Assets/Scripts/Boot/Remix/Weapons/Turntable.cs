@@ -130,26 +130,25 @@ namespace Ac.Remix
             pitch=0; zoomGoal=1; framing=Vector2.zero; released=Time.unscaledTime;
         }
         public void Fire() {
-            if(actor!=null || Time.unscaledTime-shotAt<(kind==2?.55f:.24f)) return;
+            float age=Time.unscaledTime-shotAt;
+            if(actor!=null || age<(melee?(kind==2?.55f:.24f):Data.Weapons[id].Interval/(float)Data.Hz)) return;
             if(melee) {
                 strikeStep=id==6?0:Time.unscaledTime-shotAt>.8f?1:strikeStep%3+1;
                 strikeFrom=strikeRotation;
-            }
+            } else if(!Data.Patterns[id].Alternate && age*Data.Hz>=Data.Patterns[id].SettleTicks) rounds=0;
             ++rounds;
             shotAt=released=Time.unscaledTime;
             PreviewSound?.Invoke();
             Draw();
         }
-        void PreviewMotion(float age) {
+        void PreviewMotion(float age,ShotMotion shot) {
             if(melee) return;
-            float kick=Mathf.Clamp01(1-age*7);
-            float arc=kind==2?Mathf.Sin(Mathf.PI*Mathf.Clamp01(age*2.6f)):kick;
-            mechanism.localPosition=V.back*(arc*(kind==2?.078f:kind==1?.039f:.046f));
-            flash.gameObject.SetActive(age<.094f);
+            shot.Cycle(mechanism);
+            flash.gameObject.SetActive(shot.Flash>.12f);
             flash.localPosition=Armory.Muzzle(id,variant,rounds);
             flash.localRotation=Quaternion.Euler(0,0,age*1240);
-            flash.localScale=V.one*((kind==0?.35f:.56f)*kick);
-            float flight=age-(kind==2?.14f:.024f);
+            flash.localScale=V.one*((kind==0?.35f:.56f)*shot.Flash);
+            float flight=age-ShotMotion.EjectAt(id);
             shell.gameObject.SetActive(flight>=0 && flight<.43f);
             if(shell.gameObject.activeSelf) {
                 shell.localPosition=Brass.Port(kind)+At(.99f,1.25f-flight*4.5f,-.26f)*flight;
@@ -168,9 +167,9 @@ namespace Ac.Remix
             idleOrbit=manual?0:Mathf.Clamp01(t-released-2)*Mathf.Sin(t*.75f)*9;
             if(actor!=null) actor.Pose(dressed,Time.unscaledDeltaTime,t,true);
             float age=t-shotAt;
-            float kick=melee || actor!=null?0:Mathf.Clamp01(1-age*5);
-            kick*=Mathf.Sqrt(Data.Weapons[id].Recoil)*.82f;
-            holder.localRotation=Quaternion.Euler(pitch+(actor==null?6:0)-kick*10,yaw+idleOrbit,actor==null?-4:0);
+            var shot=rounds>0?ShotMotion.Sample(id,rounds-1,age,id==3?Mathf.Min(12,rounds-1):0):default;
+            holder.localRotation=Quaternion.Euler(pitch+(actor==null?6:0),yaw+idleOrbit,actor==null?-4:0)
+                *Quaternion.Euler(shot.Angles);
             if(melee && actor==null) {
                 float phase=age/Strike.Duration(strikeStep,false);
                 var rest=new Strike.Pose(V.zero,id==6?At(-32,10,6):At(-34,-12,9));
@@ -180,8 +179,8 @@ namespace Ac.Remix
             }
             float fit=baseSize;
             if(actor==null) {
-                holder.localPosition=holder.forward*(-.019f*kick);
-                PreviewMotion(age);
+                holder.localPosition=holder.localRotation*shot.Grip*.53f;
+                PreviewMotion(age,shot);
                 // The tall and wide projections vary independently as the model turns.
                 // At normal zoom even a fully tilted stock must fit in the frame.
                 float height=VisibleExtent(lens.transform.up);

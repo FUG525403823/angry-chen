@@ -103,7 +103,7 @@ namespace Ac.Remix
         public void CancelInspect() => inspect=0;
         public void Inspect()
         {
-            if(!Inspecting && activeId>=0 && lower<=.04f && slash<=0 && recoil<=0 && pump<=0)
+            if(!Inspecting && activeId>=0 && lower<=.04f && slash<=0 && shotAge>=(activeId==7?.42f:activeId==2?.4f:.18f))
             {
                 quick=quickNext[activeId];
                 inspect=duration=(quick?QuickSeconds:Seconds)[activeId];

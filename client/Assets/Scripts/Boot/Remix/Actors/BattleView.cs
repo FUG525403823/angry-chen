@@ -104,9 +104,19 @@ namespace Ac.Remix
         void PredictShot(bool predicted=false)
         {
             var p=session.Me;
-            weapon.Fire(p,predicted); shotTime=Clock;
-            if(p.Melee) kick=Mathf.Min(3.05f,kick+.19f);
-            else if(predicted) aim.Predict(session.State,p,shotsPredicted+1,(pose.Held&Held.Aim)!=0);
+            shotTime=Clock;
+            if(p.Melee) {
+                weapon.Fire(p,predicted,0);
+                kick=Mathf.Min(3.05f,kick+.19f);
+                return;
+            }
+            var state=session.State;
+            int size=Data.Patterns[p.Weapon].Kicks.Length;
+            // A snapshot names the next impulse. For an already accepted shot,
+            // animate the preceding one, never advance the camera a second time.
+            int step=(state.NextKick+(predicted?Mathf.Max(0,shotsPredicted-p.Shots):size-1))%size;
+            weapon.Fire(p,predicted,step);
+            if(predicted) aim.Predict(state,p,shotsPredicted+1,step,(pose.Held&Held.Aim)!=0);
         }
         void InputStep()
         {
@@ -261,8 +271,8 @@ namespace Ac.Remix
             if (e.Kind==Fx.Shot)
             {
                 var owner=session.State.Players[e.Slot];
-                V start=e.Slot==session.Slot ? weapon.Barrel:allies[e.Slot].Root.gameObject.activeSelf?
-                    allies[e.Slot].Fire():XZ(e.At,1.32f+owner.Height);
+                V start=e.Slot==session.Slot ? weapon.ShotOrigin(e.Amount,e.ShotStep):allies[e.Slot].Root.gameObject.activeSelf?
+                    allies[e.Slot].Fire(e.Amount,e.ShotStep):XZ(e.At,1.32f+owner.Height);
                 TraceRound(start,XZ(e.Dest,e.Height),e.Flags>0,5,e.Slot==session.Slot);
                 for(int i=0;i<e.Count;++i) {
                     var pellet=e.Extra[i];
