@@ -150,7 +150,7 @@ void Run::load() {
   canLocks = {};
   cans = {};
   paths[0].build(arena(), kRamRadius);
-  paths[1].build(arena(), kBossShapes[bossId()].radius);
+  paths[1].build(arena(), std::max(kTankRadius,kBossShapes[bossId()].radius));
   herd.clear();
   hazards.clear();
   events.clear();
@@ -223,6 +223,12 @@ void Run::fight() {
     timer = (bossRound() ? 118 : 65)*kHz;
     quota = (bossRound() ? 10 : 14) + (team-1)*9 + std::min(wave,24);
     required = quota;
+  }
+  if(difficulty>0) {
+    quota=(quota*7+2)/5;
+    // Three complete flights, including the last elite in each.
+    if(story() && goal==Goal::Cull) quota=((quota+2)/3)*3;
+    if(goal==Goal::Cull) required=quota;
   }
   if (bossRound()) spawn(Breed::Boss, layout().bossStart);
 }
@@ -387,7 +393,7 @@ void Run::playerStep(int slot) {
   const bool dashing = f.dash > 0 && f.hp > 0;
   auto controls = p.input.controls;
   if (p.carrying) { controls.held &= ~Automatic; f.clicks.clear(); }
-  std::array<Disc,48> blockers{};
+  std::array<Disc,kMaxHerd+8> blockers{};
   const Arena field=movement(slot,blockers);
   if (f.hp>0) {
     Vec separation{};
@@ -399,6 +405,14 @@ void Run::playerStep(int slot) {
       if(d>=width) continue;
       const Vec away=d<.0001f ? Vec{slot<i?-1.f:1.f,0} : gap*(1.f/d);
       separation=separation+away*((1-d/width)*kAllyPush/kHz);
+    }
+    if(!dashing && bossId()>=12) for(const auto& chain:herd) {
+      if(!chain.worm() || chain.hp<=0 || chain.buried()) continue;
+      for(std::size_t j=1;j<chain.links.size();++j) {
+        const auto d=f.at-chain.links[j].at;
+        const float gap=kPlayerRadius+kWormRadius-d.len();
+        if(gap>0) separation=separation+d.unit()*(gap*3.f/kHz);
+      }
     }
     f.at=field.move(f.at,separation,kPlayerRadius);
   }

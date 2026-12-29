@@ -189,7 +189,7 @@ namespace Ac.Remix
             var p=session.Me;
             V start=feet;
             var origin=new Point(feet.x,feet.z);
-            contacts.Read(session.State,session.Herd,session.Slot,origin);
+            contacts.Read(session.State,session.Herd,session.Slot,origin,localDash>0 || p.Dash>0);
             if(p.Hp<=0 || session.Resuming) { feet=XZ(p.At); correction=V.zero; return; }
             if(p.Hp>0 && p.Stagger==0 && page==Page.Battle && !session.Resuming)
             {

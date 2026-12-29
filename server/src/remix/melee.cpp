@@ -71,13 +71,23 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
   int arcs = tune.chain + (fury ? 2 : 0);
   const float threshold = std::cos((weapon.spread + (finale ? 19.f : 0.f)) * kRad);
   for (auto& s : herd) {
-    if (s.hp <= 0) continue;
-    const Vec gap = s.history.rewind(now,a.seen,s.at) - origin;
-    const float d = gap.len();
-    if (s.lift()>1.65f || d > reach+s.radius || (blade && d > .1f && gap.unit().dot(axis) < threshold)) continue;
-    if (arena.trace(origin,gap.unit(),d,1.1f) < d-.05f) continue;
+    if (s.hp <= 0 || s.buried()) continue;
+    Vec gap{};
+    int link=-2;
+    float d=reach+s.radius+.01f;
+    auto candidate=[&](Vec atHit,int index,float size) {
+      const Vec offset=atHit-origin;
+      float dist=offset.len();
+      if(dist>=d || dist>reach+size || (blade && dist>.1f && offset.unit().dot(axis)<threshold)) return;
+      if(arena.trace(origin,offset.unit(),dist,1.1f)<dist-.05f) return;
+      d=dist;gap=offset;link=index;
+    };
+    if(s.lift()<=1.65f) candidate(s.history.rewind(now,a.seen,s.at),-1,s.radius);
+    for(int j=1;j<static_cast<int>(s.links.size());++j)
+      candidate(s.links[j].history.rewind(now,a.seen,s.links[j].at),j,kWormRadius);
+    if(link==-2) continue;
     const bool precision = counter || finale || (!blade && d <= 1.6f+s.radius);
-    const bool weak = counter || s.state == Intent::Dizzy || s.mark > 0;
+    const bool weak = (s.worm() && link==-1) || counter || s.state == Intent::Dizzy || s.mark > 0;
     const bool exploit = tune.exploit && (s.burn || s.slow || s.freeze);
     const int amount = static_cast<int>(std::lround(static_cast<float>(weapon.damage)*power*
                            (weak ? tune.critical : 1.f)*(exploit ? 1.35f : 1.f)));
@@ -99,7 +109,7 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
       hurt(s,static_cast<int>(static_cast<float>(weapon.damage)*shieldPower),false,report,part,precision);
       continue;
     }
-    hurt(s,amount,weak,report,-1,precision);
+    hurt(s,amount,weak,report,link,precision);
     if (!s.boss() && (!blade || finale || counter))
       s.impulse = gap.unit() * (blade ? 11.f : 18.f);
     if (tune.mark && shots%4 == 0) s.mark = 100;
@@ -107,7 +117,7 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
     if (tune.burn) { s.burn = std::max(s.burn,tune.burn); s.burnOwner = owner; }
     if (arcs || (tune.kindle && !s.hp)) {
       for (auto& other : herd) {
-        if (other.id==s.id || other.hp<=0 || (other.at-s.at).len()>5.f) continue;
+        if (other.id==s.id || other.worm() || other.hp<=0 || (other.at-s.at).len()>5.f) continue;
         if (tune.kindle && !s.hp) { other.burn=100; other.burnOwner=owner; }
         if (arcs>0) { hurt(other,amount/3,false,report); --arcs; }
       }

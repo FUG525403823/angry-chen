@@ -22,7 +22,7 @@ struct History {
   }
 };
 enum class Breed { Wool, Ram, Runner, Tank, Spitter, Boss, Copper, Silver, Gold, Platinum, Palladium, Iridium };
-enum class Intent { Chase, Windup, Rush, Dizzy, Cast, Leap };
+enum class Intent { Chase, Windup, Rush, Dizzy, Cast, Leap, Burrow };
 struct WeakPart {
   Vec at{};
   float height = 0;
@@ -35,6 +35,11 @@ struct Barrier {
   int hit(int slot, int amount, int part = -1);
   int half(int slot) { return hit(slot, maximum / 2); }
   void scale(int online, int difficulty);
+};
+struct Link {
+  Vec at{};
+  History history{};
+  int wear=0;
 };
 struct Sheep {
   int id = 0;
@@ -49,6 +54,14 @@ struct Sheep {
   bool shielded = false, escort = false;
   Barrier barrier{};
   int exposed = 0;
+  // A chain occupies one AI slot. Only the 24 segments own rewind data.
+  std::vector<Link> links;
+  std::vector<Vec> trail;
+  int firstLink=0, focus=-1, originalHealth=0;
+  int jointHealth() const { return std::max(1,(originalHealth*kCutPercent+99)/100); }
+  bool canCut(int i) const {
+    return i>=kMinLinks && i+kMinLinks<=static_cast<int>(links.size());
+  }
   Vec landing{};
   int rally = 0, volley = 0, skill = 0;
   int bounce = 0, contacts = 0, chargeTarget = -1;
@@ -59,6 +72,7 @@ struct Sheep {
   bool pig() const { return breed >= Breed::Copper; }
   const PigSpec& pigSpec() const { return kPigs[static_cast<int>(breed)-static_cast<int>(Breed::Copper)]; }
   bool charger() const { return breed==Breed::Ram || breed==Breed::Copper || breed==Breed::Boss; }
+  bool buried() const { return state==Intent::Burrow; }
   float lift() const {
     return state==Intent::Leap ? std::sin(static_cast<float>(timer)*kRad*6.f)*2.15f : 0.f;
   }

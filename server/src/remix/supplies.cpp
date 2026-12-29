@@ -2,7 +2,7 @@
 
 namespace ac::remix {
 void Run::dropAmmo(const Sheep& s) {
-  if (s.boss() || (!s.elite && ++ordinaryKills % 6 != 0)) return;
+  if (s.boss() || (!s.elite && ++ordinaryKills % (difficulty?5:6) != 0)) return;
   if (packs.size() >= kMaxPacks) packs.pop_front();
   packs.push_back({s.at, s.elite != 0});
 }

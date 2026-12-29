@@ -196,7 +196,7 @@ void Fighter::reward() {
 }
 
 void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report, int part, bool technique) {
-  if (s.hp <= 0 || amount <= 0) return;
+  if (s.hp <= 0 || amount <= 0 || s.buried()) return;
   if (s.shielded) {
     const int dealt = s.barrier.hit(owner, scaled(amount,armorPower), part);
     if (dealt <= 0) return;
@@ -220,19 +220,22 @@ void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report, int part, 
   s.hp -= dealt;
   s.flashes = 5;
   damage += dealt;
-  if (s.hp == 0) reward();
-  if (fury == 0) rage = std::min(100, rage + scaled((s.hp == 0 ? 8 : 0) + (critical ? 2 : 1), tune.rageGain));
+  const bool slain=s.hp==0 && !s.worm();
+  if (slain) reward();
+  if(s.worm() && s.canCut(part)) s.links[part].wear+=dealt;
+  const auto contact=s.worm() && part>0?s.links[part].at:s.at;
+  if (fury == 0) rage = std::min(100, rage + scaled((slain ? 8 : 0) + (critical ? 2 : 1), tune.rageGain));
   for (auto& hit : report.hits) {
     if (hit.id == s.id) {
       hit.amount += dealt;
       hit.critical |= critical;
       hit.technique |= technique;
-      hit.killed = s.hp == 0;
+      hit.killed = slain; hit.at=contact;
       hit.weakKill = hit.killed && critical;
       return;
     }
   }
-  report.hits.push_back({s.id, dealt, critical, s.hp == 0, critical && !s.hp, s.at, technique});
+  report.hits.push_back({s.id, dealt, critical, slain, critical && slain, contact, technique});
 }
 
 Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<Sheep> herd) {
@@ -279,13 +282,28 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
     if (slope < 0) stop = std::min(stop, -eye / slope);
     float after = -.001f;
     Sheep* pierced=nullptr;
+    std::array<int,kMaxChains> hitChains{};
+    int visited=0;
     for (int penetration = 0; penetration <= tune.pierce; ++penetration) {
       Sheep* victim = nullptr;
       float nearest = stop;
       bool crit = false;
       int part = -1;
       for (auto& s : herd) {
-        if (s.hp <= 0 || &s==pierced) continue;
+        if (s.hp <= 0 || &s==pierced || s.buried()) continue;
+        if(s.worm()) {
+          if(std::find(hitChains.begin(),hitChains.begin()+visited,s.id)!=hitChains.begin()+visited) continue;
+          // One ray can pierce different chains but never farms overlapping
+          // segments of one body. Sample each link at the shooter's seen tick.
+          for(int k=1;k<static_cast<int>(s.links.size());++k) {
+            const auto& link=s.links[k];
+            auto sample=link.history.past(now,a.seen,link.at,kWormRadius);
+            Vec delta=sample.at-origin;
+            float d=delta.dot(dir),side=delta.dot(dir.right()),offsetY=eye+slope*d-sample.height;
+            if(d<=after || d>=nearest || side*side+offsetY*offsetY>kWormRadius*kWormRadius) continue;
+            nearest=d; part=k; victim=&s;crit=false;
+          }
+        }
         // A plate can extend outside the body silhouette. Rewind both to the same input.
         if (s.shielded) for (int n = 0; n < 4; ++n) {
           const auto& node = s.barrier.parts[n];
@@ -302,7 +320,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         const auto& shape=kBossShapes[s.bossId];
         if(s.boss() && !s.shielded) {
           const Vec face=offset+s.heading*shape.faceZ;
-          float d=face.dot(dir),x=face.dot(dir.right()),y=eye+slope*d-shape.faceY;
+          float d=face.dot(dir),x=face.dot(dir.right()),y=eye+slope*d-shape.faceY-poseAtHit.height;
           if(d>after && d<nearest && x*x+y*y<=shape.headRadius*shape.headRadius) {
             nearest=d;part=-1;victim=&s;
             crit=y>0 || s.state==Intent::Dizzy || s.mark>0;
@@ -314,7 +332,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         const float radius = s.radius + .09f;
         const float vertical=s.boss()?above*radius/(shape.halfHeight+.09f):above;
         if (along <= after || along >= nearest || side * side + vertical * vertical > radius * radius) continue;
-        if (victim==&s && (part>=0 || crit)) continue;
+        if (victim==&s && ((part>=0 && !s.worm()) || crit)) continue;
         nearest = along;
         part = -1;
         victim = &s;
@@ -333,6 +351,11 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
       if (!victim) break;
       after = nearest;
       pierced=victim;
+      if(victim->worm()) {
+        if(visited>=kMaxChains) break;
+        hitChains[visited++]=victim->id;
+        if(part<0) crit=true;
+      }
       const float falloff = shellLoad() && nearest > 10 ? .68f : 1.f;
       const float mult = (crit ? tune.critical : 1.f) * (fury > 0 ? 1.55f : 1.f) * falloff;
       if (victim->shielded) {
@@ -343,7 +366,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         break;
       }
       const bool exposed = tune.exploit && (victim->burn || victim->slow || victim->freeze);
-      hurt(*victim, scaled(weapon.damage, mult * power * (exposed ? 1.35f : 1.f)), crit, report);
+      hurt(*victim, scaled(weapon.damage, mult * power * (exposed ? 1.35f : 1.f)), crit, report, part);
       if (tune.kindle && !victim->hp) {
         for (auto& other : herd) {
           if (other.hp <= 0 || other.shielded || (other.at - victim->at).len() > 4.f) continue;
@@ -362,7 +385,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         int hops = tune.chain + (fury > 0 ? 2 : 0);
         for (auto& other : herd) {
           if (hops == 0) break;
-          if (other.id == victim->id || other.hp <= 0 || (other.at - victim->at).len() > 5.f) continue;
+          if (other.id == victim->id || other.worm() || other.hp <= 0 || (other.at - victim->at).len() > 5.f) continue;
           hurt(other, scaled(weapon.damage, .6f * power), false, report);
           --hops;
         }

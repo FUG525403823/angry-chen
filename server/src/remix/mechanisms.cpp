@@ -71,7 +71,7 @@ void Run::evacuate() {
       required=56*kHz;
       resupply(72,24);
     }
-    for (int j=0;j<team+1 && herd.size()<36;++j) {
+    for (int j=0;j<team+1 && herd.size()<kMaxHerd;++j) {
       const auto pos = layout().nodes[1+(item+1+j)%4];
       spawn(j%2 == 0 ? Breed::Runner : Breed::Ram, pos);
     }
@@ -96,7 +96,7 @@ void Run::escort() {
       sector=1;
       integrity=std::min(100,integrity+30);
       resupply(108,22);
-      for(int j=0;j<team+2 && herd.size()<36;++j) {
+      for(int j=0;j<team+2 && herd.size()<kMaxHerd;++j) {
         spawn(j%2==0?Breed::Runner:Breed::Ram,layout().nodes[1+j%4]);
       }
     }
@@ -108,7 +108,7 @@ void Run::escort() {
   for (int slot=0;slot<4;++slot) {
     auto& p=players[slot];
     if(!p.online || p.body.hp<=0) continue;
-    std::array<Disc,48> contacts{};
+    std::array<Disc,kMaxHerd+8> contacts{};
     p.body.at=movement(slot,contacts).move(p.body.at,{},kPlayerRadius);
   }
   if (progress >= required) {
@@ -211,6 +211,7 @@ void Run::pinball() {
     event(Fx::Dodge,i,p.body.at);
   }
   for(auto& s:herd) {
+    if(s.buried()) continue;
     if (s.bounce>0) {--s.bounce;continue;}
     const auto impulse=contact(s.at,s.radius);
     if(impulse.len()<1) continue;
@@ -242,7 +243,7 @@ void Run::market() {
       pushAside(p.body.at,kPlayerRadius,cart.nearest(p.body.at),cart.radius,i);
     }
     for (auto& s:herd) {
-      if (!cart.touches(s.at,s.radius) || s.flashes>0 || s.shielded) continue;
+      if (s.buried() || !cart.touches(s.at,s.radius) || s.flashes>0 || s.shielded) continue;
       s.impulse = kick;
       s.hp -= 54;
       s.flashes = 9;
@@ -269,6 +270,7 @@ void Run::carnival() {
     if (kick.len() > 0) wound(i,8,p.body.at - kick,kick);
   }
   for (auto& s : herd) {
+    if(s.buried()) continue;
     const auto kick = strike(s.at,s.radius);
     if (kick.len() <= 0 || s.flashes > 0 || s.shielded) continue;
     s.hp -= 38; s.flashes = 9;

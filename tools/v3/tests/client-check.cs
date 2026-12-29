@@ -4,8 +4,47 @@ using Ac.Remix;
 internal static class Check
 {
     static void Assert(bool ok, string message) { if (!ok) throw new Exception(message); }
+    static Reader Page(int total,int page,int first=0,int length=0,int id=12)
+    {
+        var r=new Reader();
+        var w=new System.IO.BinaryWriter(new System.IO.MemoryStream(r.Bytes));
+        void B(int n) => w.Write((byte)n);
+        void U(int n) => w.Write((ushort)n);
+        U(0x4341); B(Data.Protocol); B((int)Packet.Herd); w.Write((uint)Data.Content);
+        w.Write((ulong)11); B(total); B(page);
+        for(int i=page*Data.PackRows;i<Math.Min(total,(page+1)*Data.PackRows);++i) {
+            bool boss=length>0 && i==page*Data.PackRows;
+            w.Write(i+1); B(boss?5:0); B(0);
+            U(0); U(0); U(0); U(80); w.Write(100); w.Write(100); B(0); U(0); B(0); B(0);
+            if(!boss) continue;
+            B(id); B(first); B(length);
+            for(int j=1;j<length;j++) { U(100*j); U(0); B(j); }
+        }
+        Assert(r.Begin((int)w.BaseStream.Position)==Packet.Herd && r.Token()==11,"sample packet");
+        return r;
+    }
+    static void Pages()
+    {
+        var h=new Herd();
+        Assert(!h.Read(Page(52,1,12,12),20,12),"tail must wait");
+        Assert(!h.Read(Page(52,1),20,12),"duplicate page");
+        Assert(!h.Read(Page(27,0),20,12),"count mismatch");
+        Assert(!h.Read(Page(52,0,8,12),20,12),"overlapping chains");
+        Assert(h.Read(Page(52,0,0,12),20,12) && h.Rows[51].Id==52 &&
+               h.Rows[26].First==12 && h.Links[23].Wear==11,"reverse order");
+        Assert(!h.Read(Page(52,0),21,12) && !h.Read(Page(52,1),22,12) &&
+               !h.Read(Page(52,1),21,12),"mixed ticks");
+        Assert(h.Read(Page(52,0),22,12),"recovered");
+        Assert(!h.Read(Page(53,0),23,12) && !h.Read(Page(1,0,0,25),23,12),"bad lengths");
+        Assert(!h.Read(Page(1,0,0,24,13),24,12),"wrong boss");
+        Assert(h.Read(Page(1,0,0,24),25,12) && h.Links[23].At.X==23,"one full chain");
+        h.Clear();
+        Assert(h.Read(Page(0,0),1,12) && h.Count==0,"reset");
+        Console.WriteLine("REMIX HERD PAGES PASS");
+    }
     static void Main()
     {
+        Pages();
         var scene=new State();
         var herd=new Herd{Count=1};
         herd.Rows[0]=new Sheep{At=new Point(0,0),Radius=1.55f,Hp=100,Breed=Breed.Boss};

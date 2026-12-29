@@ -10,7 +10,7 @@ namespace Ac.Remix
     internal enum Outcome { None, Victory, Defeat, Time, Lost, Evacuated }
     internal enum Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister, Swing, Deflect, Stagger, Ability, Snort, Split }
     internal enum Breed { Wool, Ram, Runner, Tank, Spitter, Boss, Copper, Silver, Gold, Platinum, Palladium, Iridium }
-    internal enum Intent { Chase, Windup, Rush, Dizzy, Cast, Leap }
+    internal enum Intent { Chase, Windup, Rush, Dizzy, Cast, Leap, Burrow }
 
     internal sealed class Reader
     {
@@ -208,33 +208,69 @@ namespace Ac.Remix
                    Phase <= Phase.Opening && Mode <= Mode.Endless && Goal <= Goal.King && Result <= Outcome.Evacuated;
         }
     }
+    internal struct Link
+    {
+        public Point At;
+        public int Wear; // 0..100, or 255 for a non-severable segment
+    }
     internal struct Sheep
     {
-        public int Id, Hp, MaxHp, Elite, Timer, Flags;
+        public int Id, Hp, MaxHp, Elite, Timer, Flags, Skill, BossId, First, Length;
         public Point At;
         public float Yaw, Radius;
         public Breed Breed;
         public Intent Intent;
+        public bool Worm => Breed==Breed.Boss && BossId>=12;
     }
     internal sealed class Herd
     {
         public uint Tick;
         public int Count;
-        public readonly Sheep[] Rows = new Sheep[36];
-        public bool Read(Reader r, uint tick)
+        int pages,occupied;
+        public readonly Sheep[] Rows = new Sheep[Data.MaxHerd];
+        public readonly Link[] Links = new Link[Data.WormLinks];
+        public void Clear() { Tick=0; Count=pages=occupied=0; }
+
+        // Decode into the spare snapshot only. The visible herd stays intact
+        // if a page is late, repeated, dropped or from a different tick.
+        public bool Read(Reader r, uint tick, int boss)
         {
-            Tick = tick; Count = r.Byte();
-            if (Count > Rows.Length) return false;
-            for (int i = 0; i < Count; ++i)
-            {
-                Rows[i] = new Sheep {
-                    Id = (int)r.U32(), Breed = (Breed)r.Byte(), Intent = (Intent)r.Byte(), At = r.Pos(),
-                    Yaw = r.Fixed(), Radius = r.Fixed(), Hp = (int)r.U32(), MaxHp = (int)r.U32(),
-                    Elite = r.Byte(), Timer = r.U16(), Flags = r.Byte()
+            int count=r.Byte(),page=r.Byte();
+            if(tick<Tick || count>Rows.Length || page>(count>Data.PackRows?1:0)) return false;
+            if(tick!=Tick) { Clear(); Tick=tick; Count=count; }
+            if(count!=Count || (pages&(1<<page))!=0) return false;
+            int used=occupied;
+            int end=Math.Min(Count,(page+1)*Data.PackRows);
+            for(int i=page*Data.PackRows;i<end;++i) {
+                var unit=new Sheep {
+                    Id=(int)r.U32(), Breed=(Breed)r.Byte(), Intent=(Intent)r.Byte(), At=r.Pos(),
+                    Yaw=r.Fixed(), Radius=r.Fixed(), Hp=(int)r.U32(), MaxHp=(int)r.U32(),
+                    Elite=r.Byte(), Timer=r.U16(), Flags=r.Byte(), Skill=r.Byte()
                 };
-                if (Rows[i].Elite > Data.Elites.Length || Rows[i].Breed > Breed.Iridium || Rows[i].Intent > Intent.Leap || Rows[i].MaxHp <= 0 || Rows[i].Radius > 5) return false;
+                if(unit.Elite>Data.Elites.Length || unit.Breed>Breed.Iridium || unit.Intent>Intent.Burrow ||
+                   unit.MaxHp<=0 || unit.Hp<0 || unit.Hp>unit.MaxHp || unit.Radius<=0 || unit.Radius>5) return false;
+                if(unit.Breed==Breed.Boss) {
+                    unit.BossId=r.Byte();
+                    if(unit.BossId!=boss || boss>=Data.BossCount) return false;
+                    if(unit.Worm) {
+                        unit.First=r.Byte(); unit.Length=r.Byte();
+                        if(unit.Length<Data.MinLinks || unit.First+unit.Length>Links.Length) return false;
+                        int mask=((1<<unit.Length)-1)<<unit.First;
+                        if((used&mask)!=0) return false;
+                        used|=mask;
+                        Links[unit.First]=new Link{ At=unit.At, Wear=255 };
+                        for(int j=1;j<unit.Length;++j) {
+                            var at=r.Pos(); int wear=r.Byte();
+                            if(wear>100 && wear!=255) return false;
+                            Links[unit.First+j]=new Link{ At=at, Wear=wear };
+                        }
+                    }
+                }
+                Rows[i]=unit;
             }
-            return r.Done;
+            if(!r.Done) return false;
+            occupied=used; pages|=1<<page;
+            return pages==(count>Data.PackRows?3:1);
         }
     }
     internal struct Pellet

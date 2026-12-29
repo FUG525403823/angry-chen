@@ -245,7 +245,7 @@ namespace Ac.Remix
                 if (!pending.Read(r, tick, epoch, instance) || !pending.Players[Slot].Present) return;
                 var pattern=Data.Patterns[pending.Players[Slot].Weapon];
                 if(pending.NextKick>=(pattern.Kicks?.Length??1)) return;
-                if (State.Instance != instance || epoch != State.Epoch) { Herd.Count = 0; Herd.Tick = 0; }
+                if (State.Instance != instance || epoch != State.Epoch) { Herd.Clear(); otherHerd.Clear(); }
                 var temp = State; State = pending; pending = temp;
                 lastState = now; received = true; Resuming = false;
                 input.Acknowledge(State.Ack);
@@ -253,7 +253,7 @@ namespace Ac.Remix
                 return;
             }
             if (!received || epoch != State.Epoch || instance != State.Instance || State.Phase != Phase.Fight) return;
-            if (kind == Packet.Herd && tick > Herd.Tick && otherHerd.Read(r, tick))
+            if (kind == Packet.Herd && tick > Herd.Tick && otherHerd.Read(r, tick, State.BossId))
             {
                 var temp = Herd; Herd = otherHerd; otherHerd = temp;
             }

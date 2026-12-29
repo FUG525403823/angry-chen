@@ -101,14 +101,28 @@ Writer statePacket(const Run& r, Token key, int slot) {
   return w;
 }
 
-Writer herdPacket(const Run& r, Token key) {
+Writer herdPacket(const Run& r, Token key, int page) {
   auto w = header(Packet::Herd, r, key);
-  w.u8(static_cast<int>(r.herd.size()));
-  for (const auto& s : r.herd) {
+  const int size=static_cast<int>(r.herd.size());
+  w.u8(size); w.u8(page);
+  for(int i=page*kPackRows;i<std::min(size,(page+1)*kPackRows);++i) {
+    const auto& s=r.herd[i];
     w.u32(s.id); w.u8(static_cast<int>(s.breed)); w.u8(static_cast<int>(s.state));
     w.pos(s.at); w.fixed(s.heading.yaw()); w.fixed(s.radius);
     w.u32(std::max(0, s.hp)); w.u32(s.maxHp); w.u8(s.elite); w.u16(s.timer);
     w.u8((s.flashes > 0) | ((s.slow > 0) << 1) | ((s.burn > 0) << 2) | ((s.mark > 0) << 3) | (s.shielded << 4) | (s.escort << 5) | ((s.freeze > 0) << 6) | ((s.bounce > 0) << 7));
+    w.u8(s.skill);
+    if(s.boss()) {
+      w.u8(s.bossId);
+      if(s.worm()) {
+        w.u8(s.firstLink); w.u8(static_cast<int>(s.links.size()));
+        for(int j=1;j<static_cast<int>(s.links.size());++j) {
+          const auto& link=s.links[j];
+          w.pos(link.at);
+          w.u8(s.canCut(j) ? std::min(100,(link.wear*100)/s.jointHealth()) : 255);
+        }
+      }
+    }
   }
   return w;
 }

@@ -65,7 +65,7 @@ void Run::weakParts(Sheep& boss) {
 void Run::guards() {
   const int id=bossId();
   if(id!=1 && id!=3 && id!=7 && id!=9) return;
-  for (int i = 0; i < 2 && herd.size() < 36; ++i) {
+  for (int i = 0; i < 2 && herd.size() < kMaxHerd; ++i) {
     const auto pos = layout().nodes[1 + (i + (formations - 1) * 2) % 4];
     spawn(id==7 ? Breed::Gold : id==9 ? Breed::Palladium : id==1 ? Breed::Ram : Breed::Tank, pos);
     auto& guard = herd.back();

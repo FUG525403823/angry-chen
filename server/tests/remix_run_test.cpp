@@ -247,15 +247,16 @@ AC_TEST(remix_defeat_waits_for_unanimous_restart_and_expiry_releases_seat) {
 AC_TEST(remix_maximum_datagrams_fit_and_charge_stuns_on_cover) {
   Run r = team(4);
   for (auto& p : r.players) p.name = "123456789012345678901234";
-  for(int i=0;i<36;++i) r.spawn(Breed::Tank,{0,4});
+  for(int i=0;i<kMaxHerd;++i) r.spawn(Breed::Tank,{0,4});
   for(int i=0;i<80;++i) {
     r.event(Fx::Shot, 1, {0,5}, {0,10}, 2);
     r.events.back().pattern.count = 8;
   }
   r.hazards.resize(28);
   r.packs.resize(kMaxPacks);
-  AC_CHECK(statePacket(r,5,0).bytes.size() <= kMaxDatagram);
-  AC_CHECK(herdPacket(r,5).bytes.size() <= kMaxDatagram);
+  AC_CHECK(statePacket(r,5,0).bytes.size()+40 <= kMaxDatagram);
+  AC_CHECK_EQ(herdPages(r),2);
+  for(int page=0;page<2;++page) AC_CHECK(herdPacket(r,5,page).bytes.size()+40 <= kMaxDatagram);
   const auto effects = eventPacket(r,5);
   AC_CHECK(effects.bytes.size() + 40 <= kMaxDatagram && effects.bytes.size() > 1000);
   auto& ram = r.herd[0];

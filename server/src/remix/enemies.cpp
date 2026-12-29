@@ -57,10 +57,12 @@ void Run::spawn(Breed breed, Vec position) {
   s.hp = s.maxHp = hp;
   if (s.boss()) bossHp = bossMax = hp;
   s.history.record(now, position);
-  herd.push_back(s);
+  if(s.worm()) growWorm(s);
+  herd.push_back(std::move(s));
 }
 
 void Run::attack(Sheep& s, int slot) {
+  if(s.worm()) { wormStep(s,slot); return; }
   auto& f = players[slot].body;
   const Vec to = f.at - s.at;
   const float distance = to.len();
@@ -227,8 +229,16 @@ void Run::enemies() {
     const int tempo=spawned/batch;
     due = tempo*40*kHz + (offset/3)*3*38*kHz/batch + (offset%3)*12;
   }
+  // Keep room for shield escorts and for every live worm head, even
+  // when the players leave a whole wave alive.
+  int reserve=0;
+  if(bossRound()) {
+    if(bossId()>=12) reserve=kMaxChains-static_cast<int>(std::count_if(herd.begin(),herd.end(),
+        [](const auto& enemy){return enemy.worm();}));
+    else if(bossId()==1 || bossId()==3 || bossId()==7 || bossId()==9) reserve=2;
+  }
   if (spawned < quota && elapsed >= due &&
-      herd.size() < 36 && elapsed % 4 == 0) {
+      static_cast<int>(herd.size()) < (difficulty?kMaxHerd:36)-reserve && elapsed % 4 == 0) {
     for (int tries = 0; tries < 12; ++tries) {
       // Alternate named sectors and nearby flanks. No global centre ring:
       // the fight follows the group even in the far corners of a large map.
@@ -270,20 +280,20 @@ void Run::enemies() {
       if (s.burnOwner >= 0 && players[s.burnOwner].present) {
         auto& f = players[s.burnOwner].body;
         f.damage += damage;
-        if (!s.hp) { s.killer = s.burnOwner; f.reward(); }
+        if (!s.hp) { s.killer = s.burnOwner; if(!s.worm()) f.reward(); }
       }
     }
     if (s.hp <= 0) continue;
     std::array<Disc,8> contacts{};
     s.at = movement(-1,contacts).move(s.at, s.impulse * (1.f / kHz), s.radius);
     s.impulse = s.impulse * .84f;
-    const int index = nearest(s.at);
+    const int index = s.worm()?wormTarget(s):nearest(s.at);
     if (s.freeze) --s.freeze;
     else if (index >= 0) {
       if (s.elite) eliteStep(s, index);
       attack(s, index);
     }
-    if (map == 0) {
+    if (map == 0 && !s.buried()) {
       for (const auto& b : layout().boxes) {
         if (b.material != 2 || std::abs(s.at.x - b.center.x) > s.radius + .8f ||
             std::abs(s.at.z - b.center.z) > b.half.z + .8f || now % 15 != 0) continue;
@@ -293,9 +303,23 @@ void Run::enemies() {
       }
     }
     s.history.record(now, s.at, s.lift());
+    if(s.worm()) followWorm(s);
   }
+  // All players hit the same pre-cut topology during a tick. Split only
+  // after processing their shots, then credit the last chain exactly once.
+  if (bossRound() && bossId()>=12) splitWorms();
+  const Sheep* last=nullptr;
+  int total=0;
+  for(const auto& s:herd) if(s.boss()) {
+    total+=std::max(0,s.hp);
+    if(s.worm() && s.hp<=0 && (!last || s.killer>=0)) last=&s;
+  }
+  if(bossRound()) bossHp=total;
   for (const auto& s : herd) {
-    if (s.boss()) bossHp = std::max(0, s.hp);
+    if(s.worm() && s.hp<=0) {
+      if(total>0 || &s!=last) continue;
+      if(s.killer>=0 && players[s.killer].present) players[s.killer].body.reward();
+    }
     if (s.hp <= 0) {
       if (s.escort) {
         auto* king = leader();
@@ -327,7 +351,7 @@ void Run::hazardsStep() {
     if (h.life <= 0) continue;
     --h.life;
     if (!h.damage) continue;
-    h.at = h.at + h.dir * (1.f / kHz);
+    if(h.kind!=19) h.at = h.at + h.dir * (1.f / kHz);
     if (h.dir.dot(h.dir)>0 && !arena().free(h.at,.14f)) { h.life=0; continue; }
     for (int i = 0; i < 4; ++i) {
       auto& p = players[i];

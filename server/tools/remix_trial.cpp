@@ -162,7 +162,8 @@ struct Trial {
           bytes+=packet.bytes.size();++snapshots;
         };
         for (int i=0;i<team;++i) {
-          account(statePacket(run,11,i)); account(herdPacket(run,11));
+          account(statePacket(run,11,i));
+          for(int page=0;page<herdPages(run);++page) account(herdPacket(run,11,page));
           if (!run.events.empty() && run.events.back().tick+14>=run.now) account(eventPacket(run,11));
         }
       }
@@ -171,7 +172,7 @@ struct Trial {
       for (const auto& p : run.players)
         if (p.present && (!std::isfinite(p.body.at.x) || !std::isfinite(p.body.at.z) ||
             !run.arena().free(p.body.at,.38f))) return false;
-      if (peak>kMaxDatagram || run.herd.size()>36 || run.hazards.size()>28) return false;
+      if (peak+40>kMaxDatagram || run.herd.size()>kMaxHerd || run.hazards.size()>28) return false;
     }
     std::sort(micros.begin(),micros.end());
     completed=run.phase==Phase::Result && run.result!=Result::None;

@@ -244,7 +244,7 @@ AC_TEST(remix_all_elite_effects_and_historical_eye_height) {
 
 AC_TEST(remix_ammo_team_drops_are_personal_and_each_station_counts_45_seconds) {
   auto r=prepared(2);
-  for (int i=0;i<5;++i) r.dropAmmo(dummy(i,{}));
+  for (int i=0;i<4;++i) r.dropAmmo(dummy(i,{}));
   AC_CHECK(r.packs.empty());
   auto elite=dummy(6,{}); elite.elite=2; r.dropAmmo(elite);
   r.dropAmmo(dummy(7,{}));

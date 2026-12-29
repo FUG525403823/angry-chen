@@ -49,7 +49,7 @@ Arena Run::movement(int slot,std::span<Disc> buffer) const {
   }
   if (slot>=0) {
     for (const auto& b:movingBodies()) if (b.radius>0) add(b.nearest(players[slot].body.at),b.radius);
-    for (const auto& s:herd) if (s.hp>0) add(s.at,s.radius);
+    for (const auto& s:herd) if (s.hp>0 && !s.buried()) add(s.at,s.radius);
   } else {
     for (const auto& p:players) if (p.online && p.body.hp>0) add(p.body.at,kPlayerRadius);
   }
@@ -62,7 +62,7 @@ void Run::pushAside(Vec& at,float radius,Vec center,float margin,int slot) {
   const Vec d=at-center;
   if(d.dot(d)>=(margin+radius)*(margin+radius)) return;
   const Vec axis=d.len()<.001f?Vec{1,0}:d.unit();
-  std::array<Disc,48> blockers{};
+  std::array<Disc,kMaxHerd+8> blockers{};
   at=movement(slot,blockers).move(at,axis*(margin+radius-d.len()+.001f),radius);
 }
 }  // namespace ac::remix

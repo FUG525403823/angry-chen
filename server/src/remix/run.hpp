@@ -199,6 +199,11 @@ struct Run {
   Breed pickEnemy(int roll) const;
   void warn(Hazard h) { if (hazards.size()<28) hazards.push_back(h); }
   void kingCharge(Sheep& s, int slot);
+  void growWorm(Sheep& s);
+  void followWorm(Sheep& s);
+  void splitWorms();
+  void wormStep(Sheep& s, int slot);
+  int wormTarget(const Sheep& s) const;
   void hazardsStep();
   void mechanisms();
   void carnival();

@@ -134,13 +134,13 @@ void Run::rewardStage() {
 }
 
 void Run::impact(int slot, Sheep& s, int damage) {
-  if (s.hp <= 0) return;
+  if (s.hp <= 0 || s.buried()) return;
   Shot report{};
   players[slot].body.hurt(s, damage, false, report);
   s.killer = slot;
   if (s.escort) if (auto* boss = leader()) boss->barrier.participants |= 1 << slot;
   if (!report.hits.empty())
-    event(Fx::Hit, slot, s.at, {}, report.hits.front().amount, s.hp == 0 ? 2 : 0);
+    event(Fx::Hit, slot, s.at, {}, report.hits.front().amount, report.hits.front().killed ? 2 : 0);
 }
 
 void Run::useTool(int slot) {

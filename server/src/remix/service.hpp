@@ -29,7 +29,11 @@ struct Service {
   void reject(net::Endpoint to, Token nonce, Reject why);
 };
 Writer statePacket(const Run& r, Token key, int slot);
-Writer herdPacket(const Run& r, Token key);
+inline int herdPages(const Run& r) {
+  static_assert(kMaxHerd==2*kPackRows);
+  return r.herd.size()>kPackRows ? 2 : 1;
+}
+Writer herdPacket(const Run& r, Token key, int page=0);
 Writer eventPacket(const Run& r, Token key);
 int serve(int argc, char** argv);
 }  // namespace ac::remix

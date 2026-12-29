@@ -35,7 +35,7 @@ void Service::welcome(int code, int slot) {
   w.u32(p.input.ack); w.u32(p.input.controls.frame);
   send(peer.address, w);
   send(peer.address, statePacket(room.run, peer.token, slot));
-  send(peer.address, herdPacket(room.run, peer.token));
+  for(int page=0;page<herdPages(room.run);++page) send(peer.address, herdPacket(room.run, peer.token,page));
 }
 void Service::receive(net::Endpoint from, std::span<const std::uint8_t> bytes) {
   Reader r{bytes};
@@ -135,7 +135,7 @@ void Service::step() {
       const auto& dst = room.peers[i];
       send(dst.address, statePacket(run, dst.token, i));
       if (run.phase == Phase::Fight) {
-        send(dst.address, herdPacket(run, dst.token));
+        for(int page=0;page<herdPages(run);++page) send(dst.address, herdPacket(run, dst.token,page));
         if (!run.events.empty() && run.events.back().tick + 14 >= run.now)
           send(dst.address, eventPacket(run, dst.token));
       }

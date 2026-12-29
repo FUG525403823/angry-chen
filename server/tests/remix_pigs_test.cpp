@@ -79,3 +79,19 @@ AC_TEST(remix_herald_accelerates_allies_platinum_has_sides_and_palladium_telegra
   p.hazardsStep();
   AC_CHECK_EQ(p.players[0].body.hp,91);
 }
+
+AC_TEST(remix_horde_density_uses_flights_and_preserves_casual_ammo) {
+  for(int d=0;d<4;d++) {
+    Run r;
+    r.local=true;r.difficulty=d;r.add("hero");r.begin();r.fight();
+    AC_CHECK_EQ(r.quota,d?102:72);
+    AC_CHECK_EQ(r.required,r.quota);
+    AC_CHECK_EQ(r.timer,165*kHz);
+    for(int i=0;i<5;++i) r.dropAmmo(Sheep{});
+    AC_CHECK_EQ(r.packs.size(),d?1u:0u);
+    r.dropAmmo(Sheep{});
+    AC_CHECK_EQ(r.packs.size(),1u);
+    r.mode=Mode::Cull;r.load();r.fight();
+    AC_CHECK_EQ(r.quota,d?45:32);
+  }
+}

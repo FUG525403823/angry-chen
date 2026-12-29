@@ -6,8 +6,8 @@ namespace Ac.Remix
     // shapes from the snapshot here, never the interpolated render transforms.
     internal sealed class Contacts
     {
-        readonly Point[] center=new Point[52];
-        readonly float[] radii=new float[52];
+        readonly Point[] center=new Point[Data.MaxHerd+8];
+        readonly float[] radii=new float[Data.MaxHerd+8];
         int count;
         MapData map;
         float pushX,pushZ;
@@ -18,7 +18,7 @@ namespace Ac.Remix
             radii[count++]=r+Data.PlayerRadius;
         }
 
-        public void Read(State s,Herd flock,int slot,Point at)
+        public void Read(State s,Herd flock,int slot,Point at,bool dashing=false)
         {
             map=Data.Maps[s.Map]; count=0; pushX=pushZ=0;
             if(s.Goal==Goal.Evac && s.Picked!=15) {
@@ -38,7 +38,16 @@ namespace Ac.Remix
             MovingParts(s,at);
             for(int i=0;i<flock.Count;i++) {
                 var sheep=flock.Rows[i];
-                if(sheep.Hp>0) Add(sheep.At.X,sheep.At.Z,sheep.Radius);
+                if(sheep.Hp<=0 || sheep.Intent==Intent.Burrow) continue;
+                Add(sheep.At.X,sheep.At.Z,sheep.Radius);
+                if(!sheep.Worm || dashing) continue;
+                for(int j=1;j<sheep.Length;j++) {
+                    var link=flock.Links[sheep.First+j].At;
+                    float x=at.X-link.X,z=at.Z-link.Z,d=(float)Math.Sqrt(x*x+z*z);
+                    float gap=Data.PlayerRadius+Data.WormRadius-d;
+                    if(gap<=0 || d<.0001f) continue;
+                    pushX+=x/d*gap*3; pushZ+=z/d*gap*3;
+                }
             }
             for(int i=0;i<4;i++) {
                 var p=s.Players[i];
