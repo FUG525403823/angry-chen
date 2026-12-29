@@ -76,7 +76,8 @@ inline bool acceptInput(Reader& r, Tick now, Tick phase, Inbox& inbox) {
   for (int i = 0; i < count; ++i) {
     auto& a = actions[i];
     a.seq = r.u32(); a.seen = r.u32(); a.phase = r.u32();
-    a.op = static_cast<Op>(r.u8()); a.value = r.u8();
+    a.op = static_cast<Op>(r.u8());
+    a.value = a.op == Op::Kit ? r.u16() : r.u8();
     r.pose(a);
     if (a.op < Op::Fire || a.op >= Op::Max || a.seen > now || !a.seq) return false;
   }

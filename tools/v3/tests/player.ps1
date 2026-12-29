@@ -25,6 +25,12 @@ if(Test-Path -LiteralPath $Output){throw "Output already exists $Output"}
 $target=(New-Item -ItemType Directory -Path $Output -Force).FullName
 $log=Join-Path $target 'player.log'
 $profile=Join-Path $target 'career-v1.json'
+$meta=$null
+if(Test-Path -LiteralPath "$folder/version.json") {
+    $meta=Get-Content -LiteralPath "$folder/version.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+}
+$previewProfile=$Case -eq 'Menus' -and !$RecoverBackup -and $meta.channel -like 'preview*' -and
+    (Split-Path -Leaf $folder) -ne '游戏文件'
 if($RecoverBackup -and !$Career){throw 'Provide a known good -Career file for backup recovery'}
 if($Career) {
     if($Case -ne 'Menus'){throw '-Career is only supported with -Case Menus'}
@@ -69,6 +75,8 @@ $extra=switch($Case) {
         $limit=170
         $expected=@('home','suit-0','suit-1','suit-2','weapon-0','weapon-1','weapon-2','original',
             'gadget-0','gadget-1','gadget-2','confirm','equipped','insufficient','shop-gear','shop-fight','result')
+        $expected+=@('suit-3','suit-4','suit-5','back-3','back-4','back-5','alternative','current',
+            'weapon-3','weapon-4','weapon-5','gadget-3','gadget-4','gadget-5')
         @('-proofMode','6','-proofShop','1','-proofWaves','1')
     }
     'Menus' {
@@ -122,6 +130,7 @@ if($ReleaseCheck){
     $options+=@('-proofCheck','1')
 }
 if(!$Career){$options+=@('-proofTool','2','-proofMods',$Mods,'-proofRole',$Role)}
+if($previewProfile){$options+=@('-proofPreview','1')}
 if($Silent -and $Case -ne 'Clip') {
     if($Case -eq 'Music'){throw 'The scheduled music check needs the 1% test mix'}
     $options+=@('-proofMute','1')
@@ -156,11 +165,13 @@ try {
         $lines | Where-Object {$_ -match '\[remix\]|\[proof\]'} | Select-Object -Last 8
         throw "Player proof failed with $($p.ExitCode)"
     }
-    if(Test-Path -LiteralPath "$folder/version.json") {
-        $meta=Get-Content "$folder/version.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-        if($meta.channel -eq 'release' -and !($lines -contains "[proof] engine version=$($meta.version) edition=$($meta.version)")) {
-            throw 'Engine, compiled game and package versions must match'
-        }
+    if($meta -and !($lines -contains "[proof] engine version=$($meta.version) edition=$($meta.version)")) {
+        throw 'Engine, compiled game and package versions must match'
+    }
+    if($previewProfile -and (!($lines -contains '[proof] standalone preview profile ready') -or
+        !($lines -contains '[proof] preview import and separate wallet verified') -or
+        !(Test-Path -LiteralPath "$target/preview-$($meta.version)/career-v1.json" -PathType Leaf))) {
+        throw 'Standalone preview did not isolate the saved game'
     }
     if($Silent -and !($lines -match '\[remix\] audio gain=0 ')){throw 'Player is not muted'}
     foreach($item in $expected) {
@@ -187,6 +198,8 @@ try {
         throw 'Missing career readback'
     }
     if($Case -eq 'Shop' -and (!($lines -match 'shop purchases and rollback verified') -or
+        !($lines -match '1323 kits, 30 products and free switching verified') -or
+        !($lines -match 'shop gadget activated id=[1456] remaining=1') -or
         !($lines -match 'shop playthrough passed') -or !($lines -match "loadout=True role=$Role "))) {
         throw 'Incomplete shop verification'
     }

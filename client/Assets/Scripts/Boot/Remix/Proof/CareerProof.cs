@@ -63,6 +63,14 @@ namespace Ac.Remix
             string expected=File.ReadAllText(file);
             File.Copy(file,file+".bak",true);
             File.WriteAllText(file,@"{""format"":0}");
+            string preview=Path.Combine(proof,"independent-preview","career-v1.json");
+            var copy=Career.OpenPreview(file,preview,out bool failed);
+            Require(!failed && copy.coins==old.coins && copy.mods==old.mods && copy.role==old.role &&
+                File.ReadAllText(file)==@"{""format"":0}" && File.ReadAllText(file+".bak")==expected);
+            copy.coins=0;
+            Require(copy.Save(preview) && Career.OpenPreview(file,preview,out failed).coins==0 && !failed &&
+                File.ReadAllText(file)==@"{""format"":0}" && File.ReadAllText(file+".bak")==expected);
+            Debug.Log("[proof] preview import and separate wallet verified");
             var data=Career.Open(file);
             Require(File.ReadAllText(file)==expected && File.ReadAllText(file+".bak")==expected);
             Require(data.Heroes==15 && data.role==3 && data.skin==1 && data.title==1 && data.highScore==3790 &&

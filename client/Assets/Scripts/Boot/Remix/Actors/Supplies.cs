@@ -61,7 +61,38 @@ namespace Ac.Remix
                 t.rotation=Quaternion.Euler(0,Clock*56,0);
             }
         }
-        public static string GadgetStat(int id) => id==1?"护盾":id==2?"生命":"怒气";
+        static string GadgetStat(int id) => id==1?"护盾":id==2?"生命":"怒气";
+        public static string GadgetSummary(int id)
+        {
+            int n=Data.GadgetAmounts[id-1];
+            return id<=3?GadgetStat(id)+" +"+n:id==4?"免伤 "+n+" 秒":
+                id==5?"工具冷却 −"+n+" 秒":Data.PulseMeters+" 米群伤";
+        }
+        public static string GadgetDescription(int id)
+        {
+            int n=Data.GadgetAmounts[id-1];
+            return id<=3?"立即恢复 "+n+" 点"+GadgetStat(id):id==4?"接下来 "+n+" 秒免受伤害":
+                id==5?"工具冷却最多缩短 "+n+" 秒":Data.PulseMeters+" 米内可见小怪  ·  基础伤害 "+n;
+        }
+        void GadgetFeedback(Effect e)
+        {
+            int id=e.Flags-4;
+            if(id>=4 && e.Amount>0) {
+                int count=id==6?36:16;
+                for(int i=0;i<count;i++) {
+                    var dir=Radius(360f*i/count,1);
+                    float radius=id==6?Data.PulseMeters*.66f:id==4?.84f:1.2f;
+                    Particle(XZ(e.At,id==6?.19f:.68f)+dir*radius,
+                        dir*(id==6?12:id==4?1:-6)+V.up*(id==6?2:6),Trail.Spark);
+                }
+            }
+            if(e.Slot!=session.Slot) return;
+            string detail=id<=3?GadgetStat(id)+" +"+e.Amount:id==4?"免伤 "+e.Amount+" 秒":
+                id==5?"工具冷却缩短 "+(e.Amount/(float)Data.Hz).ToString("0.##")+" 秒":
+                e.Amount>0?"命中 "+e.Amount+" 个目标":"附近无可命中目标，未消耗";
+            supplyUntil=Clock+1.7f;
+            supplyMessage=Data.GadgetNames[id-1]+"   ·   "+detail;
+        }
         void ActivateGadget()
         {
             var p=session.Me;
@@ -70,7 +101,9 @@ namespace Ac.Remix
             var s=session.State;
             string why=s.GadgetUses==0?"道具已用完，下局补满":s.GadgetLock>0?"道具冷却中":
                 id==1 && p.Shield>=100?"护盾已满":id==2 && p.Hp>=p.MaxHp?"生命已满":
-                id==3 && p.Fury>0?"狂暴中无法充能":id==3 && p.Rage>=100?"怒气已满":"";
+                id==3 && p.Fury>0?"狂暴中无法充能":id==3 && p.Rage>=100?"怒气已满":
+                id==4 && p.Immune>=Data.GadgetAmounts[3]*Data.Hz?"免伤已生效":
+                id==5 && p.ToolLock==0?"工具已就绪":"";
             if(why.Length==0) { Press(Op.Gadget);return; }
             supplyUntil=Clock+1.4f;
             supplyMessage=why;

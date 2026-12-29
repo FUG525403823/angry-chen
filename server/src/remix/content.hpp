@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0xc95aa422u;
+inline constexpr std::uint32_t kContent = 0x665e27f1u;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -82,8 +82,9 @@ inline constexpr std::array<Weapon, 9> kWeapons{{
 }};
 inline constexpr int kGadgetUses = 2;
 inline constexpr int kGadgetCooldown = 600;
-inline constexpr std::array<int,3> kGadgetAmounts{45, 50, 60};
-inline constexpr std::array<Weapon, 9> kUpgrades{{
+inline constexpr int kPulseMeters = 6;
+inline constexpr std::array<int,6> kGadgetAmounts{45, 50, 60, 3, 12, 100};
+inline constexpr std::array<Weapon, 18> kUpgrades{{
   {15, -1, 9, 46, 24, 1, 0.57f, 54, 0.32f, 1.82f, 0.34f, 0.74f, 1.78f},
   {36, 180, 5, 65, 36, 1, 0.7f, 48, 0.34f, 1.16f, 0.56f, 0.48f, 2.72f},
   {8, 42, 29, 19, 21, 9, 5.45f, 22, 0.76f, 3.65f, 0.16f, 0.87f, 1.1f},
@@ -93,6 +94,15 @@ inline constexpr std::array<Weapon, 9> kUpgrades{{
   {0, -1, 37, 0, 254, 1, 180, 3.9f, 1, 0, 0, 0, 0},
   {10, 64, 24, 81, 118, 1, 3.6f, 86, 0.054f, 4.28f, 0.14f, 0.98f, 1.48f},
   {48, 240, 3, 56, 22, 1, 1.48f, 33, 0.56f, 0.64f, 0.68f, 0.46f, 3.32f},
+  {21, -1, 9, 46, 22, 1, 0.57f, 54, 0.32f, 1.82f, 0.34f, 0.74f, 1.78f},
+  {48, 180, 5, 65, 33, 1, 0.7f, 48, 0.34f, 1.16f, 0.56f, 0.48f, 2.72f},
+  {11, 42, 29, 19, 20, 9, 5.45f, 22, 0.76f, 3.65f, 0.16f, 0.87f, 1.1f},
+  {120, 300, 5, 111, 35, 1, 2.12f, 52, 0.54f, 1.94f, 0.81f, 0.39f, 1.22f},
+  {7, 36, 21, 18, 18, 8, 9.65f, 17, 0.86f, 4.84f, 1.18f, 1.1f, 1.45f},
+  {0, -1, 15, 0, 118, 1, 62, 3.65f, 1, 0, 0, 0, 0},
+  {0, -1, 37, 0, 232, 1, 180, 4.5f, 1, 0, 0, 0, 0},
+  {14, 64, 24, 81, 107, 1, 3.6f, 86, 0.054f, 4.28f, 0.14f, 0.98f, 1.48f},
+  {64, 240, 3, 56, 20, 1, 1.48f, 33, 0.56f, 0.64f, 0.68f, 0.46f, 3.32f},
 }};
 enum class Precision { Normal, Aimed, Steady };
 struct KickStep { float side, rise; };

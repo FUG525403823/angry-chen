@@ -1,17 +1,25 @@
 namespace Ac.Remix
 {
-    // One byte travels with the lobby loadout and every teammate snapshot.
+    // Keep the low seven bits of 3.2 saves. Bits 7/8 extend suit/gadget and
+    // bits 9..11 select the second series on already upgraded slots.
     internal readonly struct FieldKit
     {
         public readonly int Packed;
         public FieldKit(int packed) { Packed=packed; }
-        public FieldKit(int suit,int upgrades,int gadget) : this(suit|(upgrades<<2)|(gadget<<5)) {}
-        public int Suit => Packed&3;
+        public FieldKit(int suit,int upgrades,int gadget,int second=0) :
+            this((suit&3)|(upgrades<<2)|((gadget&3)<<5)|((suit&4)<<5)|((gadget&4)<<6)|(second<<9)) {}
+        public int Suit => (Packed&3)|((Packed>>5)&4);
         public int Upgrades => (Packed>>2)&7;
-        public int Gadget => Packed>>5;
+        public int Gadget => ((Packed>>5)&3)|((Packed>>6)&4);
+        public int Second => (Packed>>9)&7;
+        public bool Valid => (uint)Packed<4096 && Suit<=Data.SuitNames.Length &&
+            Gadget<=Data.GadgetNames.Length && (Second&~Upgrades)==0;
         public bool Upgraded(int slot) => (Upgrades&(1<<slot))!=0;
-        public Gun Weapon(int role,int slot) =>
-            (Upgraded(slot)?Data.Upgrades:Data.Weapons)[Data.Loadouts[role,slot]];
+        public int Variant(int slot) => !Upgraded(slot)?0:(Second&(1<<slot))!=0?2:1;
+        public int UpgradeId(int role,int slot) =>
+            Data.Loadouts[role,slot]+(Variant(slot)-1)*Data.Weapons.Length;
+        public Gun Weapon(int role,int slot) => Upgraded(slot)?
+            Data.Upgrades[UpgradeId(role,slot)]:Data.Weapons[Data.Loadouts[role,slot]];
     }
 
     internal readonly struct KickStep

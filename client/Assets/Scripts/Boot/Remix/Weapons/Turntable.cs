@@ -49,7 +49,7 @@ namespace Ac.Remix
                 Put(weapon,GadgetModel.Make(gadget),default,false);
             } else if(outfit) {
                 yaw=154;
-                weapon.localPosition=V.down*(kit.Suit==0?.99f:1.055f);
+                weapon.localPosition=V.down*(kit.Suit==0?.99f:1.103f);
                 actor=new Squad(weapon,0);
                 dressed=new Player {Hp=100,Skin=skin,Role=role,Gun=gun,Mods=mod<<(gun*2),Kit=kit};
                 actor.Pose(dressed,0,0,true);

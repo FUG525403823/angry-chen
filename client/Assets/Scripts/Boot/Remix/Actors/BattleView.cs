@@ -237,10 +237,7 @@ namespace Ac.Remix
                 supplyUntil=Clock+1.7f;
                 supplyMessage=SupplyNames[e.Flags];
             }
-            if(e.Kind==Fx.Pickup && e.Slot==session.Slot && e.Flags>=5 && e.Flags<5+Data.GadgetNames.Length) {
-                supplyUntil=Clock+1.7f;
-                supplyMessage=Data.GadgetNames[e.Flags-5]+"   ·   "+GadgetStat(e.Flags-4)+" +"+e.Amount;
-            }
+            if(e.Kind==Fx.Pickup && e.Flags>=5 && e.Flags<5+Data.GadgetNames.Length) GadgetFeedback(e);
             if (e.Kind==Fx.Hit && e.Slot==session.Slot) ui.Confirm(e);
             if(e.Kind==Fx.Swing) {
                 // Own swings are driven only by input + the authoritative shot

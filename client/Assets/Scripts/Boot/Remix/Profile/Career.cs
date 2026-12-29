@@ -85,7 +85,7 @@ namespace Ac.Remix
             coins+=earned;
             return earned;
         }
-        public static Career Open(string file)
+        public static Career Open(string file,bool repair=true)
         {
             foreach(string path in new[]{file,file+".bak"})
             {
@@ -108,7 +108,7 @@ namespace Ac.Remix
                     for(int i=0;i<6;i++) data.defeated[i]=Math.Max(0,data.defeated[i]);
                     data.recovered=path!=file;
                     data.loaded=JsonUtility.ToJson(data);
-                    if(data.recovered) {
+                    if(data.recovered && repair) {
                         // Restore the exact original bytes, including 3.0.x fields, before any edits.
                         string temp=file+".recover";
                         try {
@@ -124,6 +124,16 @@ namespace Ac.Remix
                 catch(Exception e) {Debug.LogWarning("[profile] "+e.Message);}
             }
             return new Career();
+        }
+        // A standalone preview may outlive or precede the installed game. Seed
+        // once, without even repairing a damaged primary in the release profile.
+        public static Career OpenPreview(string original,string preview,out bool failed)
+        {
+            failed=false;
+            if(File.Exists(preview) || File.Exists(preview+".bak")) return Open(preview);
+            var copy=Open(original,false);
+            failed=!copy.Save(preview);
+            return copy;
         }
         public bool Save(string file)
         {
@@ -159,9 +169,15 @@ namespace Ac.Remix
         public bool SaveWarning {get;private set;}
         void ReadCareer()
         {
-            careerFile=Path.Combine(Testing?Arg("-remixProof")??Application.temporaryCachePath:
-                Application.persistentDataPath,"career-v1.json");
-            Record=Career.Open(careerFile);
+            string folder=Testing?Arg("-remixProof")??Application.temporaryCachePath:Application.persistentDataPath;
+            careerFile=Path.Combine(folder,"career-v1.json");
+            if(StandalonePreview && (!Testing || Arg("-proofPreview")=="1")) {
+                string original=careerFile;
+                careerFile=Path.Combine(folder,"preview-"+Edition.Version,"career-v1.json");
+                Record=Career.OpenPreview(original,careerFile,out bool failed);
+                SaveWarning=failed;
+                if(Testing && !failed && !Record.Changed) Debug.Log("[proof] standalone preview profile ready");
+            } else Record=Career.Open(careerFile);
             if(Testing) {
                 if(int.TryParse(Arg("-proofRole"),out int role) && role>=0 && role<4) {
                     // Only the isolated proof profile receives the requested unlock prerequisites.

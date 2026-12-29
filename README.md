@@ -4,6 +4,12 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 
 [试玩与操作](docs/v3/play.md) · [重制路线与阶段记录](docs/v3/README.md) · [验收索引](docs/evidence/README.md) · [组队与连续对局检查](docs/evidence/v3-party.md) · [开发文档](docs/README.md)
 
+## 3.3.0 商城预览
+
+「商城」新增 15 件商品。打开「远行装束」试穿森野巡守、落日游侠和深海探灯，切到「续航系列」或「远击系列」比较同槽武器，再到「战术装置」选相位棱镜、冷却泵或震荡核心。共 6 套人物皮肤、18 把强化武器、6 件随身道具。[价格和效果](docs/v3/play.md#商城与牧场币)
+
+从独立预览目录的 `player` 启动。首次启动复制本机正式档案，后续购买、收益和配装只写入预览档案。可直接玩单人，联机需要相同内容的 3.3.0 服务器。3.2.0 正式服与本次预览分开运行。
+
 ## 3.2.0 正式版
 
 主菜单、整备和联机房间都能进「商城」。新老档案各得 600 牧场币，可购买三套人物皮肤、九把强化武器和三种随身道具。结算能继续赚币。每个角色单独保存配装，按 H 使用随身道具。
@@ -61,12 +67,12 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 在仓库根目录使用 Windows PowerShell。需要 Git、Node.js、CMake 3.28 以上、Visual Studio 2022 的 MSBuild 和 x64 C++ 组件，以及已激活的团结引擎 2022.3.62t16 与 Windows Mono 模块。若编辑器安装在其他位置，将环境变量 `AC_UNITY` 指向其可执行文件。按[联机服务维护](docs/v3/online.md)准备公开的服务地址和证书指纹，保存到 `build/v3/config/online.cfg`，或用 `-OnlineConfig` 指定文件。
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -InstallLocal
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -Run shop330
 ```
 
-本机已有安装时，先退出游戏和本地服务端，使用上面的命令。脚本核对 Windows 安装记录和桌面快捷方式，从 Git HEAD 在工程外构建并校验。它只替换安装清单中有变化的文件，随后用独立存档静音运行 4 秒单人战斗。启动失败时恢复原文件，结束时清理临时构建和验证文件。成功后双击原来的桌面图标即可游玩。
+默认从 Git HEAD 在工程外构建并校验。上面的命令将独立预览输出到 `%LOCALAPPDATA%\Temp\AngryChen\preview-shop330`，包含 `player/`、玩家说明和 SHA-256 清单。已有目录不会被覆盖。需要测试未提交代码时加 `-WorkingTree`。
 
-需要测试未提交代码时加 `-WorkingTree`。需要单独的便携构建时，用 `-Run local` 代替 `-InstallLocal`。输出位于 `%LOCALAPPDATA%\Temp\AngryChen\preview-local`，包含 `player/`、玩家说明和 SHA-256 清单。不会覆盖已有目录。正式发行仍使用 `-Release`。
+若确实需要替换本机安装，先退出游戏和本地服务端，再以 `-InstallLocal` 代替 `-Run shop330`。此操作会沿用正式版档案。脚本核对 Windows 安装记录和桌面快捷方式，只替换安装清单中有变化的文件，随后用独立测试存档静音运行 4 秒单人战斗。启动失败时恢复原文件。正式发行使用 `-Release`。
 
 [客户端入口](client/README.md) · [服务端入口](server/README.md) · [双端内容源](content/remix.json) · [打包脚本](tools/v3/build.ps1)
 
@@ -91,8 +97,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -Inst
 例如在 Windows 上查看扩建后的游乐园，或让四个本地窗口同房并断线重连。按需选用，检查完及时删除临时截图和录像。
 
 ```powershell
-$link = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '陈sir Vs 羊问界.lnk'
-$player = (New-Object -ComObject WScript.Shell).CreateShortcut($link).WorkingDirectory
+$player = Join-Path $env:LOCALAPPDATA 'Temp/AngryChen/preview-shop330/player'
 $checks = Join-Path $env:TEMP ('ac-check-' + [guid]::NewGuid().ToString('N'))
 ./tools/v3/tests/player.ps1 -Player $player -Output "$checks/fair" -Case Field -Map 1 -Silent
 ./tools/v3/tests/party.ps1 -Player $player -Output "$checks/team" -Players 4 -Mode Endless -Map 5 -MixedRoles -Reconnect

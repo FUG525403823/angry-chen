@@ -66,6 +66,7 @@ namespace Ac.Remix
         public bool Installed => PlayerFolder.Name=="游戏文件";
         [Serializable] sealed class BuildChannel { public string channel=""; }
         bool localPreview;
+        public bool StandalonePreview => localPreview && !Installed;
         public string VersionCaption => "v"+Edition.Version+(localPreview?"  预览":"");
         public string UpdateStatus {
             get {
@@ -84,19 +85,23 @@ namespace Ac.Remix
                 }
             }
         }
-        void DistributionStart()
+        void ReadBuildChannel()
         {
             if(Application.isEditor) return;
-            // Display only. The signed manifest and compiled version decide update eligibility.
+            // The signed manifest and compiled version alone decide update eligibility.
             try {
                 string path=Path.Combine(PlayerFolder.FullName,"version.json");
                 if(File.Exists(path)) {
                     string channel=JsonUtility.FromJson<BuildChannel>(File.ReadAllText(path))?.channel;
-                    localPreview=channel=="preview" || channel=="preview-local" || channel=="dev";
+                    localPreview=channel=="preview" || channel=="preview-local" || channel=="dev" || channel=="dev-local";
                 }
             } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException) {
                 UnityEngine.Debug.LogWarning("[remix] build channel unavailable");
             }
+        }
+        void DistributionStart()
+        {
+            if(Application.isEditor) return;
             if(Guid.TryParseExact(Arg("-acUpdated"),"N",out var id) && Installed) {
                 var dir=Path.Combine(PlayerFolder.Parent.FullName,".ac-update-"+id.ToString("N"));
                 try {

@@ -26,8 +26,8 @@ namespace Ac.Remix
             stripe=skin==5?0x2b801f:0x2f4b654;
             if(upgrade>=0) {
                 if(skin==0) coat=SpecialPaint[upgrade];
-                trim=Brass;
-                stripe=Glass;
+                trim=upgrade<Data.Weapons.Length?Brass:Ivory;
+                stripe=upgrade<Data.Weapons.Length?Glass:ArcLight;
             }
             if(suit!=0) { coat=Uniform.Fabric[suit];trim=Uniform.Light[suit]; }
         }
@@ -41,11 +41,12 @@ namespace Ac.Remix
             int shape=part>=Part.Grip?0:mod;
             if(part==Part.Slide && rig==2 && mod!=3) shape=0;
             int suit=part>=Part.Grip?kit.Suit:0;
-            bool upgraded=part<Part.Grip && kit.Upgraded(gun);
-            string name="C"+role+"-"+(gun+1)+"-"+skin+"-"+shape+"-"+part+"-"+suit+(upgraded?"U":"");
+            int series=part<Part.Grip?kit.Variant(gun):0;
+            string name="C"+role+"-"+(gun+1)+"-"+skin+"-"+shape+"-"+part+"-"+suit+"-"+series;
             var mesh=Cached(name,m=>{
-                var draw=new GearMesh(m,gun,skin,suit,upgraded?id:-1);
-                if(upgraded) draw.Upgrade(id,mod,part);
+                var draw=new GearMesh(m,gun,skin,suit,series>0?kit.UpgradeId(role,gun):-1);
+                if(series==1) draw.Upgrade(id,mod,part);
+                if(series==2) draw.Endurance(id,mod,part);
                 if(part==Part.Accessory) { draw.Accessory(id);return; }
                 if(part==Part.Mechanic) { draw.MovingPart(id,mod);return; }
                 if(part==Part.Slide && id==7) { draw.BoltHandle();return; }

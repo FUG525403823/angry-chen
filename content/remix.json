@@ -42,7 +42,10 @@
     "suits": [
       { "name": "极地飞行员", "price": 180, "detail": "冰蓝飞行服、护目镜与折翼背包" },
       { "name": "赤焰武将", "price": 240, "detail": "朱红叠甲、金角战盔与双旗背饰" },
-      { "name": "霓虹夜猫", "price": 220, "detail": "紫黑机能服、发光猫耳与环形电源" }
+      { "name": "霓虹夜猫", "price": 220, "detail": "紫黑机能服、发光猫耳与环形电源" },
+      { "name": "森野巡守", "price": 180, "detail": "苔绿猎装、枝角头冠与羽箭筒" },
+      { "name": "落日游侠", "price": 210, "detail": "宽檐毡帽、红领巾与旅行铺盖" },
+      { "name": "深海探灯", "price": 220, "detail": "黄铜潜水盔、探照灯与双气瓶" }
     ],
     "upgrades": [
       { "name": "流火 · 手枪", "price": 150, "damage": 24, "clip": 15 },
@@ -53,14 +56,27 @@
       { "name": "斩月 · 武士刀", "price": 280, "damage": 130, "range": 3.15 },
       { "name": "山崩 · 重锤", "price": 240, "damage": 254, "range": 3.9 },
       { "name": "破晓 · 狙击枪", "price": 280, "damage": 118, "clip": 10 },
-      { "name": "极光 · 冲锋枪", "price": 240, "damage": 22, "clip": 48 }
+      { "name": "极光 · 冲锋枪", "price": 240, "damage": 22, "clip": 48 },
+      { "name": "潮汐 · 手枪", "price": 150, "damage": 22, "clip": 21 },
+      { "name": "长河 · 步枪", "price": 260, "damage": 33, "clip": 48 },
+      { "name": "风卷 · 霰弹", "price": 240, "damage": 20, "clip": 11 },
+      { "name": "鲸群 · 重机枪", "price": 260, "damage": 35, "clip": 120 },
+      { "name": "叠浪 · 短管霰弹枪", "price": 240, "damage": 18, "clip": 7 },
+      { "name": "青岚 · 武士刀", "price": 260, "damage": 118, "range": 3.65 },
+      { "name": "涌泉 · 重锤", "price": 240, "damage": 232, "range": 4.5 },
+      { "name": "星轨 · 狙击枪", "price": 260, "damage": 107, "clip": 14 },
+      { "name": "骤雨 · 冲锋枪", "price": 240, "damage": 20, "clip": 64 }
     ],
     "gadgetUses": 2,
     "gadgetCooldown": 600,
+    "pulseMeters": 6,
     "gadgets": [
       { "name": "护盾发生器", "price": 120, "amount": 45 },
       { "name": "急救喷雾", "price": 100, "amount": 50 },
-      { "name": "怒能电池", "price": 140, "amount": 60 }
+      { "name": "怒能电池", "price": 140, "amount": 60 },
+      { "name": "相位棱镜", "price": 140, "amount": 3 },
+      { "name": "冷却泵", "price": 120, "amount": 12 },
+      { "name": "震荡核心", "price": 140, "amount": 100 }
     ]
   },
   "ballistics": {

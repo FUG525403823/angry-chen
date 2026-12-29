@@ -8,7 +8,7 @@ namespace Ac.Remix
         Heart, Shield, Med, Dash, Rage, Snow, Crate, Pistol, Rifle, Scatter, Crosshair, Star,
         Sheep, Crown, Truck, Exit, Down, Space, Clock, Gear, Play, Team, Map, Book, Bolt,
         ShieldBreak, Stack, Spark, Warning, Horns, Tick, Skull, Target, Reload, Speaker, Flag, Wave, Blade, Hammer, Scope,
-        Shop, Coin, Suit, Cat, Wings, Lock
+        Shop, Coin, Suit, Cat, Wings, Lock, Stag, Hat, Diver, Prism, Pulse
     }
 
     // Single-draw vector pictograms. Coordinates are in a 100-unit square, Y down.
@@ -88,6 +88,30 @@ namespace Ac.Remix
                 case Icon.Cat:
                     T(8,16,48,42,14,60);T(92,16,52,42,86,60);O(50,58,35,40,8);
                     fill=ink;L(26,51,42,59,8);L(74,51,58,59,8);T(45,70,55,70,50,76);break;
+                case Icon.Stag:
+                    for(int s=-1;s<=1;s+=2) {
+                        L(50+s*8,52,50+s*34,25,8); L(50+s*34,28,50+s*36,8,7);
+                        L(50+s*19,40,50+s*14,15,7);
+                        T(50+s*14,52,50+s*42,46,50+s*14,69);
+                    }
+                    Q(P(29,45),P(71,45),P(59,90),P(41,90));
+                    fill=ink;O(41,60,4);O(59,60,4);T(43,78,57,78,50,85);break;
+                case Icon.Hat:
+                    Q(P(24,55),P(31,17),P(69,17),P(76,55));
+                    B(9,53,82,14);T(6,37,29,61,9,67);T(94,37,71,61,91,67);
+                    T(23,74,77,74,57,94);fill=ink;B(25,41,50,7);break;
+                case Icon.Diver:
+                    O(50,48,38);B(5,38,90,24);B(18,79,64,11);
+                    fill=ink;O(50,49,27);fill=color;O(50,49,21,4);
+                    L(35,46,48,33,5);L(45,51,59,37,5);break;
+                case Icon.Prism:
+                    Q(P(50,6),P(79,47),P(50,94),P(21,47));
+                    L(16,32,6,48,6);L(6,46,16,64,6);L(84,32,94,48,6);L(94,46,84,64,6);
+                    fill=ink;T(50,21,68,47,50,78);break;
+                case Icon.Pulse:
+                    O(50,50,12,15,6);O(50,50,27,7,12);
+                    for(int i=0;i<4;i++) O(50,50,44,7,8,i*90+9,72);
+                    break;
                 case Icon.Wings:
                     for(int i=0;i<3;i++) {
                         B(6+i*7,20+i*15,35-i*7,10,6);

@@ -54,6 +54,30 @@ AC_TEST(remix_wire_rejects_partial_extra_wrong_version_before_mutation) {
   AC_CHECK_EQ(q.controls.frame, 0u);
 }
 
+AC_TEST(remix_wire_wide_kit_then_ready_is_atomic_and_preserves_next_edge) {
+  Writer w(Packet::Input);
+  w.token(9); w.u32(5); w.u32(1); w.u32(12);
+  w.fixed(0); w.fixed(0); w.u8(1); w.u8(0); w.u8(0); w.u8(2);
+  w.u32(1); w.u32(1); w.u32(12); w.u8(static_cast<int>(Op::Kit)); w.u16(0x9d1);
+  w.fixed(-37); w.fixed(5); w.u8(0); w.u8(1);
+  w.u32(2); w.u32(1); w.u32(12); w.u8(static_cast<int>(Op::Ready)); w.u8(1);
+  w.fixed(23); w.fixed(-10); w.u8(-1); w.u8(0);
+  Inbox q;
+  AC_CHECK(parse(w,q) && parse(w,q));
+  const auto kit = q.pop(), ready = q.pop();
+  AC_CHECK(kit && kit->op==Op::Kit && kit->value==0x9d1 && kit->z==1 && kit->yaw==-37);
+  AC_CHECK(ready && ready->op==Op::Ready && ready->value==1 && ready->x==-1 && ready->pitch==-10);
+  AC_CHECK(!q.pop() && q.ack==2 && q.controls.frame==5);
+  Inbox clean;
+  w.u8(0);
+  AC_CHECK(!parse(w,clean) && !clean.pop() && clean.controls.frame==0);
+  w.bytes.pop_back();
+  while (!w.bytes.empty()) {
+    w.bytes.pop_back();
+    AC_CHECK(!parse(w,clean) && !clean.pop() && clean.controls.frame==0);
+  }
+}
+
 AC_TEST(remix_100_pistol_taps_repeated_after_loss_are_100_shots) {
   Fighter p;
   p.gun = 0;

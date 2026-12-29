@@ -281,7 +281,7 @@ void Run::action(int slot, const Action& a) {
   if (phase == Phase::Lobby && a.op == Op::Configure && slot == host && !p.ready && !local)
     configureRoom(a.value);
   if (phase == Phase::Lobby && a.op == Op::Loadout) p.configure(a.value);
-  if (phase == Phase::Lobby && a.op == Op::Kit && !p.ready && a.value >= 0 && a.value < 128)
+  if (phase == Phase::Lobby && a.op == Op::Kit && !p.ready && Member::validKit(a.value))
     p.kit = a.value;
   if (phase == Phase::Lobby && a.op == Op::Ready)
     p.ready = a.value == 1 && (!grouped || people() >= 2);

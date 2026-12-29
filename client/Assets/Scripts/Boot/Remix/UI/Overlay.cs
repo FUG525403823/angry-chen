@@ -104,6 +104,7 @@ namespace Ac.Remix
             Mark(exit.transform,Icon.Exit,0,0,28,Paper);
             ServiceButtons(game);
             if(game.SaveWarning) Label(page,"档案保存失败",-507,407,19,Coral);
+            else if(game.StandalonePreview) Label(page,"独立预览存档   ·   与正式版进度分开保存",-507,391,18,Sub);
             if (!string.IsNullOrEmpty(game.Error))
             {
                 Panel(page,204,-377,997,66,Dark,20);
@@ -123,7 +124,9 @@ namespace Ac.Remix
             Label(page,"房码",-290,row,24,Paper);
             var code=joinCode=Field(page,"",9,row,350,4);
             code.contentType=InputField.ContentType.IntegerNumber;
-            var error=Label(page,game.Online?"加入房间时填写四位房码":"局域网直连",0,row+75,20,Sub);
+            string hint=!game.Online?"局域网直连":game.StandalonePreview?
+                "预览版需要同版本服务器，无法加入旧版房间":"加入房间时填写四位房码";
+            var error=Label(page,hint,0,row+75,20,Sub);
             ActionButton(page,"粘贴",270,row,127,55,Slate,()=>{
                 var value=(GUIUtility.systemCopyBuffer??"").Trim();
                 if(value.Length==4 && int.TryParse(value,out int digits) && digits>=1000) {

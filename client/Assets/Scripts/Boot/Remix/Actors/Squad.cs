@@ -145,7 +145,7 @@ namespace Ac.Remix
                 }));
                 lastWeapon=-1;
             }
-            int code=weapon*4+mod+(kit.Upgraded(weapon)?16:0);
+            int code=weapon*4+mod+kit.Variant(weapon)*16;
             if(lastWeapon==code) return;
             lastWeapon=code;
             if(model) {model.gameObject.SetActive(false);Object.Destroy(model.gameObject);}

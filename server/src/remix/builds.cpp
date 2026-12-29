@@ -26,6 +26,7 @@ void Member::equip(int slot) {
   stationLock = {};
   body.owner = slot;
   body.upgrades = (kit >> 2) & 7;
+  body.secondSeries = (kit >> 9) & 7;
   body.choose(role);
   gadgetUses = gadget() ? kGadgetUses : 0;
   gadgetLock = 0;
@@ -177,12 +178,39 @@ void Run::useGadget(int slot) {
   if (id < 1 || id > static_cast<int>(kGadgetAmounts.size()) || p.gadgetUses <= 0 ||
       p.gadgetLock || p.carrying) return;
   auto& f = p.body;
-  if (id == 3 && f.fury) return;
-  int& stat = id == 1 ? f.shield : id == 2 ? f.hp : f.rage;
-  const int limit = id == 2 ? f.maxHp : 100;
-  const int amount = std::min(limit - stat, kGadgetAmounts[id - 1]);
-  if (amount <= 0) return;
-  stat += amount;
+  const int power = kGadgetAmounts[id - 1];
+  int amount = 0;
+  if (id <= 3) {
+    if (id == 3 && f.fury) return;
+    int& stat = id == 1 ? f.shield : id == 2 ? f.hp : f.rage;
+    const int limit = id == 2 ? f.maxHp : 100;
+    amount = std::min(limit - stat, power);
+    if (amount <= 0) return;
+    stat += amount;
+  } else if (id == 4) {
+    // Refresh to a fixed duration without stacking with a dash or revival.
+    if (f.immune >= power * kHz) return;
+    f.immune = power * kHz;
+    amount = power;
+  } else if (id == 5) {
+    amount = std::min(p.toolLock, power * kHz);
+    if (!amount) return;
+    p.toolLock -= amount;
+  } else {
+    const auto scene = arena();
+    for (auto& s : herd) {
+      if (s.hp <= 0 || s.boss() || s.shielded) continue;
+      const Vec gap = s.at - f.at;
+      const float d = gap.len();
+      if (d > kPulseMeters || scene.trace(f.at, gap.unit(), d, 1.f) < d - .05f) continue;
+      impact(slot, s, power);
+      ++amount;
+    }
+    if (!amount) {
+      event(Fx::Pickup, slot, f.at, {}, 0, 4 + id);
+      return;
+    }
+  }
   --p.gadgetUses;
   p.gadgetLock = p.gadgetUses ? kGadgetCooldown : 0;
   event(Fx::Pickup, slot, f.at, {}, amount, 4 + id);

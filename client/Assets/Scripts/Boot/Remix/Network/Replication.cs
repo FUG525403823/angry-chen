@@ -98,11 +98,11 @@ namespace Ac.Remix
             if(Primary>3 || Secondary>3 || (Secondary>=0 && (Secondary==Primary || Primary<0)))
                 throw new InvalidDataException("Invalid build");
             Mods = r.Byte(); Contract = r.Byte(); Relics = r.Byte(); LastRelic = r.Byte() - 1;
-            Bonus = (int)r.U32(); Skin = r.Byte(); Title = r.Byte(); Kit = new FieldKit(r.Byte());
+            Bonus = (int)r.U32(); Skin = r.Byte(); Title = r.Byte(); Kit = new FieldKit(r.U16());
             Choice = r.Byte() - 1; Vote = r.Byte() - 1;
             for (int i = 0; i < 3; ++i) Offer[i] = r.Byte();
             Speed = r.Fixed(); DashTicks = r.Byte(); DashCooldown = r.U16();
-            if (Kit.Packed >= 128 || Mods >= 64 || Contract >= Data.Contracts.Length || Tool >= Data.Tools.Length ||
+            if (!Kit.Valid || Mods >= 64 || Contract >= Data.Contracts.Length || Tool >= Data.Tools.Length ||
                 LastRelic >= Data.Relics.Length || Skin >= 6 || Title >= 6 || Gun >= 3 || MaxHp <= 0 || Choice >= 4 || Target >= 4 || Vote >= 2 ||
                 Offer[0] >= Data.Cards.Length || Offer[1] >= Data.Cards.Length || Offer[2] >= Data.Cards.Length)
                 throw new InvalidDataException("Invalid player");

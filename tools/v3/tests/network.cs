@@ -94,16 +94,22 @@ internal static class NetworkTrial
                 else {
                     Require(src.Equals(client), "unexpected endpoint");
                     bool sent = up.Enqueue(body, now);
-                    // InputStream.Write uses a 36-byte header and 20 bytes per ordered edge.
+                    // The ordered kit edge has a two-byte value. All others have one byte.
                     if (body[3] != (int)Packet.Input) continue;
-                    Require(body.Length == 36 + body[35] * 20, "input size");
-                    for (int i=36; i<body.Length; i+=20) {
-                        if (body[i+12] != (int)(sword?Op.Parry:Op.Fire)) continue;
+                    Require(body.Length >= 36 && body[35] <= 12, "input header");
+                    int cursor=36;
+                    for (int n=0; n<body[35]; n++) {
+                        int i=cursor;
+                        Require(i+20<=body.Length, "input edge");
+                        var op=(Op)body[i+12];
+                        cursor+=op==Op.Kit?21:20;
+                        if (op != (sword?Op.Parry:Op.Fire)) continue;
                         ++transmissions;
                         uint seq = BitConverter.ToUInt32(body,i);
                         if (attempts.Add(seq) && !sent) ++firstDropped;
                         if (sent) delivered.Add(seq);
                     }
+                    Require(cursor==body.Length, "input size");
                 }
             }
             up.Forward(relay, server, now);
@@ -191,6 +197,7 @@ internal static class NetworkTrial
                 case Phase.Lobby:
                     if (!ready) {
                         Require(game.Press(Op.Loadout,sample,sword?98:18), "loadout");
+                        Require(game.Press(Op.Kit,sample,new FieldKit(5,4,6,4).Packed), "kit");
                         ready = game.Press(Op.Ready,sample,1);
                     }
                     break;
@@ -201,6 +208,7 @@ internal static class NetworkTrial
                     if(game.Me.Choice<0 && !game.Pending) game.Press(Op.Pick,sample,0);
                     break;
                 case Phase.Fight:
+                    Require(me.Kit.Packed==new FieldKit(5,4,6,4).Packed,"kit lost before fight");
                     if(sword) { Parry(now); break; }
                     Require(me.Capacity[0]==20 && me.Shots<=pressed && shotEffects<=pressed && me.Hp>0,
                         $"duplicate or down RTT={rtt} loss={loss} shot={me.Shots}/{pressed} hp={me.Hp}");

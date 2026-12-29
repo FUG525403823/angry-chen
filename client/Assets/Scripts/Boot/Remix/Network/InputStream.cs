@@ -88,7 +88,8 @@ namespace Ac.Remix
             {
                 var edge = pending[(ack + i) % pending.Length];
                 w.U32(ack + i); w.U32(edge.Sample.Seen); w.U32(edge.Sample.Phase);
-                w.Byte((int)edge.Kind); w.Byte(edge.Value);
+                w.Byte((int)edge.Kind);
+                if(edge.Kind==Op.Kit) w.U16(edge.Value); else w.Byte(edge.Value);
                 w.Pose(edge.Sample);
             }
         }

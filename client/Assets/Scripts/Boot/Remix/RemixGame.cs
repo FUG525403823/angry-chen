@@ -76,6 +76,7 @@ namespace Ac.Remix
         void Start()
         {
             LoadSound();
+            ReadBuildChannel();
             ReadCareer();
             Application.runInBackground = true;
             LoadControls();

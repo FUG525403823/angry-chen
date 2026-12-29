@@ -11,26 +11,36 @@ namespace Ac.Remix
     internal readonly struct Product
     {
         public readonly Department Type;
-        public readonly int Role, Index, Slot, Id;
+        public const int PageSize=3;
+        public readonly int Role, Index, Slot, BaseId, Id;
+        public int Page => Index/PageSize;
+        public static int Count(Department type) => type==Department.Suits?Data.SuitNames.Length:
+            type==Department.Weapons?PageSize*(Data.Upgrades.Length/Data.Weapons.Length):Data.GadgetNames.Length;
         public Product(Department type,int role,int index)
         {
             Type=type; Role=role; Index=index;
-            Slot=(index+1)%3;
-            Id=type==Department.Weapons ? Data.Loadouts[role,Slot] : index;
+            if((uint)role>=Data.Loadouts.GetLength(0) || (uint)index>=Count(type)) {
+                Slot=BaseId=Id=-1;
+                return;
+            }
+            Slot=(index+1)%PageSize;
+            BaseId=type==Department.Weapons?Data.Loadouts[role,Slot]:index;
+            Id=type==Department.Weapons?BaseId+index/PageSize*Data.Weapons.Length:index;
         }
         public string Name => Type==Department.Suits?Data.SuitNames[Id]:
             Type==Department.Weapons?Data.Upgrades[Id].Name:Data.GadgetNames[Id];
         public int Price => Type==Department.Suits?Data.SuitPrices[Id]:
             Type==Department.Weapons?Data.WeaponPrices[Id]:Data.GadgetPrices[Id];
         public bool Equipped(FieldKit kit) => Type==Department.Suits?kit.Suit==Id+1:
-            Type==Department.Weapons?kit.Upgraded(Slot):kit.Gadget==Id+1;
+            Type==Department.Weapons?kit.Variant(Slot)==Page+1:kit.Gadget==Id+1;
         public FieldKit Apply(FieldKit kit,bool active)
         {
             int choice=active?Id+1:0;
-            if(Type==Department.Suits) return new FieldKit(choice,kit.Upgrades,kit.Gadget);
-            if(Type==Department.Gadgets) return new FieldKit(kit.Suit,kit.Upgrades,choice);
+            if(Type==Department.Suits) return new FieldKit(choice,kit.Upgrades,kit.Gadget,kit.Second);
+            if(Type==Department.Gadgets) return new FieldKit(kit.Suit,kit.Upgrades,choice,kit.Second);
             int bit=1<<Slot;
-            return new FieldKit(kit.Suit,active?kit.Upgrades|bit:kit.Upgrades&~bit,kit.Gadget);
+            return new FieldKit(kit.Suit,active?kit.Upgrades|bit:kit.Upgrades&~bit,kit.Gadget,
+                active && Page==1?kit.Second|bit:kit.Second&~bit);
         }
     }
 
@@ -57,25 +67,25 @@ namespace Ac.Remix
             }
             if(shopVersion!=1 || coins<0) return false;
             suits&=(1<<Data.SuitNames.Length)-1;
-            weapons&=(1<<Data.Weapons.Length)-1;
+            weapons&=(1<<Data.Upgrades.Length)-1;
             gadgets&=(1<<Data.GadgetNames.Length)-1;
             if(kits==null || kits.Length!=4) kits=new int[4];
             for(int i=0;i<kits.Length;i++) {
                 var kit=KitFor(i);
-                if(kit.Packed<0 || kit.Packed>=128) { kits[i]=0;continue; }
+                if(!kit.Valid) { kits[i]=0;continue; }
                 int mask=kit.Upgrades;
                 for(int slot=0;slot<3;slot++)
-                    if((weapons&(1<<Data.Loadouts[i,slot]))==0) mask&=~(1<<slot);
+                    if(kit.Upgraded(slot) && (weapons&(1<<kit.UpgradeId(i,slot)))==0) mask&=~(1<<slot);
                 int suit=kit.Suit>0 && (suits&(1<<(kit.Suit-1)))!=0?kit.Suit:0;
                 int gadget=kit.Gadget>0 && (gadgets&(1<<(kit.Gadget-1)))!=0?kit.Gadget:0;
-                kits[i]=new FieldKit(suit,mask,gadget).Packed;
+                kits[i]=new FieldKit(suit,mask,gadget,kit.Second&mask).Packed;
             }
             return true;
         }
 
         public ShopResult Trade(Product product,ShopAction action,string file)
         {
-            if(product.Role!=role || !CanPlay(role) || product.Index<0 || product.Index>=3 ||
+            if(product.Role!=role || !CanPlay(role) || product.Index<0 || product.Index>=Product.Count(product.Type) ||
                product.Type<Department.Suits || product.Type>Department.Gadgets) return ShopResult.Invalid;
             bool owned=Owns(product), equipped=product.Equipped(Kit);
             switch(action) {

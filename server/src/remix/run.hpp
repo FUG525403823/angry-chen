@@ -47,9 +47,18 @@ struct Member {
   std::uint32_t cards = 0;
   int contract = 0, mods = 0, relics = 0, lastRelic = -1, bonus = 0;
   int role = 0, skin = 0, title = 0, weakKills = 0, breaks = 0;
-  // Bits 0–1 suit, 2–4 upgraded slots, 5–6 gadget. Zero keeps the original loadout.
+  // FieldKit preserves the 3.2 low bits. Bits 7/8 extend suit/gadget and
+  // bits 9..11 choose the second weapon series per upgraded slot.
   int kit = 0, gadgetUses = 0, gadgetLock = 0;
-  int gadget() const { return kit >> 5; }
+  static int gadgetId(int value) { return ((value >> 5) & 3) | ((value >> 6) & 4); }
+  int gadget() const { return gadgetId(kit); }
+  static bool validKit(int value) {
+    if (value < 0 || value >= 4096) return false;
+    const int suit = (value & 3) | ((value >> 5) & 4);
+    const int upgrades = (value >> 2) & 7, second = value >> 9;
+    return suit <= 6 && gadgetId(value) <= static_cast<int>(kGadgetAmounts.size()) &&
+           (second & ~upgrades) == 0;
+  }
   bool carrying = false, justFailed = false;
   std::array<int,2> stationLock{};
   bool endured = false;

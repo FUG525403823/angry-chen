@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0xc95aa422u;
+    public const uint Content = 0x665e27f1u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -73,13 +73,14 @@ internal static class Data {
     public const int StartingCoins = 600;
     public const int GadgetUses = 2;
     public const int GadgetCooldown = 600;
-    public static readonly string[] SuitNames = { "极地飞行员", "赤焰武将", "霓虹夜猫" };
-    public static readonly string[] SuitDetails = { "冰蓝飞行服、护目镜与折翼背包", "朱红叠甲、金角战盔与双旗背饰", "紫黑机能服、发光猫耳与环形电源" };
-    public static readonly int[] SuitPrices = { 180, 240, 220 };
-    public static readonly int[] WeaponPrices = { 150, 280, 240, 280, 240, 280, 240, 280, 240 };
-    public static readonly string[] GadgetNames = { "护盾发生器", "急救喷雾", "怒能电池" };
-    public static readonly int[] GadgetPrices = { 120, 100, 140 };
-    public static readonly int[] GadgetAmounts = { 45, 50, 60 };
+    public const int PulseMeters = 6;
+    public static readonly string[] SuitNames = { "极地飞行员", "赤焰武将", "霓虹夜猫", "森野巡守", "落日游侠", "深海探灯" };
+    public static readonly string[] SuitDetails = { "冰蓝飞行服、护目镜与折翼背包", "朱红叠甲、金角战盔与双旗背饰", "紫黑机能服、发光猫耳与环形电源", "苔绿猎装、枝角头冠与羽箭筒", "宽檐毡帽、红领巾与旅行铺盖", "黄铜潜水盔、探照灯与双气瓶" };
+    public static readonly int[] SuitPrices = { 180, 240, 220, 180, 210, 220 };
+    public static readonly int[] WeaponPrices = { 150, 280, 240, 280, 240, 280, 240, 280, 240, 150, 260, 240, 260, 240, 260, 240, 260, 240 };
+    public static readonly string[] GadgetNames = { "护盾发生器", "急救喷雾", "怒能电池", "相位棱镜", "冷却泵", "震荡核心" };
+    public static readonly int[] GadgetPrices = { 120, 100, 140, 140, 120, 140 };
+    public static readonly int[] GadgetAmounts = { 45, 50, 60, 3, 12, 100 };
     public static readonly Gun[] Upgrades = {
         new Gun("流火 · 手枪", 15, -1, 9, 46, 24, 1, 0.57f, 54, 0.32f, 1.82f, 0.34f, 0.74f, 1.78f),
         new Gun("逐日 · 步枪", 36, 180, 5, 65, 36, 1, 0.7f, 48, 0.34f, 1.16f, 0.56f, 0.48f, 2.72f),
@@ -90,6 +91,15 @@ internal static class Data {
         new Gun("山崩 · 重锤", 0, -1, 37, 0, 254, 1, 180, 3.9f, 1, 0, 0, 0, 0),
         new Gun("破晓 · 狙击枪", 10, 64, 24, 81, 118, 1, 3.6f, 86, 0.054f, 4.28f, 0.14f, 0.98f, 1.48f),
         new Gun("极光 · 冲锋枪", 48, 240, 3, 56, 22, 1, 1.48f, 33, 0.56f, 0.64f, 0.68f, 0.46f, 3.32f),
+        new Gun("潮汐 · 手枪", 21, -1, 9, 46, 22, 1, 0.57f, 54, 0.32f, 1.82f, 0.34f, 0.74f, 1.78f),
+        new Gun("长河 · 步枪", 48, 180, 5, 65, 33, 1, 0.7f, 48, 0.34f, 1.16f, 0.56f, 0.48f, 2.72f),
+        new Gun("风卷 · 霰弹", 11, 42, 29, 19, 20, 9, 5.45f, 22, 0.76f, 3.65f, 0.16f, 0.87f, 1.1f),
+        new Gun("鲸群 · 重机枪", 120, 300, 5, 111, 35, 1, 2.12f, 52, 0.54f, 1.94f, 0.81f, 0.39f, 1.22f),
+        new Gun("叠浪 · 短管霰弹枪", 7, 36, 21, 18, 18, 8, 9.65f, 17, 0.86f, 4.84f, 1.18f, 1.1f, 1.45f),
+        new Gun("青岚 · 武士刀", 0, -1, 15, 0, 118, 1, 62, 3.65f, 1, 0, 0, 0, 0),
+        new Gun("涌泉 · 重锤", 0, -1, 37, 0, 232, 1, 180, 4.5f, 1, 0, 0, 0, 0),
+        new Gun("星轨 · 狙击枪", 14, 64, 24, 81, 107, 1, 3.6f, 86, 0.054f, 4.28f, 0.14f, 0.98f, 1.48f),
+        new Gun("骤雨 · 冲锋枪", 64, 240, 3, 56, 20, 1, 1.48f, 33, 0.56f, 0.64f, 0.68f, 0.46f, 3.32f),
     };
     public static readonly GunPattern[] Patterns = {
         new GunPattern(0.61f, 3.2f, 0.84f, 1, 12, false, new KickStep[] { new KickStep(0.62f, 1), new KickStep(-0.86f, 1.08f), new KickStep(1, 1.14f), new KickStep(-0.52f, 0.96f) }),

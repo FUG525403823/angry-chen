@@ -58,7 +58,7 @@ namespace Ac.Remix
             At((shots&1)==1?.026f:-.026f,.009f,mod==1?.572f:.52f);
         void Rig(int g,int skin,int mod,int role,FieldKit kit)
         {
-            int code=mod|(skin<<2)|(role<<5)|(kit.Suit<<7)|(kit.Upgraded(g)?512:0);
+            int code=mod|(skin<<2)|(role<<5)|(kit.Suit<<7)|(kit.Variant(g)<<10);
             if(built[g]==code) return;
             if(gun[g]) { gun[g].gameObject.SetActive(false); Object.Destroy(gun[g].gameObject); }
             built[g]=code;

@@ -236,7 +236,8 @@ internal static class RoomTest
                 if (team[i].Slot != i || team[0].Code != team[i].Code) throw new Exception("slot");
             }
             team[0].Effect = e => { if (e.Kind == Fx.Shot) ++shots; if (e.Kind == Fx.Hit) ++hits; };
-            FieldKit Kit(int slot) => new FieldKit(slot,slot+1,1);
+            FieldKit Kit(int slot) => slot==0?new FieldKit(0,1,1):
+                new FieldKit(slot+3,slot+1,slot==3?4:1,slot==2?2:slot+1);
             foreach (var p in team) {
                 p.Press(Op.Loadout, default, p.Slot % 3);
                 p.Press(Op.Loadout, default, 8 + p.Slot);
@@ -271,7 +272,8 @@ internal static class RoomTest
                 p.Press(Op.Gadget, default);
             }
             Until(() => hits > 0 && shots == 4 && Array.TrueForAll(team, p => p.Me.Shots == 1 && p.Me.DashLock > 0 &&
-                p.State.GadgetUses==Data.GadgetUses-1 && p.State.GadgetLock>0 && p.Me.Shield>=Data.GadgetAmounts[0]));
+                p.State.GadgetUses==Data.GadgetUses-1 && p.State.GadgetLock>0 &&
+                (p.Slot==3?p.Me.Immune>2*Data.Hz:p.Me.Shield>=Data.GadgetAmounts[0])));
             double resumeAt = Now + 2.3;
             var fourth = team[3]; team[3] = null;
             int originalPort=fourth.LocalPort;
