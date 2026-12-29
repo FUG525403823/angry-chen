@@ -212,7 +212,10 @@ void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report, int part, 
                            part >= 0 ? s.barrier.parts[part].at : s.at, technique});
     return;
   }
-  if (s.elite == 3 && !critical) amount = (amount + 1) / 2;
+  // A critical hit on the belly, a flank or a stun bypasses the guard.
+  if (s.breed==Breed::Platinum && !critical && s.state!=Intent::Dizzy &&
+      (at-s.at).unit().dot(s.heading)>.5f) amount=(amount+1)/2;
+  else if (s.elite == 3 && !critical) amount = (amount + 1) / 2;
   const int dealt = std::min(s.hp, amount);
   s.hp -= dealt;
   s.flashes = 5;
@@ -294,7 +297,8 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
           if (d <= after || d >= nearest || x*x+y*y > radius*radius) continue;
           nearest = d; part = n; victim = &s; crit = true;
         }
-        const Vec offset = s.history.rewind(now, a.seen, s.at) - origin;
+        const auto poseAtHit=s.history.past(now,a.seen,s.at,s.lift());
+        const Vec offset = poseAtHit.at - origin;
         const auto& shape=kBossShapes[s.bossId];
         if(s.boss() && !s.shielded) {
           const Vec face=offset+s.heading*shape.faceZ;
@@ -306,7 +310,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         }
         const float along = offset.dot(dir);
         const float side = offset.dot(dir.right());
-        const float above = eye + slope * along - s.centerY();
+        const float above = eye + slope * along - s.centerY() - poseAtHit.height;
         const float radius = s.radius + .09f;
         const float vertical=s.boss()?above*radius/(shape.halfHeight+.09f):above;
         if (along <= after || along >= nearest || side * side + vertical * vertical > radius * radius) continue;
@@ -314,7 +318,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         nearest = along;
         part = -1;
         victim = &s;
-        crit = above > s.radius * .36f || s.state == Intent::Dizzy || s.mark > 0;
+        crit = (s.breed==Breed::Platinum ? above < -s.radius*.23f : above > s.radius * .36f) || s.state == Intent::Dizzy || s.mark > 0;
       }
       if (penetration == 0) {
         const Impact impact{origin + dir * nearest, std::max(0.f, eye + slope * nearest), nearest < weapon.range};

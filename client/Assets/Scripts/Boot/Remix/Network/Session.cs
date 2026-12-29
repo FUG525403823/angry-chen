@@ -280,7 +280,7 @@ namespace Ac.Remix
                 for (int i = 0; i < count; i++)
                 {
                     var e = effects[i];
-                    if (e.Id <= lastEffect || e.Slot >= 4 || e.Kind > Fx.Ability) continue;
+                    if (e.Id <= lastEffect || e.Slot >= 4 || e.Kind > Fx.Split) continue;
                     lastEffect = e.Id;
                     Effect?.Invoke(e);
                 }

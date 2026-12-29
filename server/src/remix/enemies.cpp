@@ -27,6 +27,12 @@ void Run::spawn(Breed breed, Vec position) {
     case Breed::Runner: hp = 54; s.radius = kRunnerRadius; s.speed = 4.1f; break;
     case Breed::Tank: hp = 212; s.radius = kTankRadius; s.speed = 1.95f; break;
     case Breed::Spitter: hp = 90; s.speed = 2.5f; break;
+    case Breed::Copper: case Breed::Silver: case Breed::Gold:
+    case Breed::Platinum: case Breed::Palladium: case Breed::Iridium: {
+      const auto& spec=s.pigSpec();
+      hp=spec.hp; s.radius=spec.radius; s.speed=spec.speed;
+      break;
+    }
     case Breed::Boss:
       hp = (goal == Goal::King ? 14100 : story() ? 8780 : 6750) * (3 * team + 1) / 4;
       s.bossId=bossId();
@@ -62,6 +68,7 @@ void Run::attack(Sheep& s, int slot) {
   const float contact = s.radius + .73f;
   if (s.timer > 0) --s.timer;
   if (s.cooldown > 0) --s.cooldown;
+  if (s.rally>0 && --s.rally%3==0 && s.cooldown>0) --s.cooldown;
   if (s.state == Intent::Dizzy) {
     if (s.timer == 0) s.state = Intent::Chase;
     return;
@@ -69,7 +76,7 @@ void Run::attack(Sheep& s, int slot) {
   if (s.state == Intent::Windup) {
     if (s.timer == 0) {
       s.state = Intent::Rush;
-      s.timer = big ? 65 : 43;
+      s.timer = big ? 65 : s.breed==Breed::Copper ? 36 : 43;
     }
     return;
   }
@@ -100,7 +107,7 @@ void Run::attack(Sheep& s, int slot) {
           (players[i].body.at - s.at).len() >= contact) continue;
       s.contacts |= 1 << i;
       if (deflect(i, s)) return;
-      wound(i, big ? 24 : 15, s.at, s.heading * 15.f);
+      wound(i, big ? 24 : s.pig() ? s.pigSpec().damage : 15, s.at, s.heading * 15.f);
     }
     // A pinned hero stops a charge. Keep the contact check above, including
     // its exact parry timing, before ending the rush.
@@ -112,13 +119,15 @@ void Run::attack(Sheep& s, int slot) {
     return;
   }
   const bool clear = arena().trace(s.at, to.unit(), distance, .8f) >= distance - .05f;
-  if (s.cooldown == 0 && (big || s.breed == Breed::Ram) && distance < 21 && distance > 2 && clear) {
+  if (s.pig() && pigAttack(s,slot,clear)) return;
+  if (s.cooldown == 0 && s.charger() && (big || roomForAttack(false)) && distance < 21 && distance > 2 && clear) {
     s.state = Intent::Windup;
     s.contacts = 0;
     s.chargeTarget = slot;
     s.heading = to.unit();
     s.timer = big ? 53 : 36;
-    s.cooldown = big ? 204 : 242;
+    s.cooldown = big ? 204 : s.pig() ? s.pigSpec().recovery : 242;
+    if (s.pig()) event(Fx::Snort,slot,s.at,f.at,0);
     event(Fx::Charge, slot, s.at, f.at);
     if (big && map == 1) {
       for (int i = 0; i < 5; ++i)
@@ -147,20 +156,27 @@ void Run::attack(Sheep& s, int slot) {
     }
     return;
   }
-  if (s.breed == Breed::Spitter && distance < 16 && clear && !s.cooldown) {
+  if (s.breed == Breed::Spitter && distance < 16 && clear && !s.cooldown && roomForAttack(true)) {
     s.cooldown = 164;
     hazards.push_back({1, f.at, {}, 2.25f, 14, 54, 10});
     return;
   }
   if (distance < contact && clear) {
     if (s.cooldown == 0) {
-      s.cooldown = big ? 83 : 64;
-      wound(slot, big ? 18 : 8, s.at, to.unit() * 6.f);
+      s.cooldown = big ? 83 : s.breed==Breed::Platinum ? s.pigSpec().recovery : 64;
+      s.heading=to.unit();
+      wound(slot, big ? 18 : s.pig() ? s.pigSpec().damage : 8, s.at, to.unit() * 6.f);
     }
     return;
   }
   if ((now + s.id) % 12 == 0 || s.target.len() == 0 || (s.at - s.target).len() < .083f)
     s.target = paths[s.radius > kRamRadius ? 1 : 0].next(s.at, f.at);
+  if(s.breed==Breed::Silver && distance>5 && distance<15 && clear && !s.volley) {
+    const Vec flank=f.at-forward(f.yaw)*3.f + forward(f.yaw).right()*((s.id&1)?3.5f:-3.5f);
+    const auto d=flank-s.at;
+    if(arena().free(flank,s.radius) && arena().trace(s.at,d.unit(),d.len(),.4f,0,s.radius)>=d.len())
+      s.target=flank;
+  }
   s.heading = (s.target - s.at).unit();
   Vec push{};
   for (const auto& o : herd) {
@@ -225,8 +241,7 @@ void Run::enemies() {
             return (other.at-at).len()<other.radius+1.f;
           })) continue;
       const int roll = random(10);
-      const auto breed = spawned == 0 || roll < 4 ? Breed::Wool : roll < 6 ? Breed::Runner :
-                         roll < 8 ? Breed::Ram : roll == 8 ? Breed::Tank : Breed::Spitter;
+      const auto breed=pickEnemy(roll);
       spawn(breed, at);
       ++spawned;
       break;
@@ -265,7 +280,7 @@ void Run::enemies() {
         event(Fx::Hazard, 0, s.at, {}, 48);
       }
     }
-    s.history.record(now, s.at);
+    s.history.record(now, s.at, s.lift());
   }
   for (const auto& s : herd) {
     if (s.boss()) bossHp = std::max(0, s.hp);
@@ -299,6 +314,7 @@ void Run::hazardsStep() {
     if (h.delay > 0) { --h.delay; continue; }
     if (h.life <= 0) continue;
     --h.life;
+    if (!h.damage) continue;
     h.at = h.at + h.dir * (1.f / kHz);
     for (int i = 0; i < 4; ++i) {
       auto& p = players[i];

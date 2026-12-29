@@ -16,7 +16,7 @@ void Run::failParry(int slot) {
 
 bool Run::deflect(int slot, Sheep& s) {
   auto& f = players[slot].body;
-  if (!f.parry || (s.breed != Breed::Ram && !s.boss()) || s.state != Intent::Rush) return false;
+  if (!f.parry || !s.charger() || s.state != Intent::Rush) return false;
   const Vec toward = (s.at - f.at).unit();
   if (toward.dot(forward(f.yaw)) < .5f - .00001f) {
     failParry(slot);
@@ -74,7 +74,7 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
     if (s.hp <= 0) continue;
     const Vec gap = s.history.rewind(now,a.seen,s.at) - origin;
     const float d = gap.len();
-    if (d > reach+s.radius || (blade && d > .1f && gap.unit().dot(axis) < threshold)) continue;
+    if (s.lift()>1.65f || d > reach+s.radius || (blade && d > .1f && gap.unit().dot(axis) < threshold)) continue;
     if (arena.trace(origin,gap.unit(),d,1.1f) < d-.05f) continue;
     const bool precision = counter || finale || (!blade && d <= 1.6f+s.radius);
     const bool weak = counter || s.state == Intent::Dizzy || s.mark > 0;

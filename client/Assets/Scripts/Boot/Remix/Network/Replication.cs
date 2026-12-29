@@ -8,8 +8,8 @@ namespace Ac.Remix
     internal enum Goal { Cull, Captain, Hold, Escort, Evac, King }
     internal enum Phase { Lobby, Loading, Fight, Draft, Vote, Result, Opening }
     internal enum Outcome { None, Victory, Defeat, Time, Lost, Evacuated }
-    internal enum Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister, Swing, Deflect, Stagger, Ability }
-    internal enum Breed { Wool, Ram, Runner, Tank, Spitter, Boss }
+    internal enum Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister, Swing, Deflect, Stagger, Ability, Snort, Split }
+    internal enum Breed { Wool, Ram, Runner, Tank, Spitter, Boss, Copper, Silver, Gold, Platinum, Palladium, Iridium }
     internal enum Intent { Chase, Windup, Rush, Dizzy, Cast, Leap }
 
     internal sealed class Reader
@@ -231,7 +231,7 @@ namespace Ac.Remix
                     Yaw = r.Fixed(), Radius = r.Fixed(), Hp = (int)r.U32(), MaxHp = (int)r.U32(),
                     Elite = r.Byte(), Timer = r.U16(), Flags = r.Byte()
                 };
-                if (Rows[i].Elite > Data.Elites.Length || Rows[i].Breed > Breed.Boss || Rows[i].MaxHp <= 0 || Rows[i].Radius > 5) return false;
+                if (Rows[i].Elite > Data.Elites.Length || Rows[i].Breed > Breed.Iridium || Rows[i].Intent > Intent.Leap || Rows[i].MaxHp <= 0 || Rows[i].Radius > 5) return false;
             }
             return r.Done;
         }

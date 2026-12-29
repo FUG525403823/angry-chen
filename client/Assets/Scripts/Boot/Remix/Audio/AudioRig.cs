@@ -11,7 +11,7 @@ namespace Ac.Remix
     {
         const int Rate=24000;
         readonly AudioSource[] voices=new AudioSource[28];
-        readonly AudioClip[] clips=new AudioClip[27];
+        readonly AudioClip[] clips=new AudioClip[31];
         readonly System.Random noise=new System.Random(47421);
         int voice;
         readonly float[] levels=new float[28];
@@ -36,7 +36,7 @@ namespace Ac.Remix
         static double Wave(double phase) => Math.Sin(Math.PI*2*phase);
         AudioClip Make(int id)
         {
-            float length=id==8?.71f:id==4?.10f:id==5?.31f:id==10?.07f:
+            float length=id>=27?.5f:id==8?.71f:id==4?.10f:id==5?.31f:id==10?.07f:
                          id==24?.047f:id>=23?.17f:.44f;
             float[] samples=new float[(int)(length*Rate)];
             double low=0;
@@ -94,6 +94,19 @@ namespace Ac.Remix
                             if(age>=0) v+=(Wave(age*(1550+j*189))*.51+hiss*.65)*Math.Exp(-age*61)/(1+.29*j);
                         }
                         break;
+                    case 27: // Snout rasp, with two short inhalations.
+                        double bark=107*t+38*t*t+.065*Wave(t*31);
+                        v=(Wave(bark)+.58*Wave(bark*2)+1.8*low)*Math.Exp(-q*2)*(.64-.36*Wave(q*2.15));
+                        break;
+                    case 28:
+                        v=(Wave(t*266+14*t*t)+.5*Wave(t*532)+low)*Math.Sin(q*Math.PI)*.71;
+                        break;
+                    case 29:
+                        v=(Wave(t*236-182*t*t)+hiss+low)*Math.Exp(-q*4);
+                        break;
+                    case 30:
+                        v=(Wave(t*57+4*Wave(3*t))+low*2)*Math.Sin(q*Math.PI);
+                        break;
                     case 13: case 14:
                         double contact=id==13?.089:.048;
                         double tail=Math.Max(0,t-contact);
@@ -125,6 +138,8 @@ namespace Ac.Remix
             V at=XZ(e.At,1);
             switch(e.Kind)
             {
+                case Fx.Snort: Play(e.Amount==2?28:e.Amount>=6?30:27,at,false,.57f); break;
+                case Fx.Split: Play(29,at,false,.93f); break;
                 case Fx.Deflect: Play(21,at,own,.8f); break;
                 case Fx.Stagger: if(own) Play(22,at,true,.77f); break;
                 case Fx.Swing:

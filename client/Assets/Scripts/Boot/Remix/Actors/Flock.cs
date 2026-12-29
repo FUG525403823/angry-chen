@@ -29,6 +29,12 @@ namespace Ac.Remix
             if(kind==Breed.Boss) {
                 boss=new BossRig(puppet,map);
                 body=boss.Body;head=boss.Head;
+            } else if(kind>=Breed.Copper) {
+                int n=(int)kind-(int)Breed.Copper;
+                body=Put(puppet,Cached("Boar haunches "+n,a=>Boar.Torso(a,n)));
+                head=Put(body,Cached("Boar mask "+n,a=>Boar.Face(a,n,false)),At(0,.056f,.48f));
+                legsA=Put(puppet,Cached("Trotters L",a=>Boar.Feet(a,1)));
+                legsB=Put(puppet,Cached("Trotters R",a=>Boar.Feet(a,-1)));
             } else {
                 body = Put(puppet, Cached("Fleece "+kind, a => {
                     a.Ball(V.zero, At(.62f,.55f,.69f),wool,11,7);
@@ -149,10 +155,13 @@ namespace Ac.Remix
                 shadow.localScale=At(boss.Shape.Radius*.66f,1,.99f);
                 dizzy.localPosition=V.up*(boss.Shape.FaceY*.5f+1.12f);
             } else {
-                body.localPosition=At(0,.78f+Mathf.Abs(kick)*.108f-(wind?.14f:0),0);
+                bool cast=s.Intent==Intent.Cast;
+                float lift=s.Intent==Intent.Leap?Mathf.Sin(s.Timer*Mathf.Deg2Rad*6)*2.15f/scale:0;
+                float bounce=lift+Mathf.Abs(kick)*.108f-(wind || cast?.14f:0);
+                body.localPosition=At(0,.78f+bounce,0);
                 body.localRotation=Quaternion.Euler(dazed?16:wind?10:kick*4,0,dazed?Mathf.Sin(t*6)*24:2*kick);
-                head.localRotation=Quaternion.Euler(wind?27:hero?-4:Mathf.Sin(cycle-.4f)*7,hero?Mathf.Sin(t)*6:0,hero?-8:0);
-                legsA.localPosition=legsB.localPosition=V.up*(.48f+Mathf.Abs(kick)*.073f);
+                head.localRotation=Quaternion.Euler(cast?-24:wind?27:hero?-4:Mathf.Sin(cycle-.4f)*7,hero?Mathf.Sin(t)*6:0,hero?-8:0);
+                legsA.localPosition=legsB.localPosition=V.up*(.48f+bounce*.7f+lift*.3f);
                 legsA.localRotation=Quaternion.Euler(kick*36,0,0); legsB.localRotation=Quaternion.Euler(-kick*36,0,0);
                 shadow.localScale=V.one*(1-Mathf.Abs(kick)*.1f);
             }

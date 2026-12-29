@@ -13,7 +13,7 @@ namespace Ac.Remix
         readonly Squad[] allies = new Squad[4];
         readonly Transform[] danger = new Transform[28];
         readonly Dictionary<int,Flock> sheep = new Dictionary<int,Flock>();
-        readonly Stack<Flock>[] pool = new Stack<Flock>[6];
+        readonly Stack<Flock>[] pool = new Stack<Flock>[(int)Breed.Iridium+1];
         readonly List<int> gone = new List<int>();
         Transform arenaRoot, actors, ping;
         V feet, dashDir, correction;
@@ -40,7 +40,7 @@ namespace Ac.Remix
         void SetupView()
         {
             arenaRoot=Child(transform,"Field");
-            for(int i=0;i<6;i++) pool[i]=new Stack<Flock>();
+            for(int i=0;i<pool.Length;i++) pool[i]=new Stack<Flock>();
             for(int i=0;i<4;i++) allies[i]=new Squad(arenaRoot,i);
             weapon=new Armory(view.transform,arenaRoot,audioRig);
             ping=Put(arenaRoot,Cached("Ping",a=>{
@@ -70,7 +70,9 @@ namespace Ac.Remix
             }
             foreach (var t in allies) t.Hide();
             foreach (var p in pops) if(p.Mesh) p.Mesh.gameObject.SetActive(false);
-            foreach (var t in danger) if (t) t.gameObject.SetActive(false);
+            HideAll(danger);
+            HideAll(incoming);
+            HideAll(missiles);
             ping.gameObject.SetActive(false);
             resetOn=0;
             kick=localDash=shotTime=bump=0;
@@ -222,6 +224,11 @@ namespace Ac.Remix
         void OnEffect(Effect e)
         {
             audioRig.Emit(e,session.Slot);
+            if(e.Kind==Fx.Snort) {
+                if(e.Amount==4) LaunchGlob(e);
+                if(e.Amount==2) for(int j=0;j<23;++j)
+                    Particle(XZ(e.At,1.12f)+Radius(360f*j/23,1.5f),Radius(360f*j/23,9)+V.up*3,Trail.Spark);
+            }
             if(e.Kind==Fx.Ability) {
                 if(e.Slot==session.Slot) ui.PulseCore(e.Amount,e.Flags==3);
                 if(e.Amount!=0 && e.Flags!=3) {
@@ -425,18 +432,7 @@ namespace Ac.Remix
                 if(!other.Online || session.Slot==i) {buddy.Hide();continue;}
                 buddy.Pose(other,dt,Clock);
             }
-            for (int i=0;i<danger.Length;++i)
-            {
-                if(i>=s.Count){if(danger[i]) danger[i].gameObject.SetActive(false); continue;}
-                var h=s.Threats[i];
-                if(!danger[i]) danger[i]=Put(arenaRoot,Cached("Impact",a=>{
-                    a.Ring(V.zero,1,.074f,Lit(Red)); a.Ring(V.up*.004f,.9f,.047f,Lit(Gold),18,true);
-                }),default,false);
-                danger[i].gameObject.SetActive(true);
-                danger[i].position=XZ(h.At,.053f);
-                danger[i].localScale=V.one*h.Radius;
-                danger[i].rotation=Quaternion.Euler(0,Clock*108,0);
-            }
+            DrawWarnings(s);
             ping.gameObject.SetActive(s.PingTime>0);
             if(s.PingTime>0) { ping.position=XZ(s.Ping); ping.rotation=Quaternion.Euler(0,Clock*90,0); }
             for(int i=0;i<pops.Length;i++)

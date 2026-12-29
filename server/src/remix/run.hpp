@@ -12,7 +12,7 @@ enum class Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless };
 enum class Goal { Cull, Captain, Hold, Escort, Evac, King };
 enum class Phase { Lobby, Loading, Fight, Draft, Vote, Result, Opening };
 enum class Result { None, Victory, Defeat, Time, Lost, Evacuated };
-enum class Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister, Swing, Deflect, Stagger, Ability };
+enum class Fx { Shot, Damage, Dodge, Roar, Hit, Heal, Ping, Charge, Crash, Tool, Hazard, Pickup, Pulse, Shatter, Canister, Swing, Deflect, Stagger, Ability, Snort, Split };
 struct Event {
   Tick id = 0, tick = 0;
   Fx kind{};
@@ -194,6 +194,9 @@ struct Run {
   void spawn(Breed breed, Vec position);
   void enemies();
   void attack(Sheep& sheep, int target);
+  bool pigAttack(Sheep& s, int slot, bool clear);
+  bool roomForAttack(bool ranged) const;
+  Breed pickEnemy(int roll) const;
   void hazardsStep();
   void mechanisms();
   void carnival();

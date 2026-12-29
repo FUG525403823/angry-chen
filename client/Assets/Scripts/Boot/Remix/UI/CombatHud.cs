@@ -186,7 +186,7 @@ namespace Ac.Remix
             float closest=8f;
             for(int i=0;i<herd.Count;i++) {
                 var row=herd.Rows[i];
-                if((row.Breed!=Breed.Boss && row.Breed!=Breed.Ram) || (row.Flags&64)!=0 ||
+                if((row.Breed!=Breed.Boss && row.Breed!=Breed.Ram && row.Breed!=Breed.Copper) || (row.Flags&64)!=0 ||
                    (row.Intent!=Intent.Windup && row.Intent!=Intent.Rush)) continue;
                 V gap=game.Feet-XZ(row.At);
                 V local=Quaternion.Euler(0,-row.Yaw,0)*gap;

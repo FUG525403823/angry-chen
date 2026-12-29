@@ -21,7 +21,7 @@ struct History {
     return past(now, seen, fallback).at;
   }
 };
-enum class Breed { Wool, Ram, Runner, Tank, Spitter, Boss };
+enum class Breed { Wool, Ram, Runner, Tank, Spitter, Boss, Copper, Silver, Gold, Platinum, Palladium, Iridium };
 enum class Intent { Chase, Windup, Rush, Dizzy, Cast, Leap };
 struct WeakPart {
   Vec at{};
@@ -49,9 +49,17 @@ struct Sheep {
   bool shielded = false, escort = false;
   Barrier barrier{};
   int exposed = 0;
+  Vec landing{};
+  int rally = 0, volley = 0, skill = 0;
   int bounce = 0, contacts = 0, chargeTarget = -1;
   Intent state = Intent::Chase;
   History history{};
+  bool pig() const { return breed >= Breed::Copper; }
+  const PigSpec& pigSpec() const { return kPigs[static_cast<int>(breed)-static_cast<int>(Breed::Copper)]; }
+  bool charger() const { return breed==Breed::Ram || breed==Breed::Copper || breed==Breed::Boss; }
+  float lift() const {
+    return state==Intent::Leap ? std::sin(static_cast<float>(timer)*kRad*6.f)*2.15f : 0.f;
+  }
   bool boss() const { return breed == Breed::Boss; }
   float centerY() const { return boss()?kBossShapes[bossId].center:radius * 1.15f; }
 };
