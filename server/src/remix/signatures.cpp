@@ -13,6 +13,32 @@ Vec coupon(const Arena& field,Vec at,float yaw) {
   }
   return at;
 }
+// Place the emitter on an open approach to the target. A remote spawn
+// behind two rows of crates may not have a single visible ray.
+Vec moon(const Arena& field,Vec at,float yaw) {
+  for(float d:{8.5f,6.25f,4.f,2.5f}) for(float offset:{-19.f,19.f,0.f,-60.f,60.f,90.f,-90.f,180.f}) {
+    const Vec dir=forward(yaw+offset);
+    if(field.free(at+dir*d,1.3f) && field.trace(at,dir,d,1.1f)>=d)
+      return at+dir*d;
+  }
+  return at;
+}
+// Keep a readable approach in first person. For magnets, check both
+// poles as well as the midpoint before accepting an orientation.
+Vec projectField(const Arena& field,Vec at,float& yaw,float distance,bool pair) {
+  const auto visible=[&](Vec p) {
+    const Vec line=p-at;
+    return field.free(p,.87f) && field.trace(at,line.unit(),line.len(),.75f)>=line.len();
+  };
+  for(float scale:{1.f,.75f,.5f}) for(float angle:{0.f,20.f,-20.f,47.f,-47.f,90.f,-90.f,180.f}) {
+    const Vec dir=forward(yaw+angle), p=at+dir*(distance*scale);
+    if(!visible(p)) continue;
+    if(pair && (!visible(p+dir.right()*4.5f) || !visible(p-dir.right()*4.5f))) continue;
+    yaw=std::remainder(yaw+angle,360.f);
+    return p;
+  }
+  return at;
+}
 } // namespace
 
 // Use the centre ray of the actual sight, even for hip fire. Rewind to
@@ -80,13 +106,16 @@ void Run::startSignature(Sheep& boss,int target) {
       break;
     case 5:
       // Offset the starting ray so a stationary player sees it approach.
-      cast.center=boss.at;
-      cast.yaw=(hero.at-boss.at).yaw()-65.f;
+      cast.center=moon(arena(),hero.at,cast.yaw);
+      cast.yaw=std::remainder((hero.at-cast.center).yaw()-65.f,360.f);
       break;
     case 7: cast.goal=(cast.fierce?420:330)*people(true); break;
     case 8:
       for(int i=0;i<4;++i) cast.points[i]=players[i].body.at;
       break;
+    case 9: cast.center=projectField(arena(),hero.at,cast.yaw,5.8f,true); break;
+    case 10: cast.center=projectField(arena(),hero.at,cast.yaw,6.15f,false); break;
+    case 11: case 14: cast.center=projectField(arena(),hero.at,cast.yaw,2.65f,false); break;
     default: break;
   }
 }
@@ -107,7 +136,7 @@ void Run::signatureStep() {
     if(cast.wait>0 && --cast.wait>0) return;
     const int target=nearest(boss->at);
     if(target<0) return;
-    if((id==0 || id==5 || id==7) && (players[target].body.at-boss->at).len()>25.f && elapsed<6*kHz)
+    if((id==0 || id==7) && (players[target].body.at-boss->at).len()>25.f && elapsed<6*kHz)
       return;
     startSignature(*boss,target);
   } else if(++cast.age>kCastTimes[id].length()) {

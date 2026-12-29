@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x49fecf67u;
+    public const uint Content = 0x231e5efau;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -159,11 +159,11 @@ internal static class Data {
         new CastTime("熔潮回涌", "穿过火环", "熔岩从中心向外涌出，再从外缘折返。可闪避穿过两道火线。", 0xff8434, 54, 92, 2),
         new CastTime("限时抢购", "取金券", "冲进任意金券圈补 12 点护盾。倒计时结束时，没拿到券的人会受伤。", 0xffd347, 0, 220, 1),
         new CastTime("超级弹珠", "避开弹道", "发光弹珠在方框内反弹。看准前方的虚线，穿过两颗球之间的空隙。", 0xfc75f7, 55, 235, 1),
-        new CastTime("月蚀光刃", "绕到背面", "光刃绕月核旋转，半血后变为双刃。躲在掩体后，或跟随光刃移动。", 0xa993ff, 63, 215, 1),
+        new CastTime("月蚀光刃", "借掩体", "光刃环绕月核扫过，半血后变为双刃。躲在掩体后，或跟随光刃移动。", 0xa993ff, 63, 215, 1),
         new CastTime("银牙合剪", "穿过缺口", "两柄巨镰从左右相向剪过。沿青色缺口移动，留意第二次交叉。", 0xade6ff, 33, 91, 2),
         new CastTime("金冠敕令", "集火破冠", "在皇冠充满前合力攻击猪王或护盾。打断可让它眩晕，否则全队受冲击。", 0xffc435, 0, 205, 1),
         new CastTime("炉心过载", "持续移动", "停驻会让脚下过热喷火。持续移动可以降温，别在原地开镜太久。", 0xff6743, 18, 287, 1),
-        new CastTime("双极反转", "远离吸极", "蓝极吸入，红极推开。蓝极放电后两极互换，横向闪避可摆脱吸引。", 0x59e4ff, 22, 100, 2),
+        new CastTime("双极反转", "远离蓝极", "蓝色负极吸入，红色正极推开。蓝极放电后两极互换，横向闪避可摆脱吸引。", 0x59e4ff, 22, 100, 2),
         new CastTime("碎镜星阵", "躲开镜线", "五面棱镜依次接通，外框、五角星和交叉线轮流闪光。离开亮线。", 0x74f4ed, 20, 72, 3),
         new CastTime("星轨坍缩", "星落离心", "星体沿轨道向中心盘旋。绕过星体，最后一步远离中心的坠落区。", 0x69ccff, 51, 208, 1),
         new CastTime("木头人", "红灯停步", "绿灯可移动，红灯亮起时停步。奔跑或闪避会惊动地下的巨口。", 0xffab43, 28, 118, 2),

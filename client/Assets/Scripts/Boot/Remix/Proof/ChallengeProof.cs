@@ -44,8 +44,23 @@ namespace Ac.Remix
                     if(p.Bound<207) Capture("bound");
                 }
             } else {
-                pose.Pitch=s.BossId==5 || s.BossId==7 || s.BossId==8 || s.BossId==12?-2:-22;
-                if(s.BossId==7 && a.Age>40) pose.Held=Held.Automatic;
+                pose.Pitch=s.BossId==5 || s.BossId==7 || s.BossId==12?-2:
+                    s.BossId==4 || s.BossId==3 || s.BossId==9 || s.BossId==10?-13:s.BossId==8?-28:-22;
+                if(s.BossId==12 && a.Age>0 && a.Beat(12)==0 && a.Time(12)>Signature.Strike(12)+3) {
+                    pose.X=1;
+                    pose.Pitch=-18;
+                }
+                if(s.BossId==7) {
+                    for(int i=0;i<session.Herd.Count;i++) {
+                        var b=session.Herd.Rows[i];
+                        if(b.Breed!=Breed.Boss) continue;
+                        V dir=XZ(b.At)-XZ(p.At);
+                        pose.Yaw=Mathf.Atan2(dir.x,dir.z)*Mathf.Rad2Deg-s.RecoilYaw;
+                        pose.Pitch=Mathf.Atan2(.36f,dir.magnitude)*Mathf.Rad2Deg-s.RecoilPitch;
+                        break;
+                    }
+                    if(a.Age>40 && !a.Broken) pose.Held=Held.Automatic|Held.Aim;
+                }
             }
             if(a.Age>0) {
                 if(lastCast==0) Debug.Log("[proof] cast="+s.BossId+" age="+a.Age+" length="+spec.Length);
@@ -53,6 +68,13 @@ namespace Ac.Remix
                 if(a.Age>16) Capture("tell");
                 if(a.Age>spec.Lead+spec.Beat*.4f) Capture("signature");
                 if(a.Age>spec.Lead+spec.Beat*.86f) Capture("impact");
+                int impact=Signature.Strike(s.BossId);
+                if(impact>=0 && a.Time(s.BossId)>=impact) Capture("strike");
+                if(a.Marked(session.Slot)) Capture("marked");
+                if(s.BossId==12 && a.Beat(12)==1 && a.Time(12)>=Signature.Strike(12)) Capture("still");
+                if(s.BossId==13 && a.Beat(13)==2 && a.Time(13)>=Signature.Strike(13)) Capture("grid");
+                if(s.BossId==5 && a.Time(5)>=27) Capture("sweep");
+                if(a.Broken) Capture("broken");
                 if(a.Beat(s.BossId)>0 && a.Time(s.BossId)>spec.Beat*.35f) Capture("return");
             }
             if(s.Elapsed>30*Data.Hz) { Debug.LogError("[proof] missing cast");Application.Quit(4); }

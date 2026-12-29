@@ -80,7 +80,8 @@ void Run::attack(Sheep& s, int slot) {
   // already advertised charge first so its warning never lies.
   if (big && cast.age && s.state==Intent::Chase &&
       ((s.bossId==0 && cast.age<=kGazeTicks+40 && distance<22) ||
-       (s.bossId==7 && !cast.broken && distance<22))) {
+       (s.bossId==7 && !cast.broken && (distance<22 ||
+          arena().trace(s.at,to.unit(),distance,1.55f)>=distance)))) {
     if(distance>.05f) s.heading=to.unit();
     return;
   }

@@ -324,6 +324,7 @@ namespace Ac.Remix
         void OnDestroy() {
             StopHelper(); Close(); audioRig?.Dispose(); scenery?.Dispose(); DropPhotos();
             weapon?.Dispose();
+            signature?.Dispose();
             foreach(var ally in allies) ally?.Dispose();
             BladeStroke.Release(); Art.ClearCache();
         }

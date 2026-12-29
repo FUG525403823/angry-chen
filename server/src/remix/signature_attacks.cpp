@@ -23,10 +23,11 @@ void Run::resolveSignature(Sheep& boss) {
     case 2: a.span=2.6f+10.8f*(beat?1.f-u:u);break;
     case 4: {
       const float t=std::max(tick,0)*(1.f/kHz);
-      const Vec offsets[]={{bounce(-6.f+t*8.5f),bounce(-5.f+t*6.8f)},
-                         {bounce(5.f-t*6.1f),bounce(-6.f+t*8.1f)},
-                         {bounce(-6.f+t*7.6f),bounce(5.f-t*6.6f)}};
-      for(int j=0;j<3;++j) a.points[j]=a.center+offsets[j];
+      const Vec offsets[]={{bounce(-4.6f+t*7.25f),bounce(6.15f-t*8.9f)},
+                         {bounce(4.65f-t*6.1f),bounce(6.36f-t*7.3f)},
+                         {bounce(-6.f+t*7.6f),bounce(-5.f+t*6.6f)}};
+      const Vec axis=forward(a.yaw);
+      for(int j=0;j<3;++j) a.points[j]=a.center+axis.right()*offsets[j].x+axis*offsets[j].z;
       break;
     }
     case 5: {
@@ -93,7 +94,7 @@ void Run::resolveSignature(Sheep& boss) {
       case 3: { // Tickets stay available to the rest of the squad.
         if((a.mask&bit) || tick>period-10) break;
         for(int j=0;j<4;++j) {
-          if(!players[j].present || (a.points[j]-f.at).len()>1.35f) continue;
+          if(!players[j].present || !players[j].online || (a.points[j]-f.at).len()>1.35f) continue;
           a.mask|=bit;
           f.shield=std::min(100,f.shield+12);
           event(Fx::Pickup,i,f.at,{},12,4);
@@ -116,7 +117,11 @@ void Run::resolveSignature(Sheep& boss) {
       case 5: {
         const bool lit=d>1.3f && (z>=0?z<a.span:hot && -z<a.points[0].x);
         mark(lit && std::abs(x)<2);
-        if(lit && std::abs(x)<.72f) strike(18,a.center,z>0?1:2);
+        const int blade=z>=0?1:2;
+        if(tick>=0 && lit && std::abs(x)<.72f && !(a.struck[i]&blade)) {
+          a.struck[i]|=blade;
+          wound(i,18,a.center,gap.unit()*6.f);
+        }
         break;
       }
       case 6: {

@@ -10,6 +10,7 @@ namespace Ac.Remix
     {
         Sample pose;
         Armory weapon;
+        SignatureView signature;
         readonly Squad[] allies = new Squad[4];
         readonly Transform[] danger = new Transform[28];
         readonly Dictionary<int,Flock> sheep = new Dictionary<int,Flock>();
@@ -43,6 +44,7 @@ namespace Ac.Remix
             for(int i=0;i<pool.Length;i++) pool[i]=new Stack<Flock>();
             for(int i=0;i<4;i++) allies[i]=new Squad(arenaRoot,i);
             weapon=new Armory(view.transform,arenaRoot,audioRig);
+            signature=new SignatureView(arenaRoot,audioRig);
             ping=Put(arenaRoot,Cached("Ping",a=>{
                 a.Ring(V.up*.05f,1,.11f,Lit(Mint),24,true);
                 a.Tube(V.up*1.83f,V.up*1.27f,.25f,0,Lit(Mint),4);
@@ -53,6 +55,7 @@ namespace Ac.Remix
         void ResetView()
         {
             weapon.Reset();
+            signature.Reset();
             supplyUntil=0;
             arenaRoot.gameObject.SetActive(false);
             // Pool between waves as well as between spawns. A new boss type
@@ -472,6 +475,17 @@ namespace Ac.Remix
                 buddy.Pose(other,dt,Clock);
             }
             DrawWarnings(s);
+            V caster=XZ(s.Cast.Center);
+            if(s.Cast.Age>0) {
+                var h=session.Herd;
+                for(int i=0;i<h.Count;i++) {
+                    var b=h.Rows[i];
+                    if(b.Breed!=Breed.Boss || !sheep.TryGetValue(b.Id,out var model)) continue;
+                    caster=model.Root.position;
+                    break;
+                }
+            }
+            signature.Draw(session,view.transform,caster,dt);
             ping.gameObject.SetActive(s.PingTime>0);
             if(s.PingTime>0) { ping.position=XZ(s.Ping); ping.rotation=Quaternion.Euler(0,Clock*90,0); }
             for(int i=0;i<pops.Length;i++)

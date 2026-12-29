@@ -11,7 +11,7 @@ namespace Ac.Remix
     {
         const int Rate=24000;
         readonly AudioSource[] voices=new AudioSource[28];
-        readonly AudioClip[] clips=new AudioClip[31];
+        readonly AudioClip[] clips=new AudioClip[45];
         readonly System.Random noise=new System.Random(47421);
         int voice;
         readonly float[] levels=new float[28];
@@ -113,7 +113,7 @@ namespace Ac.Remix
                         v=(low+Wave((id==13?290:196)*t)*.48+hiss*.28)*Math.Exp(-44*t);
                         if(t>contact) v+=(Wave(1670*tail)*.22+hiss*.59+low)*Math.Exp(-68*tail);
                         break;
-                    default: v=(Wave(345*t+600*t*t)+low*.46)*Math.Exp(-6*t); break;
+                    default: v=id>=31?CastNoise(id,t,q,hiss,low):(Wave(345*t+600*t*t)+low*.46)*Math.Exp(-6*t); break;
                 }
                 samples[i]=(float)(Math.Tanh(v)*.71*Math.Min(1,t*1300)*Math.Min(1,(length-t)*100));
             }

@@ -42,6 +42,7 @@ namespace Ac.Remix
         GazeRing sightRing;
         Text castTitle,castAdvice,castTime;
         Emblem castSign;
+        Emblem safeDirection;
         void BossPlate(State s)
         {
             var style=Data.Casts[s.BossId];
@@ -74,6 +75,37 @@ namespace Ac.Remix
             sightRing=Rect(page,"Gaze",0,0,99,99).gameObject.AddComponent<GazeRing>();
             sightRing.raycastTarget=false;
             sightRing.gameObject.SetActive(false);
+            safeDirection=Mark(page,Icon.Down,0,0,34,Aqua);
+            var shade=safeDirection.gameObject.AddComponent<Shadow>();
+            shade.effectColor=Dark; shade.effectDistance=new Vector2(1,-2);
+            safeDirection.gameObject.SetActive(false);
+        }
+
+        // A gap can swap to the far side of the camera. A short-lived
+        // chevron points along the actual movement axis, even when scoped.
+        void Direction(RemixGame game,Signature a,int id) {
+            Vector3 dir=default;
+            var link=game.Link;
+            if(a.Age>0 && !a.Broken && link.Me.Hp>0) {
+                if(id==6) {
+                    var axis=Radius(a.Yaw,1);
+                    float gate=a.Beat(id)==0?2.4f:-2.4f;
+                    float offset=gate-Vector3.Dot(game.Feet-XZ(a.Center),axis);
+                    if(Mathf.Abs(offset)>(a.Fierce?1.28f:1.72f)) dir=axis*offset;
+                } else if(id==3 && !a.Marked(link.Slot) && a.Time(id)<Signature.Strike(id))
+                    dir=XZ(a.Points[link.Slot])-game.Feet;
+                else if(id==14 && a.Marked(link.Slot) && a.Time(id)<Signature.Strike(id)) {
+                    dir=game.Feet-XZ(a.Center);
+                    if(dir.sqrMagnitude<.12f) dir=Radius(game.Pose.Yaw+180,1);
+                }
+            }
+            bool show=dir.sqrMagnitude>.0025f;
+            if(show!=safeDirection.gameObject.activeSelf) safeDirection.gameObject.SetActive(show);
+            if(!show) return;
+            float angle=Mathf.Atan2(dir.x,dir.z)-game.Pose.Yaw*Mathf.Deg2Rad;
+            var rt=safeDirection.rectTransform;
+            rt.anchoredPosition=new Vector2(Mathf.Sin(angle)*148,Mathf.Cos(angle)*123);
+            rt.localRotation=Quaternion.Euler(0,0,180-angle*Mathf.Rad2Deg);
         }
 
         void RefreshSignature(RemixGame game)
@@ -83,6 +115,7 @@ namespace Ac.Remix
             var a=s.Cast;
             var p=link.Me;
             int id=s.BossId;
+            Direction(game,a,id);
             bool bound=p.Bound>0;
             bool tracking=a.Age>0 && id==0 && a.Gauge>0 && !bound && p.Hp>0;
             if(sightRing.gameObject.activeSelf!=tracking) sightRing.gameObject.SetActive(tracking);

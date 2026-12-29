@@ -11,7 +11,7 @@ internal static class RoomTest
     static double Now => Time.Elapsed.TotalSeconds;
     static Session[] team = new Session[4];
     static int shots, hits;
-    static void Until(Func<bool> done, double seconds = 5)
+    static void Until(Func<bool> done, double seconds = 5, Func<Session,Sample> drive = null)
     {
         double end = Now + seconds;
         while (!done())
@@ -23,10 +23,77 @@ internal static class RoomTest
                 s.Poll(Now);
                 if(s.State.Phase==Phase.Opening && s.Me.Choice<0 && !s.Pending) s.Press(Op.Pick,default,s.Slot);
                 if (s.Error != null) throw new Exception(s.Error);
-                s.Send(Now, new Sample { Z = 0, Held = Held.Aim });
+                s.Send(Now, drive==null?new Sample { Z = 0, Held = Held.Aim }:drive(s));
             }
             Thread.Sleep(3);
         }
+    }
+    static void VerifyGaze(IPEndPoint endpoint, OnlineServer online)
+    {
+        foreach(var s in team) s?.Dispose();
+        team=new Session[4];
+        var end=new int[4];
+        var peak=new int[4];
+        var frozen=new Point[4];
+        var observed=new bool[4];
+        var released=new bool[4];
+        bool reset=false;
+        for(int i=0;i<team.Length;i++) {
+            var s=team[i]=new Session(endpoint,"Gaze "+i,i==0?0:team[0].Code,Mode.Challenge,0,1,Now,online,0);
+            Until(()=>s.Connected);
+            if(s.Slot!=i) throw new Exception("gaze slot");
+        }
+        foreach(var s in team) s.Press(Op.Ready,default,1);
+        Until(()=>Array.TrueForAll(team,s=>s.State.Phase==Phase.Loading));
+        foreach(var s in team) s.Press(Op.Loaded,default);
+        Sample Drive(Session s) {
+            var state=s.State;
+            if(state.Phase!=Phase.Fight || s.Herd.Count==0) return default;
+            int i=s.Slot;
+            var a=state.Cast;
+            var p=s.Me;
+            var pose=new Sample { Held=i==2?Held.Aim:0 };
+            if(a.Age==0 && end[i]==0 && state.Elapsed<6*Data.Hz) pose.Z=1;
+            for(int j=0;j<s.Herd.Count;j++) {
+                var b=s.Herd.Rows[j];
+                if(b.Breed!=Breed.Boss) continue;
+                pose.Yaw=(float)(Math.Atan2(b.At.X-p.At.X,b.At.Z-p.At.Z)*180/Math.PI);
+                break;
+            }
+            if(i==3 || i==0 && a.Age>=62) pose.Yaw+=105;
+            if(a.Age>0) {
+                peak[i]=Math.Max(peak[i],a.Gauge);
+                if(i==0 && a.Age>85 && a.Gauge==0 && peak[i]>15) reset=true;
+            }
+            if(state.Players[0].Bound!=0 || state.Players[3].Bound!=0)
+                throw new Exception("bound after looking away");
+            if(state.Players[1].Bound>0 && state.Players[2].Bound>0) observed[i]=true;
+            if(p.Bound>0) {
+                if(a.Age>0 && a.Age<=Data.GazeTicks) throw new Exception("early gaze lock");
+                if(end[i]==0) {
+                    end[i]=state.Elapsed+p.Bound;
+                    frozen[i]=p.At;
+                    s.Press(Op.Dash,new Sample{X=1});
+                    s.Press(Op.Fire,pose);
+                }
+                pose.X=1;
+                if(p.Dash!=0 || Math.Abs(frozen[i].X-p.At.X)>.01 || Math.Abs(frozen[i].Z-p.At.Z)>.01 ||
+                   state.Elapsed+p.Bound!=end[i]) throw new Exception("bound position or expiry");
+            } else if(end[i]>0) {
+                if(state.Elapsed<end[i]) throw new Exception("premature release");
+                pose.X=1;
+                if(p.Shots==1 && Math.Abs(frozen[i].X-p.At.X)>.12f) released[i]=true;
+            }
+            return pose;
+        }
+        try {
+            Until(()=>released[1] && released[2],19,Drive);
+        } finally {
+            Console.WriteLine("Gaze peaks="+string.Join(",",peak)+" expiry="+string.Join(",",end));
+        }
+        if(!reset || peak[3]!=0 || !Array.TrueForAll(observed,v=>v))
+            throw new Exception("independent sights or remote bind replication");
+        Console.WriteLine("REMIX gaze PASS four peers, independent break, hip/ADS, shared bind state, fire and release");
     }
     static void VerifySecondRoom(IPEndPoint endpoint, OnlineServer online)
     {
@@ -291,6 +358,7 @@ internal static class RoomTest
             Console.WriteLine("REMIX UDP PASS 4 players, loadouts, map ack, " + shots + " shots, " + hits + " hits, dash, reconnect and host migration");
             VerifySecondRoom(endpoint, online);
             if (timeoutTest) VerifyHostTimeout(endpoint, online);
+            VerifyGaze(endpoint, online);
         }
         catch (Exception ex)
         {
