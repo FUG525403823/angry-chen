@@ -27,7 +27,7 @@ node tools/v3/release.mjs quick $release $installed
 
 3.4.0 正式版的更新器在同一次确认内最多尝试下载五次安装包，直连与 GitHub 公开附件 API 交替使用。连接中断后按已写入的字节数请求余下部分，核对起止位置和签名清单中的总长度。服务器忽略范围并返回完整包时，从零开始重下。清单始终从头读取，取消或退出后不保留半包。最终大小、哈希和安装目录校验不变。旧版更新器需先完成一次升级才具有此能力。
 
-独立预览包保持 `player` 目录名。3.4.0 独立预览首次运行会从正式版档案或备份导入进度，写入游戏数据目录下的 `preview-3.4.0/career-v1.json`。后续不与正式档案同步。画面、音量和按键沿用本机设置。
+独立预览包保持 `player` 目录名。3.5.0 独立预览首次运行会从正式版档案或备份导入进度，写入游戏数据目录下的 `preview-3.5.0/career-v1.json`。后续不与正式档案同步。画面、音量和按键沿用本机设置。
 
 主菜单、ESC 和结算的「意见反馈」打开[公开 Issues](https://github.com/FUG525403823/angry-chen/issues) 的新建页。浏览器负责登录和提交。反馈类别是标题前缀，维护者可按标题检索并回复。草稿只使用游戏版本和内置地图、角色、难度名称。游戏不会读取日志、上传附件、提交 Issue 或携带令牌。
 
@@ -53,24 +53,25 @@ node tools/v3/release.mjs quick $release $installed
 
 第一条命令通过临时测试密钥验证签名、篡改、目录穿越、损坏及回滚，CI 无需访问发布密钥。最后一条命令用真正的发行签名和安装包，在全新隔离目录先模拟启动失败，再执行成功升级并启动 Windows 播放器。验收会暂存并恢复 Windows 显示首选项。
 
-## 3.4.0 正式构建与验收
+## 3.5.0 正式构建与验收
 
 请使用有签名身份的构建机，保留原账户及密钥。以下示例沿用[构建环境](../../README.md#从源码构建)，另需 Pillow、Python cryptography 和 Inno Setup 6.7。将 `$previous` 指向上次打包后保留的目录，里面有 installed.json 和对应的游戏文件。输出目录每次换新。
 
 ```powershell
-$name = 'release340a'
+$name = 'release350a'
 $package = "build/v3/packages/$name"
-$checks = "E:/dev/angry-chen/3.4.0/checks340a"
+$checks = "E:/dev/angry-chen/3.5.0/checks350a"
 $installerBuild = "build/v3/installer/$name"
-$acceptance = 'E:/dev/angry-chen/3.4.0/release340a'
+$acceptance = 'E:/dev/angry-chen/3.5.0/release350a'
 $release = "$acceptance/signed"
 $compiler = 'build/v3/installer-tools/inno673/tools/ISCC.exe'
-$previous = 'build/v3/installer/release320b'
-$releaseNotes = 'docs/v3/release-3.4.0.md'
+$previous = 'build/v3/installer/release340a'
+$releaseNotes = 'docs/v3/release-3.5.0.md'
 
 ./tools/v3/build.ps1 -Run $name -Release
 ./tools/v3/tests/player.ps1 -Player "$package/player" -Output "$checks/menus" -Case Menus -Silent
 ./tools/v3/tests/player.ps1 -Player "$package/player" -Output "$checks/shop" -Case Shop -Silent
+./tools/v3/tests/player.ps1 -Player "$package/player" -Output "$checks/gaze" -Case Signature -Boss 0 -Difficulty 1 -Silent
 python -X utf8 -B tools/v3/tests/loopback.py "$package/player" "$checks/duo" --players 2 --map 5 --shop
 python -X utf8 -B tools/v3/installer/build.py --package $package --screens $checks --compiler $compiler --output $installerBuild
 ./tools/v3/installer/accept.ps1 -Build $installerBuild -Output $acceptance -Previous $previous
@@ -106,7 +107,7 @@ node tools/v3/release.mjs quick $release $installed
 确认正式附件可用后，使用先前记录的 `$transport` 确认临时分支仍是同一提交，再清理临时引用。源码标签和 Releases 附件保留。
 
 ```powershell
-$ref = 'refs/heads/release-assets/v3.4.0'
+$ref = 'refs/heads/release-assets/v3.5.0'
 git push "--force-with-lease=${ref}:$transport" origin ":${ref}"
-git ls-remote origin refs/heads/main refs/tags/v3.4.0 $ref
+git ls-remote origin refs/heads/main refs/tags/v3.5.0 $ref
 ```

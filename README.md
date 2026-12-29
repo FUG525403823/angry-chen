@@ -4,7 +4,11 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 
 [试玩与操作](docs/v3/play.md) · [重制路线与阶段记录](docs/v3/README.md) · [验收索引](docs/evidence/README.md) · [组队与连续对局检查](docs/evidence/v3-party.md) · [开发文档](docs/README.md)
 
-## 3.4.0 金属猪王与蚯蚯人
+## 3.5.0 发呆大赛
+
+羊春问界睁开金眼，**连续瞄准超过 3 秒就会被禁锢 5 秒**。开镜和腰射都算，移开准星即可重新计时。队友各算各的，被锁住也能转身开火。
+
+十五位首领各有一招新技能。踩着鼓点换格、合力打碎金冠，或是打断机械蚯蚯人让整张电网短路。首领血条下方显示本次招式和倒计时，完整应对方法收在「档案 → 首领」。战斗界面已精简，检视仍用 V。
 
 「单人开战」或联机房间的「关卡与难度」里选 **首领挑战**，从六位问界首领、六位金属猪王和三种蚯蚯人中挑一位。可以旋转模型、选难度，和队友一起在 150 秒内挑战它。系统会选好主场，每场只出现首领和它召来的护卫。
 
@@ -16,7 +20,7 @@ Windows 64 位第一人称合作射击，支持离线单人和 2–4 人在线�
 
 ## 开战
 
-在 [GitHub 正式版](https://github.com/FUG525403823/angry-chen/releases/latest) 下载 **AngryChen-Setup.exe**。3.1.0 和 3.2.0 正式版玩家可在主菜单点「检查更新」，确认后自动安装并重启。3.0.3 玩家请先退出游戏，再选择原目录覆盖安装一次。联机前请全队更新到 3.4.0。断网时仍可玩单人。
+在 [GitHub 正式版](https://github.com/FUG525403823/angry-chen/releases/latest) 下载 **AngryChen-Setup.exe**。3.1.0 起的正式版玩家可在主菜单点「检查更新」，确认后自动安装并重启。3.0.3 玩家请先退出游戏，再选择原目录覆盖安装一次。联机前请全队更新到 3.5.0。断网时仍可玩单人。
 
 主菜单、暂停和结算的「意见反馈」会打开浏览器。请先确认草稿中的版本、地图、角色和难度，登录 GitHub 后提交。请勿在[公开反馈区](https://github.com/FUG525403823/angry-chen/issues)填写昵称、房码、IP、个人路径或完整日志。
 
@@ -87,7 +91,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -Run 
 | 客户端预测与快照 | `./tools/p0-ci-offline-client.ps1` |
 | 联机流程 | 使用下方的游戏目录执行 `./tools/v3/tests/smoke.ps1 -Server "$player/ac_server.exe"` |
 | 商城 | `player.ps1 -Case Shop -Silent` 验证购买、切换、道具和结算，`party.ps1 -MixedRoles -Shop -Reconnect` 验证队友装备和重连 |
-| 外观和手感 | 按改动选一个播放器场景，`Field` 进入指定地图短战，`Bosses` 逐角度取景，`Inspect` 按角色录制检视 |
+| 外观和手感 | 按改动选一个播放器场景，`Field` 进入指定地图短战，`Bosses` 逐角度取景，`Signature -Boss 0` 检查发呆与禁锢，`Inspect` 按角色录制检视 |
 | 战斗性能 | 仅在性能有变化时用 `FrameTime`，默认采样 20 秒 |
 
 例如在 Windows 上查看扩建后的游乐园，挑战牧场的蚯蚯人，或让四个本地窗口同房并断线重连。按需选用，检查完及时删除临时截图和录像。
