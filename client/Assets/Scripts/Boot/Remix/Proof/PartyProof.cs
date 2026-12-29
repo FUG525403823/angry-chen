@@ -52,6 +52,7 @@ namespace Ac.Remix
                 Debug.LogError("[proof] missing public server configuration");Application.Quit(4);return;
             }
             partyProof=true;
+            partyShop=Arg("-proofPartyShop")=="1";
             circuit=Arg("-proofCircuit")=="1";
             if(int.TryParse(Arg("-proofSize"),out int size)) partySize=Mathf.Clamp(size,2,4);
             Online=online;
@@ -153,6 +154,7 @@ namespace Ac.Remix
             }
             if(session==null || !session.Connected || session.Resuming) return true;
             var s=session.State;
+            if(partyShop && ReviewPartyShop(s)) return true;
             if(page==Page.Lobby || page==Page.Select) return SelectForParty(s);
             if(leaveHost && s.Phase==Phase.Fight && s.Run==1 && s.Played>=200) {
                 if(session.Slot==0) {
@@ -170,7 +172,8 @@ namespace Ac.Remix
                 if(session.Slot!=heldSeat || session.Code!=heldCode || session.LocalPort==oldPort ||
                     s.Instance!=beforeDrop+(Mode==Mode.Tour?1:0) || s.Map!=scenery.Map || prepared!=s.Instance ||
                     session.Me.Primary!=heldSeat ||
-                    resetOn!=s.Instance || session.Reconnections!=1) {
+                    resetOn!=s.Instance || session.Reconnections!=1 ||
+                    partyShop && (session.Me.Kit.Packed!=Record.Kit.Packed || s.GadgetUses!=Data.GadgetUses-1)) {
                     Debug.LogError("[proof] did not rejoin new scene"); Application.Quit(4);return true;
                 }
                 dropVerified=true;

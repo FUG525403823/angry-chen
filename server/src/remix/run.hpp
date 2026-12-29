@@ -47,6 +47,9 @@ struct Member {
   std::uint32_t cards = 0;
   int contract = 0, mods = 0, relics = 0, lastRelic = -1, bonus = 0;
   int role = 0, skin = 0, title = 0, weakKills = 0, breaks = 0;
+  // Bits 0–1 suit, 2–4 upgraded slots, 5–6 gadget. Zero keeps the original loadout.
+  int kit = 0, gadgetUses = 0, gadgetLock = 0;
+  int gadget() const { return kit >> 5; }
   bool carrying = false, justFailed = false;
   std::array<int,2> stationLock{};
   bool endured = false;
@@ -167,6 +170,7 @@ struct Run {
   void frost(int slot, Vec at);
   void shelter(int slot, bool emergency);
   void useTool(int slot);
+  void useGadget(int slot);
   void ram(int slot);
   bool deflect(int slot, Sheep& s);
   void failParry(int slot);

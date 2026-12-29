@@ -2,7 +2,9 @@
 
 ## 玩家端
 
-3.0.3 需要最后一次手动覆盖安装。3.1.0 的主菜单会异步启动同目录的 ac_update.exe。检查只访问项目 [GitHub Releases](https://github.com/FUG525403823/angry-chen/releases) 的 latest/download/angry-chen.manifest。下载超时、没有可用版本或验证失败时，玩家仍可离线游戏。
+3.1.0 起主菜单会异步启动同目录的 ac_update.exe，检查项目 [GitHub Releases](https://github.com/FUG525403823/angry-chen/releases) 的 latest/download/angry-chen.manifest。3.2.0 起，常规地址连接失败且尚未写入数据时，更新器会尝试同一仓库的 GitHub 公开附件 API。两条路径共用签名、版本和文件校验。断网仍可单人游戏。
+
+合并源码、构建本机预览版不会自动发布。只有已公开为 Latest 的正式版才会进入更新检查。3.0.3 和与正式版同号的 3.2.0 预览版请使用正式包覆盖安装。今后的预览构建在主菜单和更新页标有「预览」。
 
 主菜单、ESC 和结算的「意见反馈」打开[公开 Issues](https://github.com/FUG525403823/angry-chen/issues) 的新建页。浏览器负责登录和提交。反馈类别是标题前缀，维护者可按标题检索并回复。草稿只使用游戏版本和内置地图、角色、难度名称。游戏不会读取日志、上传附件、提交 Issue 或携带令牌。
 
@@ -28,24 +30,25 @@
 
 第一条命令通过临时测试密钥验证签名、篡改、目录穿越、损坏及回滚，CI 无需访问发布密钥。最后一条命令用真正的发行签名和安装包，在全新隔离目录先模拟启动失败，再执行成功升级并启动 Windows 播放器。验收会暂存并恢复 Windows 显示首选项。正式发布后，运行安装目录下的 ac_update.exe check，并用 player.ps1 的 -Case Menus -ReleaseCheck 复核游戏内显示。
 
-## 3.1.0 正式构建与验收
+## 3.2.0 正式构建与验收
 
 请使用有签名身份的构建机，保留原账户及密钥。以下示例沿用[构建环境](../../README.md#从源码构建)，另需 Pillow、Python cryptography 和 Inno Setup 6.7。将 `$previous` 指向上次打包后保留的目录，里面有 installed.json 和对应的游戏文件。输出目录每次换新。
 
 ```powershell
-$name = 'release310'
+$name = 'release320'
 $package = "build/v3/packages/$name"
 $checks = "build/v3/checks/$name"
 $installerBuild = "build/v3/installer/$name"
-$acceptance = 'E:/dev/angry-chen/3.1.0/release310'
+$acceptance = 'E:/dev/angry-chen/3.2.0/release320'
 $release = "$acceptance/signed"
 $compiler = 'build/v3/installer-tools/inno673/tools/ISCC.exe'
-$previous = 'build/v3/installer/r04-final'
-$releaseNotes = 'docs/v3/release-3.1.0.md'
+$previous = 'build/v3/installer/release310b'
+$releaseNotes = 'docs/v3/release-3.2.0.md'
 
 ./tools/v3/build.ps1 -Run $name -Release
 ./tools/v3/tests/player.ps1 -Player "$package/player" -Output "$checks/menus" -Case Menus -Silent
-python -X utf8 -B tools/v3/tests/loopback.py "$package/player" "$checks/duo" --players 2 --map 5
+./tools/v3/tests/player.ps1 -Player "$package/player" -Output "$checks/shop" -Case Shop -Silent
+python -X utf8 -B tools/v3/tests/loopback.py "$package/player" "$checks/duo" --players 2 --map 5 --shop
 python -X utf8 -B tools/v3/installer/build.py --package $package --screens $checks --compiler $compiler --output $installerBuild
 ./tools/v3/installer/accept.ps1 -Build $installerBuild -Output $acceptance -Previous $previous
 ./tools/v3/updater/sign.ps1 -Build $installerBuild -Notes $releaseNotes -Output $release
@@ -75,7 +78,7 @@ $installed = "$acceptance/clean 安装"
 确认正式附件可用后，使用先前记录的 `$transport` 确认临时分支仍是同一提交，再清理临时引用。源码标签和 Releases 附件保留。
 
 ```powershell
-$ref = 'refs/heads/release-assets/v3.1.0'
+$ref = 'refs/heads/release-assets/v3.2.0'
 git push "--force-with-lease=${ref}:$transport" origin ":${ref}"
-git ls-remote origin refs/heads/main refs/tags/v3.1.0 $ref
+git ls-remote origin refs/heads/main refs/tags/v3.2.0 $ref
 ```

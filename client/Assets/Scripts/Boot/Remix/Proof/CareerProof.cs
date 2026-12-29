@@ -32,6 +32,9 @@ namespace Ac.Remix
             Check(0,KeyCode.Mouse4,b,d,KeyCode.Mouse4,b,d);
             Check(0,b,a,d,b,a,d);
             Check(1,a,b,d,a,b,d);
+            LoadBindings(restored,(key,fallback)=>key=="ac4.key.5"?(int)KeyCode.H:fallback);
+            if(restored[(int)Bind.Dash]!=KeyCode.H || restored[(int)Bind.Gadget]==KeyCode.H)
+                throw new InvalidOperationException("new gadget key replaced a custom binding");
             LoadBindings(restored,(key,fallback)=>fallback);
             for(int i=0;i<restored.Length;++i)
                 if(restored[i]!=DefaultKeys[i]) throw new InvalidOperationException("new bindings");
@@ -45,7 +48,8 @@ namespace Ac.Remix
             File.WriteAllText(file,@"{""format"":1,""kills"":49,""runs"":8,""wins"":0,""mods"":13,
                 ""tool"":2,""contract"":3,""maps"":11,""skin"":3,""title"":3,""bestWave"":2,""highScore"":3790}");
             var old=Career.Open(file);
-            Require(!old.Changed && old.Heroes==1 && !old.Select(1) && !old.Select(2) && !old.Select(3));
+            Require(!old.Changed && old.Heroes==1 && !old.Select(1) && !old.Select(2) && !old.Select(3) &&
+                    old.coins==Data.StartingCoins && old.Kit.Packed==0);
             old.kills++;
             Require(old.Heroes==3 && old.Select(1) && old.mods==0 && old.skin==0);
             old.SetMod(1,3); old.tool=1; old.contract=1;

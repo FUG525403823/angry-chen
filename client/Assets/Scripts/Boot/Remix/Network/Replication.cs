@@ -51,6 +51,8 @@ namespace Ac.Remix
         public float Yaw, Pitch, Speed, Height;
         public int Role, Parry, ParryLock, Stagger, Riposte, Combo, Sustained;
         public int Weapon => Data.Loadouts[Role,Gun];
+        public FieldKit Kit;
+        public Gun Equipped => Kit.Weapon(Role,Gun);
         public bool Melee => Role==2 && Gun!=0;
         public bool Automatic => Weapon==1 || Weapon==3 || Weapon==8;
         public bool ShellLoad => Data.Weapons[Weapon].Pellets>1;
@@ -96,11 +98,11 @@ namespace Ac.Remix
             if(Primary>3 || Secondary>3 || (Secondary>=0 && (Secondary==Primary || Primary<0)))
                 throw new InvalidDataException("Invalid build");
             Mods = r.Byte(); Contract = r.Byte(); Relics = r.Byte(); LastRelic = r.Byte() - 1;
-            Bonus = (int)r.U32(); Skin = r.Byte(); Title = r.Byte();
+            Bonus = (int)r.U32(); Skin = r.Byte(); Title = r.Byte(); Kit = new FieldKit(r.Byte());
             Choice = r.Byte() - 1; Vote = r.Byte() - 1;
             for (int i = 0; i < 3; ++i) Offer[i] = r.Byte();
             Speed = r.Fixed(); DashTicks = r.Byte(); DashCooldown = r.U16();
-            if (Mods >= 64 || Contract >= Data.Contracts.Length || Tool >= Data.Tools.Length ||
+            if (Kit.Packed >= 128 || Mods >= 64 || Contract >= Data.Contracts.Length || Tool >= Data.Tools.Length ||
                 LastRelic >= Data.Relics.Length || Skin >= 6 || Title >= 6 || Gun >= 3 || MaxHp <= 0 || Choice >= 4 || Target >= 4 || Vote >= 2 ||
                 Offer[0] >= Data.Cards.Length || Offer[1] >= Data.Cards.Length || Offer[2] >= Data.Cards.Length)
                 throw new InvalidDataException("Invalid player");
@@ -138,6 +140,7 @@ namespace Ac.Remix
         public float RecoilYaw, RecoilPitch, Spread, NextSpread;
         public int NextKick;
         public int Hunt,Surge,Frost,Emergency;
+        public int GadgetUses,GadgetLock;
         public readonly Player[] Players = { new Player(), new Player(), new Player(), new Player() };
         public readonly int[] StationLock = new int[2];
         public readonly AmmoPack[] Packs = new AmmoPack[24];
@@ -187,6 +190,8 @@ namespace Ac.Remix
             if(Math.Abs(RecoilYaw)>Data.DriftLimit+.01f || RecoilPitch<0 || RecoilPitch>Data.PitchLimit+.01f ||
                Spread<0 || Spread>30 || NextSpread<0 || NextSpread>30) return false;
             Hunt=r.Byte(); Surge=r.Byte(); Frost=r.Byte(); Emergency=r.U16();
+            GadgetUses=r.Byte(); GadgetLock=r.U16();
+            if(GadgetUses>Data.GadgetUses || GadgetLock>Data.GadgetCooldown) return false;
             StationLock[0] = r.U16(); StationLock[1] = r.U16();
             PackCount = r.Byte();
             if (PackCount > Packs.Length) return false;

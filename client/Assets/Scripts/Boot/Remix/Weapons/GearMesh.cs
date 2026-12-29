@@ -19,13 +19,19 @@ namespace Ac.Remix
         static Material finish;
         static readonly int ViewId=Shader.PropertyToID("_FirstPerson");
         static MaterialPropertyBlock firstPerson;
-        GearMesh(Art art,int gun,int skin) {
+        GearMesh(Art art,int gun,int skin,int suit,int upgrade) {
             a=art;
             coat=skin==0 ? gun==0?0xffac2c:gun==1?0xf0502f:0x1eb59b:Paint[skin];
             trim=skin==5?0x1a2946:gun==2?0xffc14b:Ivory;
             stripe=skin==5?0x2b801f:0x2f4b654;
+            if(upgrade>=0) {
+                if(skin==0) coat=SpecialPaint[upgrade];
+                trim=Brass;
+                stripe=Glass;
+            }
+            if(suit!=0) { coat=Uniform.Fabric[suit];trim=Uniform.Light[suit]; }
         }
-        public static Transform Mount(Transform parent,int gun,int skin,int mod,Part part,bool held,int role=0)
+        public static Transform Mount(Transform parent,int gun,int skin,int mod,Part part,bool held,int role,FieldKit kit)
         {
             // Gloves only depend on the coat and grip, not on the attached magazine.
             int id=Data.Loadouts[role,gun];
@@ -34,9 +40,12 @@ namespace Ac.Remix
             int rig=id==8?1:gun;
             int shape=part>=Part.Grip?0:mod;
             if(part==Part.Slide && rig==2 && mod!=3) shape=0;
-            string name="C"+role+"-"+(gun+1)+"-"+skin+"-"+shape+"-"+part;
+            int suit=part>=Part.Grip?kit.Suit:0;
+            bool upgraded=part<Part.Grip && kit.Upgraded(gun);
+            string name="C"+role+"-"+(gun+1)+"-"+skin+"-"+shape+"-"+part+"-"+suit+(upgraded?"U":"");
             var mesh=Cached(name,m=>{
-                var draw=new GearMesh(m,gun,skin);
+                var draw=new GearMesh(m,gun,skin,suit,upgraded?id:-1);
+                if(upgraded) draw.Upgrade(id,mod,part);
                 if(part==Part.Accessory) { draw.Accessory(id);return; }
                 if(part==Part.Mechanic) { draw.MovingPart(id,mod);return; }
                 if(part==Part.Slide && id==7) { draw.BoltHandle();return; }
@@ -59,8 +68,11 @@ namespace Ac.Remix
                     case Part.Support: draw.SupportArm(rig,false); draw.Glove(role,rig,true); break;
                     case Part.Fingers: draw.SupportArm(rig,true);break;
                     case Part.Index: draw.TriggerFinger(rig);break;
-                    case Part.LeftSleeve: draw.Sleeve(true);draw.Cuff(role,true); break;
-                    case Part.RightSleeve: draw.Sleeve(false);draw.Cuff(role,false); break;
+                    case Part.LeftSleeve: case Part.RightSleeve:
+                        bool left=part==Part.LeftSleeve;
+                        draw.Sleeve(left);
+                        if(suit!=0) draw.SuitCuff(suit,left); else draw.Cuff(role,left);
+                        break;
                 }
             });
             var item=Put(parent,mesh,default,false);

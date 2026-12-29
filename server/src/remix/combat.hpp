@@ -113,8 +113,11 @@ struct Fighter {
   float bladeReach = 0, hammerReach = 0, partDamage = 1;
   float followup = 1, armorPower = 1;
   int meleeHeal = 5;
+  int upgrades = 0;
   int weaponId(int slot) const { return kLoadouts[role][slot]; }
-  const Weapon& spec(int slot) const { return kWeapons[weaponId(slot)]; }
+  const Weapon& spec(int slot) const {
+    return (upgrades & (1 << slot)) ? kUpgrades[weaponId(slot)] : kWeapons[weaponId(slot)];
+  }
   bool melee() const { return role == 2 && gun != 0; }
   bool shellLoad() const { return spec(gun).pellets > 1; }
   bool automatic() const { return weaponId(gun) == 1 || weaponId(gun) == 3 || weaponId(gun) == 8; }

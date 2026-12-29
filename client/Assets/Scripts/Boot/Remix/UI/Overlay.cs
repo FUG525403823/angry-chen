@@ -11,7 +11,7 @@ namespace Ac.Remix
         Text room, readyText, countdown, network;
         readonly Text[] seats = new Text[4], ranks = new Text[4], gearLines = new Text[4];
         readonly Emblem[] leaders = new Emblem[4], checks = new Emblem[4];
-        Button lobbyGear,readyButton,chooseRoom,backButton;
+        Button lobbyGear,lobbyShop,readyButton,chooseRoom,backButton;
         Text lobbyHint,choiceHint,backText,resultHint;
         bool returning;
         InputField joinCode;
@@ -29,11 +29,12 @@ namespace Ac.Remix
         public void Show(RemixGame game, Page kind)
         {
             if (page) { page.gameObject.SetActive(false); UnityEngine.Object.Destroy(page.gameObject); }
-            if(kind!=Page.Gear || (game.GearTab==3 || game.GearTab==4)) Bench=null;
+            if(kind!=Page.Shop && (kind!=Page.Gear || game.GearTab==3 || game.GearTab==4)) Bench=null;
             page=Rect(Root,kind.ToString(),0,0,1600,900);
             switch(kind)
             {
                 case Page.Home: Home(game); break;
+                case Page.Shop: Shop(game); break;
                 case Page.Gear: Gear(game); break;
                 case Page.Heroes: Heroes(game); break;
                 case Page.Feedback: FeedbackForm(game); break;
@@ -94,8 +95,9 @@ namespace Ac.Remix
             Panel(brand,115,159,63,6,Coral,24);
             PictButton(page,Icon.Play,"单人开战",-484,44,430,78,Sun,()=>game.Show(Page.Select),true,33);
             PictButton(page,Icon.Team,"联机组队",-502,142,430,74,C(0x31476d),()=>game.Show(Page.Network),false,29);
-            PictButton(page,Icon.Team,"角色",-632,234,205,64,Slate,game.OpenHeroes,false,25);
-            PictButton(page,Icon.Rifle,"整备",-408,234,205,64,Slate,()=>game.Show(Page.Gear),false,25);
+            PictButton(page,Icon.Team,"角色",-669,234,132,64,Slate,game.OpenHeroes,false,23);
+            PictButton(page,Icon.Rifle,"整备",-520,234,132,64,Slate,()=>game.Show(Page.Gear),false,23);
+            PictButton(page,Icon.Shop,"商城",-371,234,132,64,Aqua,game.OpenShop,true,23);
             PictButton(page,Icon.Book,"档案",-662,324,167,55,Slate,()=>game.Show(Page.Library));
             PictButton(page,Icon.Gear,"设置",-472,324,167,55,Slate,game.Settings);
             var exit=ActionButton(page,"",-342,324,59,55,Slate,()=>Application.Quit());
@@ -176,8 +178,9 @@ namespace Ac.Remix
             readyButton=ActionButton(page,"准备",-452,206,434,75,Aqua,()=>game.Press(Op.Ready,game.Link.Me.Ready ? 0:1),true);
             readyText=readyButton.GetComponentInChildren<Text>();
             lobbyHint=Label(page,"全员准备后自动出发",-458,276,21,Sub);
-            lobbyGear=ActionButton(page,"角色与整备",-581,363,203,56,Slate,()=>{if(!game.Link.Me.Ready)game.Show(Page.Gear);},false,22);
-            ActionButton(page,"离开房间",-354,363,203,56,Slate,()=>game.Leave(),false,22);
+            lobbyGear=ActionButton(page,"角色与整备",-621,363,165,56,Slate,()=>{if(!game.Link.Me.Ready)game.Show(Page.Gear);},false,21);
+            lobbyShop=ActionButton(page,"商城",-468,363,106,56,Aqua,game.OpenShop,true,21);
+            ActionButton(page,"离开房间",-324,363,143,56,Slate,()=>game.Leave(),false,21);
         }
         void Results(RemixGame game)
         {
@@ -196,6 +199,10 @@ namespace Ac.Remix
             Mark(page,Icon.Star,492,-355,53,Sun);
             Digits(page,s.Score.ToString(),627,-360,46,Sun,233);
             Picture(page,game,s.Map,-421,-114,598,303,19);
+            Panel(page,-422,-6,574,47,Alpha(Dark,.94f),9);
+            Mark(page,Icon.Coin,-671,-7,32,Sun);
+            Label(page,"牧场币   +"+game.EarnedCoins,-541,-8,23,Sun,207,TextAnchor.MiddleLeft);
+            Label(page,"余额   "+game.Record.coins,-292,-7,20,Paper,258,TextAnchor.MiddleRight);
             Panel(page,-423,62,601,82,Slate,9);
             Label(page,BuildName(me),-425,79,18,SchoolColor(me.Primary),558);
             string name=Data.Maps[s.Map].Name;
@@ -303,8 +310,8 @@ namespace Ac.Remix
                     seats[i].color=p.Online?Paper:Sub;
                     ranks[i].text=!p.Present?"":p.Online?Career.Titles[p.Title]:"重连中";
                     var role=Data.Roles[p.Role];
-                    gearLines[i].text=!p.Present?"":role[0]+"  ·  "+Data.Weapons[Data.Loadouts[p.Role,1]].Name+
-                        "  /  "+Data.Weapons[Data.Loadouts[p.Role,2]].Name+"  /  "+Data.Tools[p.Tool][0];
+                    gearLines[i].text=!p.Present?"":role[0]+"  ·  "+p.Kit.Weapon(p.Role,1).Name+
+                        "  /  "+p.Kit.Weapon(p.Role,2).Name+"  /  "+Data.Tools[p.Tool][0];
                     gearLines[i].color=p.Online?Aqua:Sub;
                     checks[i].gameObject.SetActive(p.Present);
                     checks[i].Shape=p.Online && p.Ready?Icon.Tick:Icon.Clock;
@@ -314,7 +321,7 @@ namespace Ac.Remix
                 chooseRoom.transform.parent.gameObject.SetActive(owner);
                 choiceHint.gameObject.SetActive(!owner);
                 chooseRoom.interactable=game.CanEditRoom;
-                lobbyGear.interactable=!link.Me.Ready && !busy;
+                lobbyGear.interactable=lobbyShop.interactable=!link.Me.Ready && !busy;
                 bool waiting=!game.Solo && !link.Me.Ready && online<2;
                 readyButton.interactable=!waiting && !busy;
                 readyText.text=waiting?"等待队友":link.Me.Ready?"取消准备":"准备出发";

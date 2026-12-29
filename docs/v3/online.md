@@ -9,7 +9,8 @@
 - 客户端日志仅在联机状态变化时记下阶段、局数、帧、确认序号、恢复状态和离线席位掩码。掩码从低位到高位对应四个席位。故障反馈请勿上传含个人路径或房码的完整日志。
 - 3.1.0 使用协议 4，内容标识为 `6af3a807`。角色、弹反、补给和首领部件扩展了快照，旧内容标识在入房时会收到版本不同提示。所有人使用同一份新安装包。
 
-- 3.2.0 本地预览使用协议 4，枪械更新后的内容标识为 `ccb5efaf`。本人快照同步下一发的后坐序号和散布预测，队友从射击事件读取本发序号。与旧预览及当前正式服不互通，验证时使用同目录的本地服务端。
+- 3.2.0 正式版使用协议 4，内容标识为 `c95aa422`。快照包含后坐序号、散布预测、各席的皮肤和强化武器，以及本人的道具次数和冷却。早期预览版（包括 `ccb5efaf`）和 3.1.0 均需更新。
+- 商城沿用本机档案。购买、余额和角色解锁由客户端保存，联机没有云端库存或跨设备同步。只能在未准备的大厅提交装备编号。服务器使用内置属性计算伤害、补给、道具次数和冷却，不接受客户端指定数值。
 
 ## 结构
 
@@ -71,11 +72,14 @@ $checks = Join-Path $env:TEMP ('ac-online-' + [guid]::NewGuid().ToString('N'))
 ./tools/v3/tests/party.ps1 -Player $game -Output "$checks/duo" -Online -Players 2 -Mode Endless -Map 5 -Circuit
 ./tools/v3/tests/party.ps1 -Player $game -Output "$checks/change" -Online -Players 3 -Mode Endless -HostLeaves
 ./tools/v3/tests/party.ps1 -Player $game -Output "$checks/quad" -Online -Players 4 -Mode Tour -Route 7
+./tools/v3/tests/party.ps1 -Player $game -Output "$checks/shop" -Online -Players 4 -MixedRoles -Shop -Reconnect -Mode Endless
 ```
 
 `-Circuit` 用两个独立播放器在同一进程生命周期内打完四局，依次检查同房重开、回房重选、退房重建和再次加入。每一端都检查配装与战绩读回。测试档案、房码与日志放在独立临时目录。只在客户端与线上服务端内容标识相同时执行上述公网检查。检查完成后清理临时输出。
 
-默认回归先验证四人连接和双人五局，再让两人同时中断收发 2.45 秒，检查原席位恢复、重新确认及第六局撤离。
+默认回归先验证四人连接和双人五局，再让两人同时中断收发 2.45 秒，检查原席位恢复、重新确认及第六局撤离。`-Shop` 使用独立档案在联机大厅购买商品，核对队友装备、换局补满和断线重连后的道具余量。
+
+开发机需要同机多人调试时，在游戏目录运行 `.\ac_server.exe --v3 --loopback --udp-port=8788`。在同一目录另开 PowerShell，执行 `& ".\陈sir Vs 羊问界.exe" -acserver 127.0.0.1:8788 -screen-fullscreen 0`，每名玩家启动一个窗口。所有人选择「联机组队」，用四位房码加入。退出客户端后可用 Ctrl+C 关闭测试服务端。
 
 `-HostTimeout` 在这些检查后另开一个双人房。开战后房主停止收发，队友继续射击、投票撤离并请求再开。测试检查超时后队友接管原房间，无需重连即可开始第二局并再次撤离。省略 `-OnlineConfig` 时使用本机回环服。
 

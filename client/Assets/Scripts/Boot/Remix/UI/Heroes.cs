@@ -72,7 +72,7 @@ namespace Ac.Remix
             window.gameObject.AddComponent<RectMask2D>();
             holder.SetParent(window,true);
             var turn=holder.gameObject.AddComponent<Turntable>();
-            turn.Display(1,profile.PreviewSkin(selected),profile.PreviewMod(selected),true,null,selected);
+            turn.Display(1,profile.PreviewSkin(selected),profile.PreviewMod(selected),true,null,selected,profile.KitFor(selected));
             Label(page,"拖动旋转   /   滚轮缩放",-85,245,18,Sub,462);
             Label(page,role[0],489,-230,47,accent,436,TextAnchor.MiddleLeft,false,1,true);
             Label(page,role[1]+"  ·  "+role[2],489,-177,22,Paper,436,TextAnchor.MiddleLeft);
@@ -83,7 +83,9 @@ namespace Ac.Remix
                 Panel(page,501,y,445,45,C(0x293655),10);
                 Label(page,game.Key(Bind.Pistol+slot),312,y,19,Sun,72);
                 Mark(page,WeaponMark(id),367,y,40,Aqua);
-                Label(page,id==0?"小手枪  ·  无限备弹":Data.Weapons[id].Name,556,y,21,Paper,296,TextAnchor.MiddleLeft);
+                var kit=profile.KitFor(selected);
+                Label(page,id==0 && !kit.Upgraded(slot)?"小手枪  ·  无限备弹":kit.Weapon(selected,slot).Name,
+                    556,y,21,kit.Upgraded(slot)?Sun:Paper,296,TextAnchor.MiddleLeft);
             }
             Label(page,role[3],490,72,27,accent,427,TextAnchor.MiddleLeft,false,0,true);
             var info=Label(page,role[4],492,133,21,Paper,428,TextAnchor.MiddleLeft);

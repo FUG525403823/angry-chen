@@ -64,11 +64,17 @@ namespace Ac.Remix
         public long ReceivedBytes {get;private set;}
         static DirectoryInfo PlayerFolder => Directory.GetParent(Application.dataPath);
         public bool Installed => PlayerFolder.Name=="游戏文件";
+        [Serializable] sealed class BuildChannel { public string channel=""; }
+        bool localPreview;
+        public string VersionCaption => "v"+Edition.Version+(localPreview?"  预览":"");
         public string UpdateStatus {
             get {
                 switch(Patch) {
                     case PatchState.Checking:return "正在检查 GitHub Releases…";
-                    case PatchState.Current:return "已是最新版本";
+                    case PatchState.Current:
+                        if(localPreview && PatchVersion==Edition.Version) return "预览版与正式版同号，请用正式安装包覆盖安装";
+                        if(PatchVersion!=Edition.Version) return "当前版本高于 GitHub 正式版 v"+PatchVersion;
+                        return "已是最新正式版";
                     case PatchState.Available:return "发现新版本   v"+PatchVersion;
                     case PatchState.Downloading:return "正在下载完整安装包";
                     case PatchState.Verifying:return "校验文件并准备安装，请稍候";
@@ -81,6 +87,16 @@ namespace Ac.Remix
         void DistributionStart()
         {
             if(Application.isEditor) return;
+            // Display only. The signed manifest and compiled version decide update eligibility.
+            try {
+                string path=Path.Combine(PlayerFolder.FullName,"version.json");
+                if(File.Exists(path)) {
+                    string channel=JsonUtility.FromJson<BuildChannel>(File.ReadAllText(path))?.channel;
+                    localPreview=channel=="preview" || channel=="preview-local" || channel=="dev";
+                }
+            } catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException) {
+                UnityEngine.Debug.LogWarning("[remix] build channel unavailable");
+            }
             if(Guid.TryParseExact(Arg("-acUpdated"),"N",out var id) && Installed) {
                 var dir=Path.Combine(PlayerFolder.Parent.FullName,".ac-update-"+id.ToString("N"));
                 try {
@@ -168,7 +184,7 @@ namespace Ac.Remix
         {
             if(helper==null || authorized) return;
             try {
-                if(!transferring && Now-checkStarted>25) { UpdateFailed("连接超时，仍可离线游玩");return; }
+                if(!transferring && Now-checkStarted>45) { UpdateFailed("连接超时，仍可离线游玩");return; }
                 while(message!=null && message.IsCompleted) {
                     string line=message.Result;
                     if(line==null) {

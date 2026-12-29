@@ -25,7 +25,10 @@ void Member::equip(int slot) {
   carrying = false;
   stationLock = {};
   body.owner = slot;
+  body.upgrades = (kit >> 2) & 7;
   body.choose(role);
+  gadgetUses = gadget() ? kGadgetUses : 0;
+  gadgetLock = 0;
   auto& t = body.tune;
   switch (mod(0)) {
     case 1: t.gunDamage[0] = 1.35f; t.interval[0] = 1.33f; break;
@@ -168,6 +171,23 @@ void Run::useTool(int slot) {
   }
   event(Fx::Tool, slot, center, {}, p.tool);
 }
+void Run::useGadget(int slot) {
+  auto& p = players[slot];
+  const int id = p.gadget();
+  if (id < 1 || id > static_cast<int>(kGadgetAmounts.size()) || p.gadgetUses <= 0 ||
+      p.gadgetLock || p.carrying) return;
+  auto& f = p.body;
+  if (id == 3 && f.fury) return;
+  int& stat = id == 1 ? f.shield : id == 2 ? f.hp : f.rage;
+  const int limit = id == 2 ? f.maxHp : 100;
+  const int amount = std::min(limit - stat, kGadgetAmounts[id - 1]);
+  if (amount <= 0) return;
+  stat += amount;
+  --p.gadgetUses;
+  p.gadgetLock = p.gadgetUses ? kGadgetCooldown : 0;
+  event(Fx::Pickup, slot, f.at, {}, amount, 4 + id);
+}
+
 void Run::ram(int slot) {
   auto& p = players[slot];
   if (!p.card(15)) return;

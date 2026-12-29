@@ -34,7 +34,7 @@ void member(Writer& w, const Member& p) {
   w.u32(p.cards);
   w.u8((p.build.primary+1) | ((p.build.secondary+1)<<3) | (p.build.halfway?64:0));
   w.u8(p.mods); w.u8(p.contract); w.u8(p.relics); w.u8(p.lastRelic + 1);
-  w.u32(p.bonus); w.u8(p.skin); w.u8(p.title);
+  w.u32(p.bonus); w.u8(p.skin); w.u8(p.title); w.u8(p.kit);
   w.u8(p.choice + 1); w.u8(p.vote + 1);
   for (int card : p.offer) w.u8(card);
   w.fixed(f.tune.speed); w.u8(f.tune.dashTicks); w.u16(f.tune.dashCooldown);
@@ -83,6 +83,7 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u8(recoil.next); w.fixed(self.body.cone(true));
   const auto& build=self.build;
   w.u8(build.hunt); w.u8(build.surge); w.u8(build.frost); w.u16(build.emergency);
+  w.u8(self.gadgetUses); w.u16(self.gadgetLock);
   for (int cooldown : r.players[slot].stationLock) w.u16(cooldown);
   int visible = 0;
   for (const auto& pack : r.packs) if (!(pack.collected & (1 << slot))) ++visible;

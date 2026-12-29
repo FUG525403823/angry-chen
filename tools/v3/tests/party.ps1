@@ -8,6 +8,7 @@ param(
     [ValidateRange(0,3)][int]$Difficulty = 0,
     [ValidateRange(2,4)][int]$Players = 4,
     [switch]$MixedRoles,
+    [switch]$Shop,
     [ValidateRange(1,10)][int]$Waves=1,
     [switch]$HostLeaves,
     [switch]$Circuit,
@@ -74,6 +75,7 @@ try {
             '-proofCircuit',[int]$Circuit.IsPresent,'-proofLeaveHost',[int]$HostLeaves.IsPresent,'-proofParty',$port,'-proofSize',$Players,'-proofOnline',[int]$Online.IsPresent,'-proofRoom',$code,'-proofSeat',$i,'-proofMute','1',
             '-proofMode',$modeId,'-proofMap',$Map,'-proofRoute',$Route,'-proofDifficulty',$Difficulty,
             '-proofMods',$mods,'-proofTool',$tool,'-proofRole',$role,'-proofWaves',$Waves,'-proofAgain',$again,'-proofDrop',$drop)
+        if($Shop){$options+=@('-proofPartyShop','1')}
         $p=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $options -WindowStyle Hidden -PassThru
         $null=$p.Handle
         $processes+=$p
@@ -130,6 +132,10 @@ try {
         }
         $role=if($MixedRoles){$i}else{0}
         $prior=if($role -eq 3){1}else{0}
+        if($Shop -and (@($log -match 'shop team verified run=').Count -ne $runs -or
+            !$profile.kits[$role] -or !$profile.gadgets -or !$profile.weapons -or !$profile.suits)){
+            throw "Seat $i missing equipment, gadget refill or teammate replication"
+        }
         if($profile.role -ne $role -or !($log -match "loadout=True role=$role ")){throw "Missing hero $role"}
         if($Mode -eq 'Endless' -and $Waves -ge 5 -and ($profile.defeated[$Map] -lt 1 -or
             !(Test-Path -LiteralPath "$root/seat-$i/shield-4.png"))){throw "Seat $i missed the boss"}

@@ -11,7 +11,7 @@ using Tick = std::uint32_t;
 enum Held : int { Sprint = 1, Aim = 2, Automatic = 4, Use = 8 };
 enum class Op : int {
   Fire = 1, Reload, Dash, Rage, Switch, Tool, Ping, Ready, Loaded, Pick,
-  Vote, Again, Extract, Leave, Loadout, Pause, Configure, Parry, Max
+  Vote, Again, Extract, Leave, Loadout, Pause, Configure, Parry, Kit, Gadget, Max
 };
 struct Controls {
   Tick frame = 0, seen = 0;

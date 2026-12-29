@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0xccb5efafu;
+    public const uint Content = 0xc95aa422u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -69,6 +69,27 @@ internal static class Data {
         new Gun("破阵 · 重锤", 0, -1, 37, 0, 212, 1, 180, 3.42f, 1, 0, 0, 0, 0),
         new Gun("长夜 · 狙击枪", 8, 64, 24, 81, 98, 1, 3.6f, 86, 0.054f, 4.28f, 0.14f, 0.98f, 1.48f),
         new Gun("萤光 · 冲锋枪", 40, 240, 3, 56, 18, 1, 1.48f, 33, 0.56f, 0.64f, 0.68f, 0.46f, 3.32f),
+    };
+    public const int StartingCoins = 600;
+    public const int GadgetUses = 2;
+    public const int GadgetCooldown = 600;
+    public static readonly string[] SuitNames = { "极地飞行员", "赤焰武将", "霓虹夜猫" };
+    public static readonly string[] SuitDetails = { "冰蓝飞行服、护目镜与折翼背包", "朱红叠甲、金角战盔与双旗背饰", "紫黑机能服、发光猫耳与环形电源" };
+    public static readonly int[] SuitPrices = { 180, 240, 220 };
+    public static readonly int[] WeaponPrices = { 150, 280, 240, 280, 240, 280, 240, 280, 240 };
+    public static readonly string[] GadgetNames = { "护盾发生器", "急救喷雾", "怒能电池" };
+    public static readonly int[] GadgetPrices = { 120, 100, 140 };
+    public static readonly int[] GadgetAmounts = { 45, 50, 60 };
+    public static readonly Gun[] Upgrades = {
+        new Gun("流火 · 手枪", 15, -1, 9, 46, 24, 1, 0.57f, 54, 0.32f, 1.82f, 0.34f, 0.74f, 1.78f),
+        new Gun("逐日 · 步枪", 36, 180, 5, 65, 36, 1, 0.7f, 48, 0.34f, 1.16f, 0.56f, 0.48f, 2.72f),
+        new Gun("裂空 · 霰弹", 8, 42, 29, 19, 21, 9, 5.45f, 22, 0.76f, 3.65f, 0.16f, 0.87f, 1.1f),
+        new Gun("铁幕 · 重机枪", 90, 300, 5, 111, 38, 1, 2.12f, 52, 0.54f, 1.94f, 0.81f, 0.39f, 1.22f),
+        new Gun("双星 · 短管霰弹枪", 5, 36, 21, 18, 19, 8, 9.65f, 17, 0.86f, 4.84f, 1.18f, 1.1f, 1.45f),
+        new Gun("斩月 · 武士刀", 0, -1, 15, 0, 130, 1, 62, 3.15f, 1, 0, 0, 0, 0),
+        new Gun("山崩 · 重锤", 0, -1, 37, 0, 254, 1, 180, 3.9f, 1, 0, 0, 0, 0),
+        new Gun("破晓 · 狙击枪", 10, 64, 24, 81, 118, 1, 3.6f, 86, 0.054f, 4.28f, 0.14f, 0.98f, 1.48f),
+        new Gun("极光 · 冲锋枪", 48, 240, 3, 56, 22, 1, 1.48f, 33, 0.56f, 0.64f, 0.68f, 0.46f, 3.32f),
     };
     public static readonly GunPattern[] Patterns = {
         new GunPattern(0.61f, 3.2f, 0.84f, 1, 12, false, new KickStep[] { new KickStep(0.62f, 1), new KickStep(-0.86f, 1.08f), new KickStep(1, 1.14f), new KickStep(-0.52f, 0.96f) }),

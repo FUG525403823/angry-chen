@@ -172,6 +172,7 @@ namespace Ac.Remix
             if (Down(Bind.Reload)) Press(Op.Reload);
             if (Down(Bind.Rage)) Press(Op.Rage);
             if (Down(Bind.Tool)) Press(Op.Tool);
+            if (Down(Bind.Gadget)) ActivateGadget();
             if (Down(Bind.Next) || Input.mouseScrollDelta.y!=0)
                 Press(Op.Switch,(session.SelectedGun+(Input.mouseScrollDelta.y<0?2:1))%3);
             for(int i=0;i<3;i++) if (Down(Bind.Pistol+i)) Press(Op.Switch,i);
@@ -235,6 +236,10 @@ namespace Ac.Remix
             if(e.Kind==Fx.Pickup && e.Slot==session.Slot && e.Flags>0 && e.Flags<SupplyNames.Length) {
                 supplyUntil=Clock+1.7f;
                 supplyMessage=SupplyNames[e.Flags];
+            }
+            if(e.Kind==Fx.Pickup && e.Slot==session.Slot && e.Flags>=5 && e.Flags<5+Data.GadgetNames.Length) {
+                supplyUntil=Clock+1.7f;
+                supplyMessage=Data.GadgetNames[e.Flags-5]+"   ·   "+GadgetStat(e.Flags-4)+" +"+e.Amount;
             }
             if (e.Kind==Fx.Hit && e.Slot==session.Slot) ui.Confirm(e);
             if(e.Kind==Fx.Swing) {

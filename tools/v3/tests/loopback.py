@@ -71,6 +71,8 @@ if __name__ == '__main__':
     parser.add_argument('--waves', type=int, choices=range(1, 11), default=1)
     parser.add_argument('--map', type=int, choices=range(6), default=0)
     parser.add_argument('--circuit', action='store_true')
+    parser.add_argument('--shop', action='store_true')
     opt = parser.parse_args()
     run(opt.player, opt.output, ['-MixedRoles', '-Players', str(opt.players), '-Mode', 'Endless',
-                                 '-Map', str(opt.map), '-Waves', str(opt.waves)] + (['-Circuit'] if opt.circuit else []))
+                                 '-Map', str(opt.map), '-Waves', str(opt.waves)] +
+        (['-Circuit'] if opt.circuit else []) + (['-Shop'] if opt.shop else []))

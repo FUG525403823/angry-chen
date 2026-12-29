@@ -42,7 +42,7 @@ namespace Ac.Remix
             Mark(btn.transform,icon,-w*.5f+h*.62f,0,h*.52f,primary?Dark:Aqua);
         }
         public Turntable Bench {get;private set;}
-        void Studio(Transform root,float x,float y,float width,int gun,int skin,int mod,bool outfit,int role)
+        void Studio(Transform root,float x,float y,float width,int gun,int skin,int mod,bool outfit,int role,FieldKit kit)
         {
             // Reserve separate header and footer bands even at maximum zoom.
             var holder=Rect(root,"Model",x,y,width,width*Turntable.FrameHeight/Turntable.FrameWidth);
@@ -50,7 +50,7 @@ namespace Ac.Remix
             preview.raycastTarget=true;
             var previous=Bench;
             Bench=holder.gameObject.AddComponent<Turntable>();
-            Bench.Display(gun,skin,mod,outfit,previous,role);
+            Bench.Display(gun,skin,mod,outfit,previous,role,kit);
         }
         void Gear(RemixGame g)
         {
@@ -75,21 +75,21 @@ namespace Ac.Remix
                 int gun=tab==5?1:tab;
                 int mod=profile.Mod(gun);
                 int id=Data.Loadouts[profile.role,gun];
-                string name=tab==5?Career.Coats[profile.skin]:Data.Weapons[id].Name;
+                string name=tab==5?Career.Coats[profile.skin]:profile.Kit.Weapon(profile.role,gun).Name;
                 Panel(page,-266,-8,901,510,C(0x212b44),35);
                 Panel(page,-266,251,902,5,Aqua,4);
                 Mark(page,Icon.Spark,-518,-80,281,Alpha(Aqua,.05f));
                 Label(page,name,-455,-209,35,Paper,442,TextAnchor.MiddleLeft,false,0,true);
                 Label(page,tab==5?Career.Titles[profile.title]:mod==0?"标准":Data.Mods[id*3+mod-1][0],
                     66,-207,22,Sun,180);
-                Studio(page,-268,0,811,gun,profile.skin,mod,tab==5,profile.role);
+                Studio(page,-268,0,811,gun,profile.skin,mod,tab==5,profile.role,profile.Kit);
                 Bench.PreviewSound=()=>g.PreviewSound(id);
                 var guide=Label(page,"拖动旋转   /   滚轮缩放",-477,214,18,Sub,341,TextAnchor.MiddleLeft);
                 Bench.ZoomHint=zoomed=>guide.text=zoomed?"右拖平移   /   右键复位":"拖动旋转   /   滚轮缩放";
                 if(tab!=5) {
-                    var specs=Data.Weapons[id];
+                    var specs=profile.Kit.Weapon(profile.role,gun);
                     string damage=specs.Damage+(specs.Pellets>1?" × "+specs.Pellets:"");
-                    Label(page,g.Key(Bind.Pistol+gun)+" 键   /   伤害 "+damage+(specs.Clip>0?"   /   弹匣 "+specs.Clip:"   /   范围 "+specs.Range+" 米")+
+                    Label(page,g.Key(Bind.Pistol+gun)+" 键   /   基础伤害 "+damage+(specs.Clip>0?"   /   弹匣 "+specs.Clip:"   /   范围 "+specs.Range+" 米")+
                         (gun==0?"    无限备弹":""),-433,-164,18,Aqua,482,TextAnchor.MiddleLeft);
                     if(specs.Clip>0) Label(page,HandlingHints[id],-28,-164,18,Paper,322,TextAnchor.MiddleRight);
                 }
@@ -135,8 +135,13 @@ namespace Ac.Remix
                 }
             }
             Mark(page,profile.tool==0?Icon.Med:profile.tool==1?Icon.Snow:Icon.Crate,-682,352,39,Aqua);
-            Label(page,Data.Tools[profile.tool][0]+"    /    "+ContractText(profile.role,profile.contract),-383,352,23,
-                Sub,502,TextAnchor.MiddleLeft);
+            string current=Data.Tools[profile.tool][0]+"    /    "+ContractText(profile.role,profile.contract);
+            Label(page,current,-435,333,21,Sub,398,TextAnchor.MiddleLeft);
+            var kit=profile.Kit;
+            string suit=kit.Suit==0?"原版服装":Data.SuitNames[kit.Suit-1];
+            string gadget=kit.Gadget==0?"未带道具":g.Key(Bind.Gadget)+"  "+Data.GadgetNames[kit.Gadget-1];
+            Label(page,suit+"    /    "+gadget,-435,371,19,Aqua,398,TextAnchor.MiddleLeft);
+            PictButton(page,Icon.Shop,"商城",-104,352,192,58,Slate,g.OpenShop,false,22);
             PictButton(page,Icon.Team,"换角色  ·  "+Data.Roles[profile.role][0],202,352,320,58,Slate,g.OpenHeroes,false,21);
             ActionButton(page,"完成",586,352,276,69,Sun,g.CloseGear,true);
         }

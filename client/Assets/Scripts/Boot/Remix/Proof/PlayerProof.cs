@@ -34,6 +34,10 @@ namespace Ac.Remix
             proofStart=Clock;
             SetupPartyProof();
             if(Arg("-proofMenus")=="1") VerifyCareer();
+            if(Arg("-proofShop")=="1") {
+                VerifyShop();
+                shopWalk=ShopWalk();
+            }
             recordClip=Arg("-proofClip")=="1" && Arg("-proofArsenal")=="1" && !partyProof && Arg("-proofDuration")==null;
             if(int.TryParse(Arg("-proofDuration"),out int seconds) && seconds>=1 && seconds<=120) {
                 Mode=Mode.Endless; report=new PlaybackReport(proof,seconds);
@@ -102,6 +106,7 @@ namespace Ac.Remix
             if(AudioListener.volume>.010001f) {Debug.LogError("[proof] gain exceeded");Application.Quit(3);return;}
             if(elapsed>(Mode==Mode.Endless?7600:1300) || !string.IsNullOrEmpty(error)) { Debug.LogError("[proof] failed "+error); Application.Quit(2); return; }
             if(partyProof && DriveParty()) return;
+            if(shopWalk!=null && ReviewShop()) return;
             if(Arg("-proofBosses")=="1") {
                 for(int i=0;i<6;i++) {
                     if(!captured.Contains("scene-"+i)) {
@@ -630,7 +635,7 @@ namespace Ac.Remix
                 nextAction=Clock+.065f;
                 if(p.Hp<70 && p.ToolLock==0) Press(Op.Tool);
                 if(p.Rage==100) Press(Op.Rage);
-                if(aim && gap<=Data.Weapons[p.Weapon].Range && p.Cooldown<=2) Press(Op.Fire);
+                if(aim && gap<=p.Equipped.Range && p.Cooldown<=2) Press(Op.Fire);
                 return;
             }
             if(aim && p.Automatic) pose.Held|=Held.Automatic;

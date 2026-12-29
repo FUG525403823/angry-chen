@@ -7,7 +7,8 @@ namespace Ac.Remix
     {
         Heart, Shield, Med, Dash, Rage, Snow, Crate, Pistol, Rifle, Scatter, Crosshair, Star,
         Sheep, Crown, Truck, Exit, Down, Space, Clock, Gear, Play, Team, Map, Book, Bolt,
-        ShieldBreak, Stack, Spark, Warning, Horns, Tick, Skull, Target, Reload, Speaker, Flag, Wave, Blade, Hammer, Scope
+        ShieldBreak, Stack, Spark, Warning, Horns, Tick, Skull, Target, Reload, Speaker, Flag, Wave, Blade, Hammer, Scope,
+        Shop, Coin, Suit, Cat, Wings, Lock
     }
 
     // Single-draw vector pictograms. Coordinates are in a 100-unit square, Y down.
@@ -71,6 +72,31 @@ namespace Ac.Remix
             var ink=(Color32)Overlay.Dark;
             switch(icon)
             {
+                case Icon.Shop:
+                    // An open handle keeps the silhouette legible even on a dark button.
+                    O(50,32,24,10,20,270,180);
+                    Q(P(16,30),P(84,30),P(90,91),P(10,91));
+                    fill=color==Overlay.Dark?(Color32)Overlay.Aqua:ink;
+                    L(31,55,48,71,9); L(43,71,70,47,9);break;
+                case Icon.Coin:
+                    O(50,50,47,7,12); O(50,50,36,40,12);
+                    fill=ink; Star(5,28,12);break;
+                case Icon.Suit:
+                    Q(P(28,11),P(46,24),P(53,24),P(72,11));
+                    B(25,21,50,67); L(7,45,32,23,18); L(93,45,68,23,18);
+                    fill=ink; Star(5,18,8);break;
+                case Icon.Cat:
+                    T(8,16,48,42,14,60);T(92,16,52,42,86,60);O(50,58,35,40,8);
+                    fill=ink;L(26,51,42,59,8);L(74,51,58,59,8);T(45,70,55,70,50,76);break;
+                case Icon.Wings:
+                    for(int i=0;i<3;i++) {
+                        B(6+i*7,20+i*15,35-i*7,10,6);
+                        B(59,20+i*15,35-i*7,10,-6);
+                    }
+                    T(33,66,50,88,67,66); O(50,44,14);break;
+                case Icon.Lock:
+                    B(18,41,64,46); O(50,41,26,11,16,270,180);
+                    fill=ink;O(50,60,8);B(46,61,8,15);break;
                 case Icon.Scope:
                     // A clear lens. The mask and scale are a single UI mesh behind all alerts.
                     O(50,50,290,250,128);

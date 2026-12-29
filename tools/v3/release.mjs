@@ -126,7 +126,7 @@ export async function publish({ bytes, record }, api = request, sleep = delay) {
   check(runs.workflow_runs.some(r => r.head_sha === commit && r.head_branch === 'main' &&
     r.event === 'push' && r.conclusion === 'success'), 'No successful main CI for this release');
   const name = '陈sir Vs 羊问界 ' + tag;
-  const body = ['## Windows 64 位', '', '下载 **AngryChen-Setup.exe** 安装游戏。3.0.3 玩家请选择原安装目录覆盖安装，原有档案和键位会保留。',
+  const body = ['## Windows 64 位', '', '下载 **AngryChen-Setup.exe** 安装游戏。3.1.0 起可在主菜单确认更新。3.0.3 或与正式版同号的预览版请选择原目录覆盖安装，原有档案和键位会保留。',
     '', ...record.notes.split('\n').map(line => line.replace(/^• /, '- ')), '',
     '[查看操作说明](https://github.com/' + repo + '/blob/' + tag + '/docs/v3/play.md) · [公开反馈](https://github.com/' + repo + '/issues)',
     '', '安装包 SHA-256', '', '    ' + record.sha256].join('\n');

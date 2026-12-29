@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Reflection;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,11 +15,67 @@ namespace Ac.Distribution
 {
     internal static class Program
     {
-        static long Download(string url, Stream output, long limit, Action<long> changed)
+        [DataContract]
+        sealed class Listing
+        {
+            [DataMember(Name="tag_name",IsRequired=true)] public string Tag {get;set;}
+            [DataMember(Name="draft",IsRequired=true)] public bool Draft {get;set;}
+            [DataMember(Name="prerelease",IsRequired=true)] public bool Preview {get;set;}
+            [DataMember(Name="assets",IsRequired=true)] public Asset[] Assets {get;set;}
+        }
+        [DataContract]
+        sealed class Asset
+        {
+            [DataMember(Name="id",IsRequired=true)] public long Id {get;set;}
+            [DataMember(Name="name",IsRequired=true)] public string Name {get;set;}
+            [DataMember(Name="size",IsRequired=true)] public long Size {get;set;}
+            [DataMember(Name="state",IsRequired=true)] public string State {get;set;}
+        }
+        internal static long PublicAsset(Stream stream,Release release)
+        {
+            var row=(Listing)new DataContractJsonSerializer(typeof(Listing)).ReadObject(stream);
+            if(row==null || row.Draft || row.Preview || row.Assets==null || string.IsNullOrEmpty(row.Tag) ||
+               release!=null && row.Tag!="v"+release.Number) throw new InvalidDataException("release listing");
+            string name=release==null?Edition.Manifest:Edition.Installer;
+            long id=0;
+            foreach(var asset in row.Assets) {
+                if(asset==null || asset.Name!=name) continue;
+                if(id!=0 || asset.Id<=0 || asset.State!="uploaded" || asset.Size<=0 ||
+                    (release==null?asset.Size>Release.MaximumManifest:asset.Size!=release.Size))
+                    throw new InvalidDataException("release asset");
+                id=asset.Id;
+            }
+            return id!=0?id:throw new InvalidDataException("missing release asset");
+        }
+        // If the normal release URL is unreachable, try GitHub's public asset API.
+        // Resolve only a numeric asset ID. A response cannot supply a new repository
+        // or download URL. Both transports feed the very same signature checks.
+        static void Fetch(Release release, Stream output, Action<long> changed)
+        {
+            long limit=release?.Size??Release.MaximumManifest;
+            try {
+                Download(release?.Asset??(Edition.Repository+"/releases/latest/download/"+Edition.Manifest),
+                    output,limit,changed);
+                return;
+            } catch(WebException ex) {
+                ex.Response?.Dispose();
+                if(output.Position!=0) throw;
+            }
+            string api="https://api.github.com/repos"+new Uri(Edition.Repository).AbsolutePath+"/releases/";
+            using(var listing=new MemoryStream()) {
+                Download(api+(release==null?"latest":"tags/v"+release.Number),listing,Release.MaximumManifest,null);
+                listing.Position=0;
+                long id=PublicAsset(listing,release);
+                Download(api+"assets/"+id.ToString(CultureInfo.InvariantCulture),output,limit,changed,true);
+            }
+        }
+        static long Download(string url, Stream output, long limit, Action<long> changed, bool binary=false)
         {
             var request=WebRequest.CreateHttp(url);
             request.UserAgent="AngryChen/"+Edition.Version;
-            request.Timeout=15000; request.ReadWriteTimeout=20000;
+            if(binary) request.Accept="application/octet-stream";
+            request.Timeout=request.RequestUri.Host=="github.com"?8000:15000;
+            request.ReadWriteTimeout=20000;
             request.MaximumAutomaticRedirections=5;
             request.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
             using(var response=(HttpWebResponse)request.GetResponse()) {
@@ -40,7 +98,7 @@ namespace Ac.Distribution
         static Release Latest()
         {
             using(var buffer=new MemoryStream()) {
-                Download(Edition.Repository+"/releases/latest/download/"+Edition.Manifest,buffer,Release.MaximumManifest,null);
+                Fetch(null,buffer,null);
                 return Release.Read(buffer.ToArray(),Release.PublicKey());
             }
         }
@@ -100,7 +158,7 @@ namespace Ac.Distribution
                     installer=new Installer(root,work,release);
                     long previous=0;
                     using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
-                        Download(release.Asset,file,release.Size,count=>{
+                        Fetch(release,file,count=>{
                             if(game.HasExited || decision.IsCompleted) throw new OperationCanceledException();
                             if(count-previous>=262144 || count==release.Size) {
                                 Reply("PROGRESS "+count.ToString(CultureInfo.InvariantCulture));

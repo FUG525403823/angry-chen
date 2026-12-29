@@ -281,6 +281,8 @@ void Run::action(int slot, const Action& a) {
   if (phase == Phase::Lobby && a.op == Op::Configure && slot == host && !p.ready && !local)
     configureRoom(a.value);
   if (phase == Phase::Lobby && a.op == Op::Loadout) p.configure(a.value);
+  if (phase == Phase::Lobby && a.op == Op::Kit && !p.ready && a.value >= 0 && a.value < 128)
+    p.kit = a.value;
   if (phase == Phase::Lobby && a.op == Op::Ready)
     p.ready = a.value == 1 && (!grouped || people() >= 2);
   if (phase == Phase::Loading && a.op == Op::Loaded) p.loaded = true;
@@ -315,6 +317,8 @@ void Run::action(int slot, const Action& a) {
     event(Fx::Ping, slot, ping);
   } else if (a.op == Op::Tool && !p.toolLock) {
     useTool(slot);
+  } else if (a.op == Op::Gadget && a.value == 0) {
+    useGadget(slot);
   } else if (f.press(a)) {
     if (a.op == Op::Dash) {
       if (p.build.has(Surge)) p.build.surge=kSurgeTicks;
@@ -439,7 +443,10 @@ void Run::step() {
   }
   // Tick windows from the previous simulation step before accepting a new
   // dash. A just-armed ability gets its entire server-authoritative interval.
-  if (phase == Phase::Fight && !paused && people(true)) advanceBuilds();
+  if (phase == Phase::Fight && !paused && people(true)) {
+    advanceBuilds();
+    for (auto& p : players) if (p.gadgetLock > 0) --p.gadgetLock;
+  }
   for (int i = 0; i < 4; ++i) {
     auto& p = players[i];
     if (!p.present) continue;

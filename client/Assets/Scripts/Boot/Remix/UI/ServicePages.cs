@@ -12,7 +12,7 @@ namespace Ac.Remix
         {
             var check=ActionButton(page,"检查更新",400,374,320,56,C(0x243857),game.ViewUpdates,false,20);
             serviceLabel=check.GetComponentInChildren<Text>();
-            serviceLabel.text="v"+Edition.Version+"   /   检查更新";
+            serviceLabel.text=game.VersionCaption+"   /   检查更新";
             PictButton(page,Icon.Flag,"意见反馈",669,374,187,56,Slate,game.OpenFeedback,false,21);
             if(game.UpdateNote.Length!=0)
                 Label(page,game.UpdateNote,503,303,22,Paper,519,TextAnchor.MiddleCenter,false,2);
@@ -53,7 +53,7 @@ namespace Ac.Remix
             Panel(page,0,-350,1226,7,Sun);
             Mark(page,Icon.Reload,-493,-266,66,Aqua);
             Label(page,"版本更新",-254,-268,46,Paper,388,TextAnchor.MiddleLeft,false,1,true);
-            Label(page,"当前版本   v"+Edition.Version,353,-264,25,Sub,338,TextAnchor.MiddleRight);
+            Label(page,"当前版本   "+game.VersionCaption,353,-264,25,Sub,338,TextAnchor.MiddleRight);
             Panel(page,0,-161,1047,72,C(0x172137),16);
             Label(page,game.UpdateStatus,-99,-164,25,state==PatchState.Error?Coral:Aqua,780,TextAnchor.MiddleLeft);
             if(listing) {
@@ -88,7 +88,7 @@ namespace Ac.Remix
         {
             if(type==Page.Home && serviceLabel) {
                 var next=game.Patch==PatchState.Available;
-                string text="v"+Edition.Version+(next?"   /   更新至 v"+game.PatchVersion:"   /   检查更新");
+                string text=game.VersionCaption+(next?"   /   更新至 v"+game.PatchVersion:"   /   检查更新");
                 if(serviceLabel.text!=text) { serviceLabel.text=text;serviceLabel.color=next?Sun:Paper; }
             }
             if(type==Page.Updates && transferLabel && game.PatchSize>0) {

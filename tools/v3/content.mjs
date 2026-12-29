@@ -62,6 +62,46 @@ for (const w of d.weapons) {
 }
 cpp += '}};\n';
 cs += '    };\n';
+// A variant keeps the original weapon's rig, ballistics and mod slots.
+// Only these base statistics can differ. No client supplies combat values.
+const { startingCoins, suits, upgrades, gadgets, gadgetUses, gadgetCooldown } = d.shop;
+const positive = n => Number.isSafeInteger(n) && n > 0;
+assert(positive(startingCoins) && positive(gadgetUses) && gadgetUses <= 255);
+assert(positive(gadgetCooldown) && gadgetCooldown <= 65535 && gadgetCooldown % d.hz === 0);
+assert(suits.length === 3 && gadgets.length === 3 && upgrades.length === d.weapons.length);
+assert(suits.every(s => s.detail.trim()) && gadgets.every(g => positive(g.amount) && g.amount <= 100));
+const products = [...suits, ...upgrades, ...gadgets];
+assert(products.every(p => p.name.trim() && positive(p.price)));
+assert.equal(new Set(products.map(p => p.name)).size, products.length);
+cs += '    public const int StartingCoins = '+startingCoins+';\n';
+for (const [key,val] of Object.entries({gadgetUses,gadgetCooldown})) {
+  cpp += 'inline constexpr int k'+cap(key)+' = '+val+';\n';
+  cs += '    public const int '+cap(key)+' = '+val+';\n';
+}
+for (const [key,list] of Object.entries({
+  suitNames:suits.map(s=>s.name), suitDetails:suits.map(s=>s.detail), suitPrices:suits.map(s=>s.price),
+  weaponPrices:upgrades.map(w=>w.price), gadgetNames:gadgets.map(g=>g.name),
+  gadgetPrices:gadgets.map(g=>g.price), gadgetAmounts:gadgets.map(g=>g.amount)
+})) {
+  const row = list.map(n=>JSON.stringify(n)).join(', ');
+  cs += '    public static readonly '+(typeof list[0]==='string'?'string':'int')+'[] '+cap(key)+' = { '+row+' };\n';
+  if(key==='gadgetAmounts') cpp += 'inline constexpr std::array<int,3> kGadgetAmounts{'+row+'};\n';
+}
+cpp += 'inline constexpr std::array<Weapon, 9> kUpgrades{{\n';
+cs += '    public static readonly Gun[] Upgrades = {\n';
+for (const [id,upgrade] of upgrades.entries()) {
+  const w = d.weapons[id];
+  assert.deepEqual(Object.keys(upgrade).sort(), [w.clip?'clip':'range','damage','name','price'].sort());
+  assert(positive(upgrade.damage) && upgrade.damage>w.damage);
+  if (w.clip) assert(positive(upgrade.clip) && upgrade.clip>w.clip && (upgrade.clip+20)*1.5<=255);
+  else assert(upgrade.range>w.range && upgrade.range<=5);
+  const spec = {...w,...upgrade};
+  const row = fields.map(k=>literal(spec[k])).join(', ');
+  cpp += '  {'+row+'},\n';
+  cs += '        new Gun('+JSON.stringify(spec.name)+', '+row+'),\n';
+}
+cpp += '}};\n';
+cs += '    };\n';
 // One entry per firearm. A path describes successive trigger pulls, while
 // a pellet map describes simultaneous rays on one pull. Only the authority
 // samples rays. The client needs the path and the axes of the same envelope.

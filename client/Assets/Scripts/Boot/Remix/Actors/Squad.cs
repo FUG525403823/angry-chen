@@ -12,7 +12,7 @@ namespace Ac.Remix
         readonly Transform chest,head,gun,burst,signal,pack,shadow;
         readonly Transform[] thigh=new Transform[2], shin=new Transform[2], boot=new Transform[2],
             upper=new Transform[2], lower=new Transform[2], hand=new Transform[2];
-        Transform outfit, model, mechanism, magazine;
+        Transform outfit, model, mechanism, magazine, headgear;
         ReloadMotion loader;
         float shotAge=1,cut;
         int shotStep;
@@ -24,7 +24,7 @@ namespace Ac.Remix
         float cycle,motion,lean,down,reviving,stagger,lastWound,turn,air;
         V last;
         readonly int seat;
-        readonly Mesh defaultHead,defaultPack;
+        readonly Mesh defaultHead,defaultPack,defaultSleeve,defaultBracer,defaultShin;
         static readonly int[] TeamColors={0x348efd,0x19bd91,0xff9a18,0xeb4f4f};
         const int Cloth=0x222b40, DarkRubber=0x10192e, Trim=0x607593, Hair=0x3b2130, Skin=0xfbb17c;
         public Squad(Transform parent,int slot)
@@ -117,17 +117,21 @@ namespace Ac.Remix
                     for(int k=0;k<3;k++) a.Box(At(0,-.024f+k*.031f,.076f),At(.128f,.026f,.065f),Cloth,.012f);
                 }));
             }
+            defaultSleeve=upper[0].GetComponent<MeshFilter>().sharedMesh;
+            defaultBracer=lower[0].GetComponent<MeshFilter>().sharedMesh;
+            defaultShin=shin[0].GetComponent<MeshFilter>().sharedMesh;
             Root.gameObject.SetActive(false);
         }
-        void Dress(int skin,int weapon,int mod,int role) {
-            int uniform=skin+6*role;
+        void Dress(int skin,int weapon,int mod,int role,FieldKit kit) {
+            int suit=kit.Suit;
+            int uniform=skin+6*role+24*suit;
             if(marks!=uniform) {
                 marks=uniform;
                 head.GetComponent<MeshFilter>().sharedMesh=role==0?defaultHead:Portrait(role);
-                pack.GetComponent<MeshFilter>().sharedMesh=role==0?defaultPack:Kit(role);
+                WearSuit(suit,role);
                 if(outfit) {outfit.gameObject.SetActive(false);Object.Destroy(outfit.gameObject);}
                 int dye=skin==0?(role==0?TeamColors[seat]:role==1?0x995032:role==2?0x8f2540:0x684395):GearMesh.Paint[skin];
-                outfit=Put(chest,Cached("Jacket "+dye+"-"+role,a=>{
+                outfit=Put(chest,suit!=0?Uniform.Jacket(suit,role):Cached("Jacket "+dye+"-"+role,a=>{
                     if(role>0) { Coat(a,role,dye);return; }
                     a.Box(V.zero,At(.535f,.602f,.408f),dye,.081f);
                     a.Tube(V.up*.214f,V.up*.329f,.29f,.261f,Red,12);
@@ -141,17 +145,17 @@ namespace Ac.Remix
                 }));
                 lastWeapon=-1;
             }
-            int code=weapon*4+mod;
+            int code=weapon*4+mod+(kit.Upgraded(weapon)?16:0);
             if(lastWeapon==code) return;
             lastWeapon=code;
             if(model) {model.gameObject.SetActive(false);Object.Destroy(model.gameObject);}
             model=Child(gun,"Equipment");
-            GearMesh.Mount(model,weapon,skin,mod,Part.Frame,false,role);
+            GearMesh.Mount(model,weapon,skin,mod,Part.Frame,false,role,kit);
             for(Part part=Part.Mechanic;part<=Part.Accessory;part++)
                 if(GearMesh.HasPart(Data.Loadouts[role,weapon],part))
-                    GearMesh.Mount(model,weapon,skin,mod,part,false,role);
-            mechanism=GearMesh.Mount(model,weapon,skin,mod,Part.Slide,false,role);
-            magazine=GearMesh.Mount(model,weapon,skin,mod,Part.Feed,false,role);
+                    GearMesh.Mount(model,weapon,skin,mod,part,false,role,kit);
+            mechanism=GearMesh.Mount(model,weapon,skin,mod,Part.Slide,false,role,kit);
+            magazine=GearMesh.Mount(model,weapon,skin,mod,Part.Feed,false,role,kit);
             loader=default; shotAge=1;shotStep=0;
         }
         static void Limb(Transform piece,V a,V b)
@@ -176,7 +180,7 @@ namespace Ac.Remix
             Root.gameObject.SetActive(true);
             int g=p.Gun;
             int mod=(p.Mods>>(2*g))&3;
-            Dress(p.Skin,g,mod,p.Role);
+            Dress(p.Skin,g,mod,p.Role,p.Kit);
             burst.localPosition=Armory.Muzzle(p.Weapon,mod,p.Weapon==4?shotStep+1:p.Shots);
             V pos=display?V.zero:XZ(p.At,p.Height);
             float rate=fresh?1:1-Mathf.Exp(-dt*27);

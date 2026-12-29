@@ -15,7 +15,7 @@ namespace Ac.Remix
         float yaw=72, pitch, released, zoom=1, zoomGoal=1, shotAt=-5, baseSize;
         Transform mechanism, flash, shell;
         V extents;
-        int kind, variant, rounds, id;
+        int kind, variant, rounds, id, gadget;
         bool melee;
         int strikeStep;
         Quaternion strikeFrom=Quaternion.identity, strikeRotation=Quaternion.identity;
@@ -32,8 +32,9 @@ namespace Ac.Remix
         public bool Ejecting => shell && shell.gameObject.activeSelf;
         Squad actor;
         Player dressed;
-        public void Display(int gun,int skin,int mod,bool outfit,Turntable previous,int role)
+        public void Display(int gun,int skin,int mod,bool outfit,Turntable previous,int role,FieldKit kit,int gadgetId=-1)
         {
+            gadget=gadgetId;
             id=Data.Loadouts[role,gun]; kind=id==8?1:gun; variant=mod;
             melee=role==2 && gun!=0;
             var root=Child(transform,"Studio");
@@ -43,20 +44,23 @@ namespace Ac.Remix
             holder=pivot;
             var weapon=Child(pivot,"Exhibit");
             var bounds=new Bounds();
-            if(outfit) {
+            if(gadget>=0) {
+                yaw=153;
+                Put(weapon,GadgetModel.Make(gadget),default,false);
+            } else if(outfit) {
                 yaw=154;
-                weapon.localPosition=V.down*.99f;
+                weapon.localPosition=V.down*(kit.Suit==0?.99f:1.055f);
                 actor=new Squad(weapon,0);
-                dressed=new Player {Hp=100,Skin=skin,Role=role,Gun=gun,Mods=mod<<(gun*2)};
+                dressed=new Player {Hp=100,Skin=skin,Role=role,Gun=gun,Mods=mod<<(gun*2),Kit=kit};
                 actor.Pose(dressed,0,0,true);
             } else for(int i=0;i<=(int)Part.Accessory;++i) {
                 if(!GearMesh.HasPart(id,(Part)i) || kind==2 && i==(int)Part.Feed) continue;
-                var piece=GearMesh.Mount(weapon,gun,skin,mod,(Part)i,false,role);
+                var piece=GearMesh.Mount(weapon,gun,skin,mod,(Part)i,false,role,kit);
                 if(i==1) mechanism=piece;
                 var local=piece.GetComponent<MeshFilter>().sharedMesh.bounds;
                 if(i==0) bounds=local; else bounds.Encapsulate(local);
             }
-            if(!outfit) {
+            if(!outfit && gadget<0) {
                 extents=bounds.extents;
                 weapon.localPosition=-bounds.center;
                 if(!melee) {
@@ -65,13 +69,13 @@ namespace Ac.Remix
                     shell.GetComponent<MeshRenderer>().sharedMaterial=Resources.Load<Material>("RemixGear");
                 }
             }
-            else Put(weapon,Cached("Fitting dais",a=>{
+            else if(outfit) Put(weapon,Cached("Fitting dais",a=>{
                 a.Tube(V.down*.13f,V.up*.012f,.91f,.88f,0x26354d,22);
                 a.Ring(V.up*.018f,.87f,.033f,Lit(Mint),30,true);
                 a.Ring(V.up*.017f,.69f,.014f,0x6687aa);
             }),default,false);
             // Detach the model from canvas scaling in both the game and the capture camera.
-            if(previous && previous.id==id && (previous.actor!=null)==outfit) {
+            if(previous && previous.id==id && (previous.actor!=null)==outfit && previous.gadget==gadget) {
                 // Preserve a chosen angle when comparing two parts on the same weapon.
                 manual=previous.manual; framing=previous.framing;
                 yaw=previous.yaw; pitch=previous.pitch;
@@ -85,7 +89,7 @@ namespace Ac.Remix
             station=lens.transform.localPosition;
             lens.enabled=false;
             lens.orthographic=true;
-            baseSize=outfit?1.22f:Mathf.Max(.146f,bounds.size.z*.27f);
+            baseSize=gadget>=0?.84f:outfit?(kit.Suit==0?1.22f:1.32f):Mathf.Max(.146f,bounds.size.z*.27f);
             lens.orthographicSize=baseSize;
             lens.nearClipPlane=.1f;lens.farClipPlane=4;
             lens.clearFlags=CameraClearFlags.SolidColor;
@@ -126,12 +130,12 @@ namespace Ac.Remix
         }
         public void ResetAngle() {
             manual=false;
-            yaw=actor==null?72:154;
+            yaw=gadget>=0?153:actor==null?72:154;
             pitch=0; zoomGoal=1; framing=Vector2.zero; released=Time.unscaledTime;
         }
         public void Fire() {
             float age=Time.unscaledTime-shotAt;
-            if(actor!=null || age<(melee?(kind==2?.55f:.24f):Data.Weapons[id].Interval/(float)Data.Hz)) return;
+            if(actor!=null || gadget>=0 || age<(melee?(kind==2?.55f:.24f):Data.Weapons[id].Interval/(float)Data.Hz)) return;
             if(melee) {
                 strikeStep=id==6?0:Time.unscaledTime-shotAt>.8f?1:strikeStep%3+1;
                 strikeFrom=strikeRotation;
@@ -170,7 +174,7 @@ namespace Ac.Remix
             var shot=rounds>0?ShotMotion.Sample(id,rounds-1,age,id==3?Mathf.Min(12,rounds-1):0):default;
             holder.localRotation=Quaternion.Euler(pitch+(actor==null?6:0),yaw+idleOrbit,actor==null?-4:0)
                 *Quaternion.Euler(shot.Angles);
-            if(melee && actor==null) {
+            if(melee && actor==null && gadget<0) {
                 float phase=age/Strike.Duration(strikeStep,false);
                 var rest=new Strike.Pose(V.zero,id==6?At(-32,10,6):At(-34,-12,9));
                 var from=new Strike.Pose(V.zero,rest.Rotation*strikeFrom);
@@ -178,7 +182,7 @@ namespace Ac.Remix
                 holder.localRotation*=Quaternion.Slerp(Quaternion.identity,strikeRotation,.57f);
             }
             float fit=baseSize;
-            if(actor==null) {
+            if(actor==null && gadget<0) {
                 holder.localPosition=holder.localRotation*shot.Grip*.53f;
                 PreviewMotion(age,shot);
                 // The tall and wide projections vary independently as the model turns.
@@ -198,8 +202,11 @@ namespace Ac.Remix
             lens.Render();
         }
         void Update() { Draw(); }
+        void OnDisable() { if(studio) studio.gameObject.SetActive(false); }
+        void OnEnable() { if(studio) studio.gameObject.SetActive(true); }
         void OnDestroy()
         {
+            actor?.Dispose();
             if(lens) lens.targetTexture=null;
             if(studio) Destroy(studio.gameObject);
             if(canvas) RenderTexture.ReleaseTemporary(canvas);

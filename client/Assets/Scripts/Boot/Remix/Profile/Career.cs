@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Ac.Remix
 {
     [Serializable]
-    internal sealed class Career
+    internal sealed partial class Career
     {
         public int format=1, runs, wins, tours, shots, hits, kills, rescues, bestWave, highScore, maps;
         public int mods, contract, tool, skin, title;
@@ -71,7 +71,7 @@ namespace Ac.Remix
             int shift=gun*2;
             mods=(mods & ~(3<<shift)) | ((value&3)<<shift);
         }
-        public void Result(State s,Player p,int mapsSeen,int elitesSeen,int bossSeen)
+        public int Result(State s,Player p,int mapsSeen,int elitesSeen,int bossSeen)
         {
             ++runs; shots+=p.Shots;hits+=p.Hits;rescues+=p.Rescues;
             maps|=mapsSeen;cards|=(int)p.Cards;relics|=p.Relics;foes|=elitesSeen;bosses|=bossSeen;
@@ -81,6 +81,9 @@ namespace Ac.Remix
             }
             if(s.Mode==Mode.Endless) bestWave=Math.Max(bestWave,s.Wave-1);
             highScore=Math.Max(highScore,s.Score);
+            int earned=Math.Min(int.MaxValue-coins,Earnings(s,p));
+            coins+=earned;
+            return earned;
         }
         public static Career Open(string file)
         {
@@ -89,7 +92,8 @@ namespace Ac.Remix
                 if(!File.Exists(path)) continue;
                 try {
                     var data=JsonUtility.FromJson<Career>(File.ReadAllText(path));
-                    if(data==null || data.format!=1 || data.runs<0 || data.wins<0 || data.wins>data.runs) continue;
+                    if(data==null || data.format!=1 || data.runs<0 || data.wins<0 || data.wins>data.runs ||
+                       !data.ReadShop()) continue;
                     if(data.defeated==null || data.defeated.Length!=6) data.defeated=new int[6];
                     data.maps&=63;data.cards&=0xffffff;data.mods&=63;data.relics&=63;data.bosses&=63;data.foes&=63;
                     if(data.outfits==null || data.outfits.Length!=4) data.outfits=new int[4];
@@ -150,6 +154,7 @@ namespace Ac.Remix
         uint trackedRun,recordedRun;
         readonly int[] trackedBossWins=new int[6];
         public int NewUnlocks {get;private set;}
+        public int EarnedCoins {get;private set;}
         public Career Record {get;private set;}
         public bool SaveWarning {get;private set;}
         void ReadCareer()
@@ -183,6 +188,7 @@ namespace Ac.Remix
             Press(Op.Loadout,16+Record.mods);
             Press(Op.Loadout,80+Record.skin);
             Press(Op.Loadout,88+Record.title);
+            Press(Op.Kit,Record.Kit.Packed);
         }
         static string NamesOf(int mask)
         {
@@ -211,7 +217,7 @@ namespace Ac.Remix
                 previousCoats=Record.Owned; previousHeroes=Record.Heroes;
                 HeroRewards=heroMessage=""; heroToastUntil=0;
                 Array.Clear(trackedBossWins,0,6);
-                trackedRun=s.Run; runMaps=runFoes=runBosses=NewUnlocks=0;
+                trackedRun=s.Run; runMaps=runFoes=runBosses=NewUnlocks=EarnedCoins=0;
             }
             Progress(s);
             if(s.Phase==Phase.Fight) {
@@ -228,7 +234,7 @@ namespace Ac.Remix
             }
             if(s.Phase!=Phase.Result || recordedRun==s.Run) return;
             recordedRun=s.Run;
-            Record.Result(s,session.Me,runMaps,runFoes,runBosses);
+            EarnedCoins=Record.Result(s,session.Me,runMaps,runFoes,runBosses);
             NewUnlocks=Record.Owned & ~previousCoats;
             HeroRewards=NamesOf(Record.Heroes & ~previousHeroes);
             SaveCareer();

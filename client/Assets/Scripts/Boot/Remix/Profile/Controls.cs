@@ -8,7 +8,7 @@ namespace Ac.Remix
     internal enum Bind {
         Forward, Back, Left, Right, Sprint, Dash,
         Shoot, Aim, Reload, Next, Inspect, Ping,
-        Pistol, Primary, Secondary, Rage, Tool, Use, Extract
+        Pistol, Primary, Secondary, Rage, Tool, Use, Extract, Gadget
     }
 
     internal sealed partial class RemixGame
@@ -16,7 +16,7 @@ namespace Ac.Remix
         static readonly KeyCode[] DefaultKeys={
             KeyCode.W,KeyCode.S,KeyCode.A,KeyCode.D,KeyCode.LeftShift,KeyCode.Space,
             KeyCode.Mouse0,KeyCode.Mouse1,KeyCode.R,KeyCode.Q,KeyCode.V,KeyCode.Mouse2,
-            KeyCode.Alpha3,KeyCode.Alpha1,KeyCode.Alpha2,KeyCode.F,KeyCode.G,KeyCode.E,KeyCode.X
+            KeyCode.Alpha3,KeyCode.Alpha1,KeyCode.Alpha2,KeyCode.F,KeyCode.G,KeyCode.E,KeyCode.X,KeyCode.H
         };
         static readonly KeyCode[] Candidates=(KeyCode[])Enum.GetValues(typeof(KeyCode));
         readonly KeyCode[] keys=(KeyCode[])DefaultKeys.Clone();
@@ -34,7 +34,13 @@ namespace Ac.Remix
         static void LoadBindings(KeyCode[] target,Func<string,int,int> read)
         {
             for(int i=0;i<target.Length;++i) {
-                var k=(KeyCode)read("ac4.key."+i,(int)DefaultKeys[i]);
+                var fallback=DefaultKeys[i];
+                if(i==(int)Bind.Gadget && Array.IndexOf(target,fallback,0,i)>=0) {
+                    // A pre-shop profile may already use H. Keep all its bindings.
+                    for(var candidate=KeyCode.A;candidate<=KeyCode.Z;++candidate)
+                        if(Array.IndexOf(target,candidate,0,i)<0) { fallback=candidate; break; }
+                }
+                var k=(KeyCode)read("ac4.key."+i,(int)fallback);
                 if(!ValidKey(k) || Array.IndexOf(target,k,0,i)>=0) {
                     Array.Copy(DefaultKeys,target,target.Length);return;
                 }
@@ -137,7 +143,7 @@ namespace Ac.Remix
     {
         static readonly string[] BindNames={
             "向前","后退","向左","向右","冲刺","闪避","攻击","瞄准 / 弹反","装填","换枪","检视","标记",
-            "小手枪","主武器","第二武器","狂暴","工具","交互 / 救援","撤离投票"
+            "小手枪","主武器","第二武器","狂暴","工具","交互 / 救援","撤离投票","随身道具"
         };
         static readonly string[] SettingsTabs={"声音","画面","鼠标","按键"};
         static readonly Icon[] TabIcons={Icon.Speaker,Icon.Spark,Icon.Target,Icon.Space};
@@ -185,7 +191,7 @@ namespace Ac.Remix
                 for(int i=0;i<BindNames.Length;i++) {
                     int bind=i>=12 && i<=14 ? 12+(i-11)%3 : i;
                     float x=(i/6-1)*473,y=-228+i%6*83;
-                    if(i==18) { x=473;y=270; }
+                    if(i>=18) { x=(19-i)*473;y=270; }
                     Label(page,BindNames[bind],x-103,y,22,Paper,186,TextAnchor.MiddleLeft);
                     string key=game.Key((Bind)bind);
                     ActionButton(page,key,x+85,y,204,52,Slate,()=>game.Listen(bind),false,key.Length>10?16:21);

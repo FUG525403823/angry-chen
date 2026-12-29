@@ -56,14 +56,14 @@ namespace Ac.Remix
             g==7?At(0,.007f,.718f):g==8?At(0,.007f,.397f):
             g==0?At(0,.031f,mod==1?.229f:.2f):g==1?At(0,.007f,mod==2?.56f:.515f):
             At((shots&1)==1?.026f:-.026f,.009f,mod==1?.572f:.52f);
-        void Rig(int g,int skin,int mod,int role)
+        void Rig(int g,int skin,int mod,int role,FieldKit kit)
         {
-            int code=role*24+skin*4+mod;
+            int code=mod|(skin<<2)|(role<<5)|(kit.Suit<<7)|(kit.Upgraded(g)?512:0);
             if(built[g]==code) return;
             if(gun[g]) { gun[g].gameObject.SetActive(false); Object.Destroy(gun[g].gameObject); }
             built[g]=code;
-            var rig=gun[g]=Child(hands,Data.Weapons[Data.Loadouts[role,g]].Name);
-            Transform Add(Part part)=>GearMesh.Mount(rig,g,skin,mod,part,true,role);
+            var rig=gun[g]=Child(hands,kit.Weapon(role,g).Name);
+            Transform Add(Part part)=>GearMesh.Mount(rig,g,skin,mod,part,true,role,kit);
             Add(Part.Frame);slide[g]=Add(Part.Slide);feed[g]=Add(Part.Feed);
             grip[g]=Add(Part.Grip);support[g]=Add(Part.Support);
             mechanic[g]=Add(Part.Mechanic);
@@ -75,7 +75,7 @@ namespace Ac.Remix
             rig.gameObject.SetActive(false);
         }
         public void Ready(Player p) {
-            for(int g=0;g<3;g++) Rig(g,p.Skin,(p.Mods>>(g*2))&3,p.Role);
+            for(int g=0;g<3;g++) Rig(g,p.Skin,(p.Mods>>(g*2))&3,p.Role,p.Kit);
         }
         public void Stow() {
             CancelInspect();
@@ -128,7 +128,7 @@ namespace Ac.Remix
             int g=p.Gun;
             int mod=(p.Mods>>(g*2))&3;
             if(active!=g) {
-                Rig(g,p.Skin,mod,p.Role);active=g; activeId=p.Weapon;
+                Rig(g,p.Skin,mod,p.Role,p.Kit);active=g; activeId=p.Weapon;
                 slash=parryPose=miss=0;slashStep=0;bladeLight?.Hide();
                 for(int i=0;i<3;++i) if(gun[i]) gun[i].gameObject.SetActive(i==g);
                 lower=1;loader=default;inspect=ads=0;shotAge=1;kickStep=firedRound=0;ejectAt=-1;

@@ -12,7 +12,8 @@ namespace Ac.Remix
         static readonly string[] News={"","流星雨","羊群突袭","狂欢补给"};
         Meter hpBar, clipBar, progressBar, barrierBar;
         Text barrierHelp, heroNotice, heroWeapon;
-        Ability rage, dash, tool;
+        Ability rage, dash, tool, gadget;
+        Text gadgetCount;
         PanelInk flash;
         GameObject shieldRoot, scope;
         Emblem weapon, targetIcon, reloadIcon;
@@ -128,6 +129,13 @@ namespace Ac.Remix
             dash=new Ability(page,Icon.Dash,-109,g.Key(Bind.Dash),Aqua,63);
             rage=new Ability(page,Icon.Rage,0,g.Key(Bind.Rage),Sun,81);
             tool=new Ability(page,p.Tool==0?Icon.Med:p.Tool==1?Icon.Snow:Icon.Crate,109,g.Key(Bind.Tool),Aqua,63);
+            gadget=null;
+            if(p.Kit.Gadget!=0) {
+                int index=p.Kit.Gadget-1;
+                gadget=new Ability(page,GadgetIcon(index),218,g.Key(Bind.Gadget),GadgetTint(index),63);
+                Label(page,Data.GadgetNames[index],327,345,17,Paper,134,TextAnchor.MiddleLeft,false,2);
+                gadgetCount=Label(page,"",327,372,18,Aqua,134,TextAnchor.MiddleLeft,false,2);
+            }
             for(int i=0;i<threats.Length;++i) {
                 threats[i]=Label(page,"",0,0,18,Coral,200,TextAnchor.MiddleCenter,false,2);
                 arrows[i]=Mark(page,Icon.Down,0,0,23,Coral);
@@ -228,6 +236,11 @@ namespace Ac.Remix
             dash.Set(1-p.DashLock/(float)Math.Max(1,p.DashCooldown),p.DashLock);
             float maxTool=Data.Hz*(p.Contract==5?27:18)*((p.Relics&32)!=0?.75f:1f);
             tool.Set(1-p.ToolLock/maxTool,p.ToolLock);
+            if(gadget!=null) {
+                gadget.Set(s.GadgetUses==0?0:1-s.GadgetLock/(float)Data.GadgetCooldown,s.GadgetLock);
+                gadgetCount.text=s.GadgetUses>0?"剩余 "+s.GadgetUses+" 次":"已用完";
+                gadgetCount.color=s.GadgetUses>0?Aqua:Sub;
+            }
             int loaded=p.Ammo[p.Gun], max=p.Capacity[p.Gun];
             weapon.Shape=WeaponMark(p.Weapon);
             weapon.gameObject.SetActive(p.Reload==0);
@@ -307,7 +320,8 @@ namespace Ac.Remix
             heroNotice.text=game.HeroToast;
             string inspectHint=p.Hp<=0 || s.Carrying?"":game.Inspecting?"    ·    检视中":
                 "    ·    "+game.Key(Bind.Inspect)+" 检视";
-            heroWeapon.text=game.Key(Bind.Pistol+p.Gun)+"   "+Data.Weapons[p.Weapon].Name+inspectHint;
+            heroWeapon.text=game.Key(Bind.Pistol+p.Gun)+"   "+p.Equipped.Name+inspectHint;
+            heroWeapon.color=p.Kit.Upgraded(p.Gun)?Sun:Aqua;
             tip.color=Paper;
             if(p.Stagger>0) {
                 hint="弹反失败   ·   僵直  "+(p.Stagger/(float)Data.Hz).ToString("0.00")+" 秒"; tip.color=Coral;

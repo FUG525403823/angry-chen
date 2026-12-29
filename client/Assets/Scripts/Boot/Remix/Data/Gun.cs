@@ -1,5 +1,19 @@
 namespace Ac.Remix
 {
+    // One byte travels with the lobby loadout and every teammate snapshot.
+    internal readonly struct FieldKit
+    {
+        public readonly int Packed;
+        public FieldKit(int packed) { Packed=packed; }
+        public FieldKit(int suit,int upgrades,int gadget) : this(suit|(upgrades<<2)|(gadget<<5)) {}
+        public int Suit => Packed&3;
+        public int Upgrades => (Packed>>2)&7;
+        public int Gadget => Packed>>5;
+        public bool Upgraded(int slot) => (Upgrades&(1<<slot))!=0;
+        public Gun Weapon(int role,int slot) =>
+            (Upgraded(slot)?Data.Upgrades:Data.Weapons)[Data.Loadouts[role,slot]];
+    }
+
     internal readonly struct KickStep
     {
         public readonly float Side, Rise;

@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Bosses','Inspect','Arsenal','Clip','Showroom','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
+    [ValidateSet('Bosses','Inspect','Arsenal','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,3)][int]$Role=0,
     [ValidateRange(0,7)][int]$Route=7,
@@ -64,6 +64,12 @@ $extra=switch($Case) {
         $expected+=@('contract-1','contract-2','contract-6')
         $expected+=@(foreach($g in 0..2){foreach($frame in 'shot','eject','tilt','zoom','pan'){"bench-$frame-$g"}})
         @('-proofShowroom','1')
+    }
+    'Shop' {
+        $limit=170
+        $expected=@('home','suit-0','suit-1','suit-2','weapon-0','weapon-1','weapon-2','original',
+            'gadget-0','gadget-1','gadget-2','confirm','equipped','insufficient','shop-gear','shop-fight','result')
+        @('-proofMode','6','-proofShop','1','-proofWaves','1')
     }
     'Menus' {
         $expected=@('gear-5','book-6','scene-5','config-3','swapped')
@@ -177,8 +183,12 @@ try {
     if($Case -eq 'Showroom' -and @($lines -match 'bench action, drag, zoom and reset gun=').Count -ne 3) {
         throw 'Incomplete weapon controls'
     }
-    if($Case -in 'Ranch','Tour','Endless','Pause','FrameTime','Startup' -and !($lines -match 'career readback=True')) {
+    if($Case -in 'Ranch','Tour','Endless','Pause','FrameTime','Startup','Shop' -and !($lines -match 'career readback=True')) {
         throw 'Missing career readback'
+    }
+    if($Case -eq 'Shop' -and (!($lines -match 'shop purchases and rollback verified') -or
+        !($lines -match 'shop playthrough passed') -or !($lines -match "loadout=True role=$Role "))) {
+        throw 'Incomplete shop verification'
     }
     if($Case -eq 'Menus' -and !($lines -match 'feedback draft checked from Home')){throw 'Home feedback'}
     if($Case -eq 'Pause' -and (!($lines -match 'feedback draft checked from Pause') -or !($lines -match 'feedback draft checked from End'))){throw 'Pause and end feedback'}

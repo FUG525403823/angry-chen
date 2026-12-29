@@ -61,10 +61,24 @@ namespace Ac.Remix
                 t.rotation=Quaternion.Euler(0,Clock*56,0);
             }
         }
+        public static string GadgetStat(int id) => id==1?"护盾":id==2?"生命":"怒气";
+        void ActivateGadget()
+        {
+            var p=session.Me;
+            int id=p.Kit.Gadget;
+            if(id==0) return;
+            var s=session.State;
+            string why=s.GadgetUses==0?"道具已用完，下局补满":s.GadgetLock>0?"道具冷却中":
+                id==1 && p.Shield>=100?"护盾已满":id==2 && p.Hp>=p.MaxHp?"生命已满":
+                id==3 && p.Fury>0?"狂暴中无法充能":id==3 && p.Rage>=100?"怒气已满":"";
+            if(why.Length==0) { Press(Op.Gadget);return; }
+            supplyUntil=Clock+1.4f;
+            supplyMessage=why;
+        }
         public string SupplyHint()
         {
-            if(session.Me.Role==2) return "";
             if(Clock<supplyUntil) return supplyMessage;
+            if(session.Me.Role==2) return "";
             var state=session.State;
             for(int i=0;i<2;i++) {
                 if((XZ(Data.Maps[state.Map].Stations[i])-feet).sqrMagnitude>6.25f) continue;

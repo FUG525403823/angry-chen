@@ -47,6 +47,17 @@ namespace Ac.Distribution
         }
         static Release TestManifest()
         {
+            const string listing=@"{""tag_name"":""v55.1.0"",""draft"":false,""prerelease"":false,""assets"":[
+                {""id"":81,""name"":""angry-chen.manifest"",""size"":1340,""state"":""uploaded""},
+                {""id"":92,""name"":""AngryChen-Setup.exe"",""size"":5,""state"":""uploaded""}]}";
+            long Resolve(string text,Release candidate) =>
+                Program.PublicAsset(new MemoryStream(Encoding.UTF8.GetBytes(text)),candidate);
+            Require(Resolve(listing,null)==81 && Resolve(listing,Fixture())==92,"GitHub release assets");
+            foreach(var bad in new[]{listing.Replace("v55.1.0","v55.1.1"),listing.Replace("false","true"),
+                listing.Replace("uploaded","starter"),listing.Replace(":5,",":6,"),listing.Replace(":92",":0"),
+                listing.Replace("angry-chen.manifest","AngryChen-Setup.exe"),listing.Replace(".exe",".tmp")})
+                Reject<InvalidDataException>(()=>Resolve(bad,Fixture()),"wrong GitHub release");
+            Console.WriteLine("PASS GitHub public asset fallback and version checks");
             using(var key=new RSACryptoServiceProvider(3072,new CspParameters(24) {
                 Flags=CspProviderFlags.CreateEphemeralKey
             })) {

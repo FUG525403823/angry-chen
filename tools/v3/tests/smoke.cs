@@ -236,12 +236,14 @@ internal static class RoomTest
                 if (team[i].Slot != i || team[0].Code != team[i].Code) throw new Exception("slot");
             }
             team[0].Effect = e => { if (e.Kind == Fx.Shot) ++shots; if (e.Kind == Fx.Hit) ++hits; };
+            FieldKit Kit(int slot) => new FieldKit(slot,slot+1,1);
             foreach (var p in team) {
                 p.Press(Op.Loadout, default, p.Slot % 3);
                 p.Press(Op.Loadout, default, 8 + p.Slot);
                 p.Press(Op.Loadout, default, 16 + p.Slot * 21);
                 p.Press(Op.Loadout, default, 80 + p.Slot);
                 p.Press(Op.Loadout, default, 88 + p.Slot);
+                p.Press(Op.Kit, default, Kit(p.Slot).Packed);
                 p.Press(Op.Ready, default, 1);
             }
             Until(() => Array.TrueForAll(team, p => p.State.Phase == Phase.Loading));
@@ -249,7 +251,9 @@ internal static class RoomTest
                 for (int i = 0; i < team.Length; ++i) {
                     var seat = p.State.Players[i];
                     if (seat.Tool != i % 3 || seat.Mods != i * 21 || seat.Contract != i ||
-                        seat.Skin != i || seat.Title != i) throw new Exception("loadout");
+                        seat.Skin != i || seat.Title != i || seat.Kit.Packed!=Kit(i).Packed ||
+                        seat.Capacity[1]!=Kit(i).Weapon(0,1).Clip+(i==2?-5:i==3?20:0))
+                        throw new Exception("loadout");
                 }
                 p.Press(Op.Loaded, default);
             }
@@ -263,8 +267,11 @@ internal static class RoomTest
                 var z = t.At.Z - p.Me.At.Z;
                 p.Press(Op.Fire, new Sample { Yaw = (float)(Math.Atan2(x,z)*180/Math.PI), Pitch = -2.3f });
                 p.Press(Op.Dash, new Sample { X = 1 });
+                p.Press(Op.Gadget, default);
+                p.Press(Op.Gadget, default);
             }
-            Until(() => hits > 0 && shots == 4 && Array.TrueForAll(team, p => p.Me.Shots == 1 && p.Me.DashLock > 0));
+            Until(() => hits > 0 && shots == 4 && Array.TrueForAll(team, p => p.Me.Shots == 1 && p.Me.DashLock > 0 &&
+                p.State.GadgetUses==Data.GadgetUses-1 && p.State.GadgetLock>0 && p.Me.Shield>=Data.GadgetAmounts[0]));
             double resumeAt = Now + 2.3;
             var fourth = team[3]; team[3] = null;
             int originalPort=fourth.LocalPort;
@@ -274,6 +281,8 @@ internal static class RoomTest
             Until(() => !fourth.Resuming && team[0].State.Players[3].Online);
             if(fourth.LocalPort==originalPort || fourth.Reconnections!=1) throw new Exception("stale endpoint");
             if (fourth.Me.Shots != 1 || fourth.Slot != 3) throw new Exception("resume identity");
+            if (fourth.Me.Kit.Packed!=Kit(3).Packed || fourth.State.GadgetUses!=Data.GadgetUses-1 ||
+                fourth.State.GadgetLock<=0) throw new Exception("lost kit or gadget use on resume");
             team[0].Dispose(); team[0] = null;
             Until(() => team[1].State.Host == 1);
             if(fourth.Me.Primary!=3) throw new Exception("lost core on resume");
