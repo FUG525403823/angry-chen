@@ -384,6 +384,27 @@ namespace Ac.Remix
             if(motion.sqrMagnitude>.0001f)
                 p.Mesh.rotation=Quaternion.LookRotation(motion,Mathf.Abs(motion.normalized.y)>.99f?V.forward:V.up);
         }
+        // Generate the shared geometry during scene loading. Later spawns
+        // reuse these actors or the cached meshes, including cut-off heads.
+        void PrimeActors(State s)
+        {
+            for(int i=0;i<pool.Length;i++) {
+                var kind=(Breed)i;
+                bool boss=kind==Breed.Boss;
+                if(boss && s.Goal!=Goal.Captain && s.Goal!=Goal.King) continue;
+                if(!boss && s.Mode==Mode.Challenge) {
+                    Breed guard=s.BossId==1?Breed.Ram:s.BossId==3?Breed.Tank:
+                        s.BossId==7?Breed.Gold:s.BossId==9?Breed.Palladium:Breed.Boss;
+                    if(kind!=guard) continue;
+                }
+                int count=boss?s.BossId>=12?Data.MaxChains:1:2;
+                while(pool[i].Count<count) {
+                    var model=new Flock(actors,kind,s.BossId);
+                    model.Root.gameObject.SetActive(false);
+                    pool[i].Push(model);
+                }
+            }
+        }
         void Flocks(float dt)
         {
             var h=session.Herd;

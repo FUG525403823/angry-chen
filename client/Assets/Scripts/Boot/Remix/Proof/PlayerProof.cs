@@ -368,7 +368,7 @@ namespace Ac.Remix
             {
                 if(!int.TryParse(Arg("-proofWaves"),out int limit)) limit=3;
                 if(!session.Me.WantsOut && (report!=null ? s.Played>=Data.Hz*report.Seconds : s.Wave>limit)) Press(Op.Extract,1);
-                if(s.Elapsed>180 && (s.Wave==3 || s.Wave==5 || s.Wave%10==0)) Capture("wave-"+s.Wave);
+                if(s.Elapsed>180 && (s.Wave==3 || s.Wave%5==0)) Capture("wave-"+s.Wave);
             }
             if(s.Elapsed>0 && s.Elapsed%1000<5 && captured.Add("at-"+s.Wave+"-"+s.Stage+"-"+s.Elapsed/1000))
                 Debug.Log("[proof] elapsed="+s.Elapsed+" seconds="+s.Played/Data.Hz+" stage="+s.Stage+" wave="+s.Wave+

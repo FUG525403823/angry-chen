@@ -77,7 +77,7 @@ namespace Ac.Remix
                     if(i==0) legsA=t; else legsB=t;
                 }
             }
-            renderers=puppet.GetComponentsInChildren<MeshRenderer>();
+            renderers=puppet.GetComponentsInChildren<MeshRenderer>(true);
             shadow=Put(Root,Cached("Hoof shadow",a=>a.Ball(V.zero,At(.79f,.014f,.82f),0x586332,12,4)),V.up*.024f,false);
             cue=Put(Root,Cached("Rush line",a=>{
                 for(int i=-1;i<=1;i+=2) a.Box(At(i*.76f,0,.5f),At(.08f,.025f,1),Lit(0xff3923));

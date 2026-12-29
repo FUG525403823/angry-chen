@@ -58,3 +58,24 @@ AC_TEST(remix_challenge_reselecting_same_home_sheep_pig_and_worm_resets_ready) {
   r.begin();r.fight();r.timer=1;r.step();
   AC_CHECK(r.result==Result::Time && r.defeated[12]==0);
 }
+
+AC_TEST(remix_challenge_dismisses_surviving_guards_on_direct_shield_break) {
+  for(int id:{1,3,7,9}) {
+    Run r;r.add("host");r.configureRoom(choice(id,1));r.begin();r.fight();
+    for(int phase=3;phase>0;--phase) {
+      r.leader()->exposed=0;
+      r.bossHp=r.leader()->hp=r.bossMax*phase/4;
+      r.regroup();
+      AC_CHECK_EQ(r.herd.size(),3u);
+      AC_CHECK_EQ(r.escorts,2);
+      auto& barrier=r.leader()->barrier;
+      barrier.half(0);barrier.half(0);
+      r.regroup();
+      AC_CHECK_EQ(r.herd.size(),1u);
+      AC_CHECK_EQ(r.escorts,0);
+      AC_CHECK(r.leader()->exposed==150 && !r.leader()->shielded);
+      AC_CHECK_EQ(r.slain,0);
+      AC_CHECK_EQ(r.players[0].body.kills,0);
+    }
+  }
+}

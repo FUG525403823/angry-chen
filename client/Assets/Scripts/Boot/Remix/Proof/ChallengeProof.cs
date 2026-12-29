@@ -16,7 +16,7 @@ namespace Ac.Remix
             var h=session.Herd;
             for(int i=0;i<h.Count;i++) {
                 var row=h.Rows[i];
-                if(row.Breed!=Breed.Boss && (row.Flags&32)==0 && s.Barrier>0) {
+                if(row.Breed!=Breed.Boss && (row.Flags&32)==0) {
                     Debug.LogError("[proof] unexpected wave in challenge"); Application.Quit(4);return;
                 }
                 if(!row.Worm) continue;

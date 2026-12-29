@@ -273,6 +273,7 @@ namespace Ac.Remix
             prepared=s.Instance;
             ResetView();
             if(scenery.Map!=s.Map) { scenery.Dispose(); scenery=new Scenery(transform,s.Map); }
+            PrimeActors(s);
             pose=new Sample();
             weapon.Ready(session.Me);
         }

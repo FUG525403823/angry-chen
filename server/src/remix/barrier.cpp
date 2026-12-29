@@ -100,7 +100,7 @@ void Run::regroup() {
     boss->cooldown = 3 * kHz + 25;
     score += 280;
     escorts = 0;
-    for (auto& s : herd) s.escort = false;
+    if(mode!=Mode::Challenge) for (auto& s : herd) s.escort = false;
     for (int i = 0; i < 4; ++i) {
       auto& p = players[i];
       p.carrying = false;
@@ -113,6 +113,9 @@ void Run::regroup() {
     canLocks = {};
     cans = {};
     b = {};
+    // A direct armour break also dismisses any surviving guards. They must
+    // not carry into the next challenge phase or pay an unearned kill.
+    if(mode==Mode::Challenge) std::erase_if(herd,[](const Sheep& s){return s.escort;});
     return;
   }
   const int rounds = goal == Goal::King ? 3 : 2;
