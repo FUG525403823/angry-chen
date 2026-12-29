@@ -86,6 +86,7 @@ void Run::resetMatch() {
   result = Result::None;
   paused = contested = false;
   goal = Goal::Cull;
+  selectedBoss=-1;
   if (story()) map = 0;
   route = stage = played = score = team = 0;
   wave = 1;
@@ -137,6 +138,7 @@ void Run::load() {
     map = stage / 2 + ((route >> (stage/2)) & 1) * 3;
   } else if (mode == Mode::Endless) {
     goal = wave%5==0 ? Goal::Captain : Goal::Cull;
+    selectedBoss=wave%15==10 ? map+6 : -1;
     incident = wave%10==0 ? (wave/10-1)%3+1 : 0;
   } else {
     constexpr Goal goals[] = {Goal::Cull, Goal::Hold, Goal::Escort, Goal::Evac};
@@ -545,7 +547,7 @@ bool Run::evacuating() const {
 void Run::endless() {
   if (incident==1 && elapsed%(8*kHz)==1) {
     for (const auto& p:players) if(p.online && p.body.hp>0 && hazards.size()<22)
-      hazards.push_back({5,p.body.at,{},3.4f,15,84,16});
+      warn({5,p.body.at,{},3.4f,15,84,16});
   }
   if (incident==2 && elapsed%(6*kHz)==1)
     for (auto& s:herd) if (!s.boss()) { s.impulse=s.heading*21.f; s.cooldown=0; }

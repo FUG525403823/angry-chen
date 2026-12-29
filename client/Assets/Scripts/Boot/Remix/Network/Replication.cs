@@ -116,6 +116,7 @@ namespace Ac.Remix
     internal struct Threat
     {
         public int Kind, Life, Delay;
+        public float Heading;
         public Point At;
         public float Radius;
     }
@@ -202,7 +203,7 @@ namespace Ac.Remix
             Count = r.Byte();
             if (Count > Threats.Length) return false;
             for (int i = 0; i < Count; i++)
-                Threats[i] = new Threat { Kind = r.Byte(), At = r.Pos(), Radius = r.Fixed(), Life = r.U16(), Delay = r.U16() };
+                Threats[i] = new Threat { Kind = r.Byte(), At = r.Pos(), Radius = r.Fixed(), Life = r.Byte(), Delay = r.Byte(), Heading = r.Byte()*(360f/256) };
             return r.Done && Map < Data.Maps.Length && Host < 4 && Team <= 4 && Difficulty < Data.Difficulties.Length &&
                    Phase <= Phase.Opening && Mode <= Mode.Endless && Goal <= Goal.King && Result <= Outcome.Evacuated;
         }

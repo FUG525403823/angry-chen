@@ -84,18 +84,51 @@ namespace Ac.Remix
                 Incoming(i,h);
             }
         }
+        readonly int[] payloadKind=new int[28];
+        static Mesh Payload(int kind) => Cached("Payload "+kind,a=>{
+            if(kind==13) {
+                // A mirror image has the boar silhouette, but no crown marker.
+                Boar.Face(a,6,true);
+                a.Ball(At(0,-.05f,-.58f),At(.69f,.61f,.84f),0x6385ee);
+                for(int k=0;k<3;k++) a.Ring(At(0,k*.19f-.23f,-.4f),.75f-k*.07f,.027f,Lit(Mint),20,true);
+            } else if(kind==11) {
+                a.Tube(V.back*.076f,V.forward*.076f,.49f,.49f,Gold,16);
+                for(int j=-1;j<=1;j+=2) {
+                    a.Tube(V.forward*.075f*j,V.forward*.082f*j,.408f,.408f,Lit(0xffd72e),14);
+                    a.Star(V.forward*.087f*j,.341f,0xb96913);
+                }
+            } else if(kind==3) {
+                a.Box(V.zero,At(1.41f,.8f,1.6f),Steel,.12f);
+                a.Box(V.up*.3f,At(1.49f,.144f,1.7f),Red,.058f);
+                for(int j=-1;j<=1;j+=2) {
+                    a.Box(At(j*.414f,0,.8f),At(.343f,.245f,.084f),Lit(Cream),.025f);
+                    a.Round(At(j*.43f,.47f,0),.373f,j<0?Red:Gold);
+                }
+            } else if(kind==2) {
+                a.Round(V.zero,.46f,0xff5728);
+                for(int j=-1;j<=1;++j) a.Tube(At(j*.264f,0,0),At(.093f*j,1.05f-Mathf.Abs(j)*.43f,0),.191f,.017f,Lit(Gold),7);
+            } else if(kind==12) {
+                for(int j=0;j<3;j++) a.Ring(V.up*(.14f*j),1-.15f*j,.03f,Lit(0x5adfff),32,true);
+            } else {
+                a.Tube(V.up*.57f,V.zero,.19f,.04f,Lit(Gold),6);
+                a.Tube(V.up*.7f,V.up*.57f,.187f,.187f,Lit(Cream),6);
+            }
+        });
         void Incoming(int i,Threat h)
         {
-            if(h.Delay==0 || h.Kind==8 || h.Kind==9) {
+            bool actor=h.Kind==2 || h.Kind==3 || h.Kind==11 || h.Kind==12 || h.Kind==13;
+            if(!actor && (h.Delay==0 || h.Kind==8 || h.Kind==9)) {
                 if(incoming[i]) incoming[i].gameObject.SetActive(false);
                 return;
             }
-            if(!incoming[i]) incoming[i]=Put(arenaRoot,Cached("Falling telegraph",a=>{
-                a.Tube(V.up*.57f,V.zero,.19f,.04f,Lit(Gold),6);
-                a.Tube(V.up*.7f,V.up*.57f,.187f,.187f,Lit(Cream),6);
-            }),default,false);
-            incoming[i].gameObject.SetActive(true);
-            incoming[i].position=XZ(h.At,.08f+h.Delay*.055f);
+            int kind=actor?h.Kind:0;
+            if(!incoming[i]) incoming[i]=Put(arenaRoot,Payload(kind),default,false);
+            else if(kind!=payloadKind[i]) incoming[i].GetComponent<MeshFilter>().sharedMesh=Payload(kind);
+            payloadKind[i]=kind;
+            var t=incoming[i]; t.gameObject.SetActive(true);
+            t.position=XZ(h.At,kind==13?1.59f:kind==12?.037f:actor?.69f:.08f+h.Delay*.055f);
+            t.rotation=Quaternion.Euler(0,kind==11?Clock*306:kind==12?Clock*145:h.Heading,0);
+            t.localScale=V.one*(kind==13?2.07f:kind==12?h.Radius*(1-Clock*1.7f%1)*.9f:1);
         }
     }
 }

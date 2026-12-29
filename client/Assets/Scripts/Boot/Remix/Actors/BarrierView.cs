@@ -21,6 +21,15 @@ namespace Ac.Remix
         }
         public static Mesh PartMesh(int map,int n)
         {
+            if(map>=6 && (map!=11 || n<2)) return Cached("Royal weak point "+map,a=>{
+                int core=Lit(map==7?0xff4361:map==8?0xffb433:map==9?0xeb89ff:0x5cf4ff);
+                for(int k=0;k<16;k++) {
+                    V P(int v)=>At(Mathf.Cos(v*Mathf.PI/8),Mathf.Sin(v*Mathf.PI/8),.22f)*.694f;
+                    a.Tube(P(k),P(k+1),.068f,.068f,k%4==0?Lit(Cream):core,6);
+                }
+                a.Star(V.forward*.53f,.405f,Lit(Cream),4);
+                a.Star(V.forward*.546f,.305f,core,4);
+            });
             int type=map==0?0:map==2?1:map==5 && n<2?2:3;
             return Cached("Shield target "+type,a=>{
                 int rim=Lit(0x42ceff), bright=Lit(0xffe24b);
@@ -50,8 +59,8 @@ namespace Ac.Remix
         });
         void DrawBarrier(State s)
         {
-            if(shieldMap!=s.Map) {
-                shieldMap=s.Map; ClearParts(weak); ClearParts(guards);
+            if(shieldMap!=s.BossId) {
+                shieldMap=s.BossId; ClearParts(weak); ClearParts(guards);
             }
             if(bottle) bottle.gameObject.SetActive(false);
             HideAll(dots);
@@ -62,11 +71,11 @@ namespace Ac.Remix
             for(int i=0;i<4;i++) {
                 if(s.Parts[i]==0) { if(weak[i]) weak[i].gameObject.SetActive(false); }
                 else {
-                    if(!weak[i]) weak[i]=Put(arenaRoot,PartMesh(s.Map,i),default,false);
+                    if(!weak[i]) weak[i]=Put(arenaRoot,PartMesh(s.BossId,i),default,false);
                     var t=weak[i]; t.gameObject.SetActive(true);
                     t.position=XZ(s.Nodes[i],s.NodeY[i]);
-                    t.rotation=view.transform.rotation*Quaternion.Euler(0,0,s.Map==0?(i==0?16:-16):Mathf.Sin(Clock*4)*12);
-                    t.localScale=V.one*(Data.BossShapes[s.Map].PartRadius/.68f)*(.96f+.04f*Mathf.Sin(Clock*9));
+                    t.rotation=view.transform.rotation*Quaternion.Euler(0,0,s.BossId==0?(i==0?16:-16):Mathf.Sin(Clock*4)*12);
+                    t.localScale=V.one*(Data.BossShapes[s.BossId].PartRadius/.68f)*(.96f+.04f*Mathf.Sin(Clock*9));
                 }
                 if(s.Flights[i]==0) { if(flights[i]) flights[i].gameObject.SetActive(false); }
                 else {
@@ -81,7 +90,7 @@ namespace Ac.Remix
             for(int i=0;i<herd.Count && count<2;i++) {
                 var guard=herd.Rows[i];
                 if((guard.Flags&32)==0) continue;
-                bool drum=s.Map==1;
+                bool drum=s.BossId==1 || s.BossId==7;
                 if(!guards[count]) guards[count]=Put(arenaRoot,Cached(drum?"Drummer":"Battery",a=>{
                     if(drum) {
                         a.Tube(V.down*.19f,V.up*.19f,.33f,.33f,Red,12);
@@ -99,7 +108,7 @@ namespace Ac.Remix
                 t.rotation=Quaternion.Euler(18,Clock*66,0);
             }
             for(;count<2;count++) if(guards[count]) guards[count].gameObject.SetActive(false);
-            if(s.Map!=2 && s.Map!=3) { HideAll(bottles); return; }
+            if(s.BossId!=2 && s.BossId!=3 && s.BossId!=8) { HideAll(bottles); return; }
             for(int i=0;i<2;i++) {
                 if(!bottles[i]) {
                     bottles[i]=Put(arenaRoot,BottleMesh());
@@ -153,8 +162,8 @@ namespace Ac.Remix
             if(s.Barrier<=0) return;
             var m=Data.Maps[s.Map];
             barrierBar.Set(s.Barrier/(float)s.BarrierMax,2);
-            barrierHelp.text=m.Guide[0]+"   /   "+m.Guide[1]+"   ·   攻击本体也能削盾";
-            if(s.Map!=2 && s.Map!=3) return;
+            barrierHelp.text=Data.BossGuides[s.BossId][0]+"   /   "+Data.BossGuides[s.BossId][1]+"   ·   攻击本体也能削盾";
+            if(s.BossId!=2 && s.BossId!=3 && s.BossId!=8) return;
             string item=s.Map==2?"冷却罐":"冷冻罐";
             if(s.Carrying) { hint=g.Key(Bind.Shoot)+"   投掷"+item; return; }
             int nearest=-1;float d=float.MaxValue;

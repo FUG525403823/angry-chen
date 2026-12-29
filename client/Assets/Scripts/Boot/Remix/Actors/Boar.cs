@@ -7,10 +7,10 @@ namespace Ac.Remix
     // The six silhouettes read at squad distance even without the metal tint.
     internal static class Boar
     {
-        public static readonly int[] Metal={0xd77337,0xaad9f8,0xffbc20,0xd8f4fb,0xb696f8,0x694474};
-        public static readonly int[] Edge={0xffb275,0xf7fcff,0xfff295,0x8fdbe8,0xfbd3ff,0xc971fc};
-        public static readonly int[] Dark={0x793527,0x426687,0xb35019,0x24576f,0x522e88,0x341f45};
-        static readonly int[] Flesh={0xf28b77,0xffaaa0,0xf88d68,0xe38581,0xd98091,0xa45671};
+        public static readonly int[] Metal={0xd77337,0xaad9f8,0xffbc20,0xd8f4fb,0xb696f8,0x694474,0x90c7ff};
+        public static readonly int[] Edge={0xffb275,0xf7fcff,0xfff295,0x8fdbe8,0xfbd3ff,0xc971fc,0xffecf3};
+        public static readonly int[] Dark={0x793527,0x426687,0xb35019,0x24576f,0x522e88,0x341f45,0x513eb3};
+        static readonly int[] Flesh={0xf28b77,0xffaaa0,0xf88d68,0xe38581,0xd98091,0xa45671,0xff7796};
         public static void Feet(Art a,int pair)
         {
             for(int j=-1;j<=1;j+=2) {

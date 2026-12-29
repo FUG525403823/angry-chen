@@ -49,7 +49,9 @@ namespace Ac.Remix
                 case Page.Load:
                     var map = Data.Maps[game.Link.State.Map];
                     bool bossStage=game.Link.State.Goal==Goal.King || game.Link.State.Goal==Goal.Captain;
-                    Curtain(bossStage?map.Boss:map.Name, bossStage?map.Guide[0]+"   /   "+map.Guide[1]:
+                    int bossIndex=game.Link.State.BossId;
+                    var guide=Data.BossGuides[bossIndex];
+                    Curtain(bossStage?Data.BossNames[bossIndex]:map.Name, bossStage?guide[0]+"   /   "+guide[1]:
                         map.Tip.Replace("按 E","按 "+game.Key(Bind.Use))); break;
                 case Page.Battle: HeadsUp(game); break;
                 case Page.Cards: Draft(game); break;

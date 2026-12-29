@@ -210,7 +210,7 @@ namespace Ac.Remix
             var p=link.Me;
             float since=Time.unscaledTime-hitAt;
             bool isBoss=s.Goal==Goal.Captain || s.Goal==Goal.King;
-            boss.text=isBoss?Data.Maps[s.Map].Boss:"";
+            boss.text=isBoss?Data.BossNames[s.BossId]:"";
             float ratio=s.Progress/(float)Math.Max(1,s.Required);
             int parts=s.Goal==Goal.King?4:isBoss?3:
                 s.Mode==Mode.Tour && s.Goal==Goal.Escort?2:
@@ -357,7 +357,7 @@ namespace Ac.Remix
                     var label=threats[n];var glyph=arrows[n++];
                     label.rectTransform.anchoredPosition=new Vector2((projected.x-.5f)*Screen.width/Root.lossyScale.x,
                         (projected.y-.5f)*Screen.height/Root.lossyScale.y);
-                    label.text=guard&&!charging?(s.Map==1?"鼓手":"能源护卫"):
+                    label.text=guard&&!charging?(s.BossId==1?"鼓手":s.BossId==7?"黄金护卫":"能源护卫"):
                         row.Elite>0&&!charging?Data.Elites[row.Elite-1][0]:"";
                     glyph.rectTransform.anchoredPosition=label.rectTransform.anchoredPosition;
                     glyph.rectTransform.localRotation=Quaternion.identity;

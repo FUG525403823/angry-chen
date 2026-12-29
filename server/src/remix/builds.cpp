@@ -244,6 +244,6 @@ void Run::eliteStep(Sheep& s, int target) {
     event(Fx::Pickup, target, s.at, {}, 24);
   }
   if (s.elite == 6 && (now + s.id) % (4 * kHz) == 0 && hazards.size() < 24)
-    hazards.push_back({6, players[target].body.at, {}, 2.3f, 12, 62, 14});
+    warn({6, players[target].body.at, {}, 2.3f, 12, 62, 14});
 }
 }  // namespace ac::remix

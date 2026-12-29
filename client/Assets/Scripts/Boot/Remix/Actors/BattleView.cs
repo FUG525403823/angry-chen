@@ -19,7 +19,7 @@ namespace Ac.Remix
         V feet, dashDir, correction;
         float kick, swayClock, localDash, shotTime;
         uint resetOn;
-        int poolMap=-1;
+        int poolMap=-1,poolBoss=-1;
         readonly V[] frameDelta = new V[128];
         readonly uint[] frameId = new uint[128];
         readonly Contacts contacts=new Contacts();
@@ -55,13 +55,18 @@ namespace Ac.Remix
             weapon.Reset();
             supplyUntil=0;
             arenaRoot.gameObject.SetActive(false);
-            // Pool between waves as well as between spawns. Only the boss
-            // wears a map-specific outfit. A changed map needs a fresh one.
+            // Pool between waves as well as between spawns. A new boss type
+            // can take over without a map transition.
             foreach(var m in sheep.Values) {
                 m.Root.gameObject.SetActive(false);
                 pool[(int)m.Kind].Push(m);
             }
             sheep.Clear();
+            if(session==null || poolBoss!=session.State.BossId) {
+                var leaders=pool[(int)Breed.Boss];
+                while(leaders.Count>0) Destroy(leaders.Pop().Root.gameObject);
+                poolBoss=session==null?-1:session.State.BossId;
+            }
             if(session==null || poolMap!=session.State.Map) {
                 foreach(var q in pool) q.Clear();
                 if (actors) Destroy(actors.gameObject);
@@ -396,7 +401,7 @@ namespace Ac.Remix
                 if(row.Elite>0) runFoes|=1<<(row.Elite-1);
                 if (!sheep.TryGetValue(row.Id,out var model)) {
                     var q=pool[(int)row.Breed];
-                    model=q.Count==0 ? new Flock(actors,row.Breed,scenery.Map) : q.Pop();
+                    model=q.Count==0 ? new Flock(actors,row.Breed,session.State.BossId) : q.Pop();
                     sheep.Add(row.Id,model);
                 }
                 model.Place(row,dt,Clock,eye:view.transform.position);

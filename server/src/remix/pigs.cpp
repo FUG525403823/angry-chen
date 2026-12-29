@@ -68,7 +68,7 @@ bool Run::pigAttack(Sheep& s,int slot,bool clear) {
   if(s.breed==Breed::Palladium && dist>3 && dist<22 && roomForAttack(true)) {
     s.heading=d.unit();
     s.cooldown=spec.recovery;
-    hazards.push_back({8,f.at,{},2.1f,80,57,spec.damage});
+    warn({8,f.at,{},2.1f,80,57,spec.damage});
     event(Fx::Snort,slot,s.at,f.at,index);
     return true;
   }
@@ -87,7 +87,7 @@ bool Run::pigAttack(Sheep& s,int slot,bool clear) {
     if(!heavy && !s.skill) { s.volley=1; s.skill=1; }
     else s.skill=0;
     // Ground ring is a warning only. The landing resolves against live positions.
-    hazards.push_back({9,s.landing,{},heavy?2.9f:1.48f,1,s.timer+30,0});
+    warn({9,s.landing,{},heavy?2.9f:1.48f,1,s.timer+30,0});
     event(Fx::Snort,slot,s.at,s.landing,index);
     return true;
   }

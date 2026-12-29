@@ -44,15 +44,16 @@ const Sheep* Run::leader() const {
 void Run::weakParts(Sheep& boss) {
   auto& b = boss.barrier;
   const auto& shape=kBossShapes[boss.bossId];
+  const int id=boss.bossId;
   for (int i = 0; i < 4; ++i) {
     auto& node = b.parts[i];
     if (!node.hp) continue;
     const float side = i % 2 ? 1.f : -1.f;
-    const float a = static_cast<float>(elapsed) * (map == 1 ? 1.12f : 1.55f);
-    if (map == 1 || map == 4 || i >= 2) {
+    const float a = static_cast<float>(elapsed) * (id == 1 ? 1.12f : 1.55f);
+    if (id == 1 || id == 4 || i >= 2) {
       node.at = boss.at + forward(a) * (side * shape.orbit);
       const float orbit = side * std::sin(a * kRad * 2.f);
-      node.height = map == 4 ? 1.04f + 2.36f * std::abs(orbit) : 2.52f + .66f * orbit;
+      node.height = id == 4 ? 1.04f + 2.36f * std::abs(orbit) : 2.52f + .66f * orbit;
     } else {
       node.at=boss.at+boss.heading.right()*(side*shape.mountX)+boss.heading*shape.mountZ;
       node.height=shape.mountY;
@@ -62,10 +63,11 @@ void Run::weakParts(Sheep& boss) {
 }
 
 void Run::guards() {
-  if (map != 1 && map != 3) return;
+  const int id=bossId();
+  if(id!=1 && id!=3 && id!=7 && id!=9) return;
   for (int i = 0; i < 2 && herd.size() < 36; ++i) {
     const auto pos = layout().nodes[1 + (i + (formations - 1) * 2) % 4];
-    spawn(map == 1 ? Breed::Ram : Breed::Tank, pos);
+    spawn(id==7 ? Breed::Gold : id==9 ? Breed::Palladium : id==1 ? Breed::Ram : Breed::Tank, pos);
     auto& guard = herd.back();
     guard.escort = true;
     guard.elite = 0;
@@ -76,7 +78,7 @@ void Run::guards() {
 
 void Run::regroup() {
   auto* boss = leader();
-  if (!boss || bossHp <= 0) return;
+  if (!boss || boss->worm() || bossHp <= 0) return;
   auto& b = boss->barrier;
   if (boss->shielded) {
     b.scale(people(true), difficulty);
@@ -119,14 +121,20 @@ void Run::regroup() {
   boss->shielded = true;
   b = {};
   b.scale(people(true), difficulty);
-  const int count = map == 5 ? 4 : map == 3 ? 0 : 2;
+  const int count = bossId()==5 || bossId()==11 ? 4 : bossId()==3 ? 0 : 2;
   for (int i = 0; i < count; ++i) b.parts[i].hp = b.durability;
   weakParts(*boss);
   guards();  // May reallocate herd. Do not keep a boss pointer past this line.
 }
 
 bool Run::shieldCrash(Sheep& boss, Vec edge, int slot) {
-  if (!boss.shielded || (map != 0 && map != 4)) return false;
+  if(!boss.shielded || (boss.bossId!=0 && boss.bossId!=4 && boss.bossId!=6 && boss.bossId!=10)) return false;
+  if(boss.bossId==6 && !arena().free(edge,boss.radius)) {
+    boss.barrier.half(slot);
+    boss.state=Intent::Dizzy; boss.timer=35; boss.cooldown=68; boss.volley=0;
+    event(Fx::Crash,std::max(0,slot),boss.at);
+    return true;
+  }
   for (const auto& box : layout().boxes) {
     if (map == 0 ? (box.material != 0 && box.material != 2) : box.material != 11) continue;
     if (std::abs(edge.x-box.center.x) > box.half.x+boss.radius ||

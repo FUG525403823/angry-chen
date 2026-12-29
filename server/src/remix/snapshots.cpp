@@ -96,7 +96,7 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u8(count);
   for (int i = 0; i < count; ++i) {
     const auto& h = r.hazards[i];
-    w.u8(h.kind); w.pos(h.at); w.fixed(h.radius); w.u16(h.life); w.u16(h.delay);
+    w.u8(h.kind); w.pos(h.at); w.fixed(h.radius); w.u8(h.life); w.u8(h.delay); w.u8(static_cast<int>(std::lround(h.dir.yaw()*256.f/360.f)));
   }
   return w;
 }

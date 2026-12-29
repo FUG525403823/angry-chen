@@ -117,7 +117,7 @@ struct Run {
   void weakParts(Sheep& boss);
   void canisters();
   void throwCan(int slot, const Action& action);
-  bool usesCans() const { return map == 2 || map == 3; }
+  bool usesCans() const { return bossId()==2 || bossId()==3 || bossId()==8; }
   bool shieldCrash(Sheep& boss, Vec edge, int slot);
   void endless();
   bool evacuating() const;
@@ -197,6 +197,8 @@ struct Run {
   bool pigAttack(Sheep& s, int slot, bool clear);
   bool roomForAttack(bool ranged) const;
   Breed pickEnemy(int roll) const;
+  void warn(Hazard h) { if (hazards.size()<28) hazards.push_back(h); }
+  void kingCharge(Sheep& s, int slot);
   void hazardsStep();
   void mechanisms();
   void carnival();

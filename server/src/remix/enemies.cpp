@@ -66,6 +66,7 @@ void Run::attack(Sheep& s, int slot) {
   const float distance = to.len();
   const bool big = s.boss();
   const float contact = s.radius + .73f;
+  if (s.bounce && s.bossId==10 && s.state==Intent::Rush && map!=4) --s.bounce;
   if (s.timer > 0) --s.timer;
   if (s.cooldown > 0) --s.cooldown;
   if (s.rally>0 && --s.rally%3==0 && s.cooldown>0) --s.cooldown;
@@ -76,18 +77,20 @@ void Run::attack(Sheep& s, int slot) {
   if (s.state == Intent::Windup) {
     if (s.timer == 0) {
       s.state = Intent::Rush;
-      s.timer = big ? 65 : s.breed==Breed::Copper ? 36 : 43;
+      s.timer = s.bossId==6 ? 29 : s.bossId==10 ? (s.hp*2<s.maxHp?94:68) : big ? 65 : s.breed==Breed::Copper ? 36 : 43;
     }
     return;
   }
   if (s.state == Intent::Rush) {
-    const Vec delta = s.heading * ((big ? 22.f : 17.f) / kHz);
+    const Vec delta = s.heading * ((s.bossId==6?25.f:big ? 22.f : 17.f) / kHz);
+    if(s.bossId==8 && s.timer%7==0) warn({2,s.at,{},1.64f,86,24,10});
     if (!arena().free(s.at + delta, s.radius)) {
       if (big && s.shielded && shieldCrash(s, s.at + delta, s.chargeTarget >= 0 ? s.chargeTarget : slot)) return;
-      if (big && map == 4 && s.timer > 12 && s.bounce == 0) {
+      if (big && (s.bossId==4 || (s.bossId==10 && s.volley>0)) && s.timer > 12 && s.bounce == 0) {
         const auto edge = s.at + delta;
         if (!arena().free({edge.x,s.at.z},s.radius)) s.heading.x *= -1;
         if (!arena().free({s.at.x,edge.z},s.radius)) s.heading.z *= -1;
+        if(s.bossId==10) --s.volley;
         s.bounce = 7;
         event(Fx::Crash,slot,s.at,{},0);
         return;
@@ -115,7 +118,15 @@ void Run::attack(Sheep& s, int slot) {
       s.state=Intent::Dizzy;
       s.timer=big ? 35 : 26;
       event(Fx::Crash,slot,s.at);
-    } else if (s.timer == 0) s.state = Intent::Chase;
+    } else if (s.timer == 0) {
+      s.state = Intent::Chase;
+      if(s.bossId==6 && s.volley>0) {
+        --s.volley;
+        s.state=Intent::Windup; s.timer=32; s.contacts=0;
+        s.chargeTarget=slot; s.heading=to.unit();
+        event(Fx::Charge,slot,s.at,f.at);
+      }
+    }
     return;
   }
   const bool clear = arena().trace(s.at, to.unit(), distance, .8f) >= distance - .05f;
@@ -129,36 +140,37 @@ void Run::attack(Sheep& s, int slot) {
     s.cooldown = big ? 204 : s.pig() ? s.pigSpec().recovery : 242;
     if (s.pig()) event(Fx::Snort,slot,s.at,f.at,0);
     event(Fx::Charge, slot, s.at, f.at);
-    if (big && map == 1) {
+    if(s.king()) { kingCharge(s,slot); return; }
+    if (big && s.bossId == 1) {
       for (int i = 0; i < 5; ++i)
-        hazards.push_back({1, f.at + forward(static_cast<float>(i * 72)) * 3.4f, {}, 2.1f, 14, 65 + i * 6, 13});
+        warn({1, f.at + forward(static_cast<float>(i * 72)) * 3.4f, {}, 2.1f, 14, 65 + i * 6, 13});
     }
-    if (big && map == 5) {
+    if (big && s.bossId == 5) {
       for (int n = 0; n < 7; ++n) {
         const auto start = s.at + s.heading * static_cast<float>(2 + n*3);
-        hazards.push_back({4, start, {}, 1.97f, 16, 46 + n*3, 17});
+        warn({4, start, {}, 1.97f, 16, 46 + n*3, 17});
       }
     }
-    if (big && map == 3) {
+    if (big && s.bossId == 3) {
       for (int i = -1; i <= 1; ++i) {
         const auto start = s.at + s.heading.right() * (static_cast<float>(i) * 3.6f);
-        hazards.push_back({3, start, s.heading * 12.f, 1.18f, 143, 35, 16});
+        warn({3, start, s.heading * 12.f, 1.18f, 143, 35, 16});
       }
     }
-    if (big && map == 2) {
+    if (big && s.bossId == 2) {
       for (int i = 0; i < 6; ++i) {
         const auto dir = forward(static_cast<float>(i * 60) + s.heading.yaw());
-        hazards.push_back({2, s.at + dir * 2.f, dir * 6.5f, 1.7f, 134, 47, 17});
+        warn({2, s.at + dir * 2.f, dir * 6.5f, 1.7f, 134, 47, 17});
       }
     }
     if (big && s.hp < s.maxHp / 2) {
-      hazards.push_back({1, f.at, {}, 3.2f, 14, 66, 18});
+      warn({1, f.at, {}, 3.2f, 14, 66, 18});
     }
     return;
   }
   if (s.breed == Breed::Spitter && distance < 16 && clear && !s.cooldown && roomForAttack(true)) {
     s.cooldown = 164;
-    hazards.push_back({1, f.at, {}, 2.25f, 14, 54, 10});
+    warn({1, f.at, {}, 2.25f, 14, 54, 10});
     return;
   }
   if (distance < contact && clear) {
@@ -293,7 +305,7 @@ void Run::enemies() {
       dropAmmo(s);
       score += s.boss() ? 2500 : s.elite ? 220 : 100;
       if (s.elite == 2 && hazards.size() < 24)
-        hazards.push_back({7, s.at, {}, 3.5f, 12, 52, 21});
+        warn({7, s.at, {}, 3.5f, 12, 52, 21});
       event(Fx::Pulse, std::max(0, s.killer), s.at, {}, s.id, s.boss() ? 1 : 0);
     }
   }
@@ -316,10 +328,17 @@ void Run::hazardsStep() {
     --h.life;
     if (!h.damage) continue;
     h.at = h.at + h.dir * (1.f / kHz);
+    if (h.dir.dot(h.dir)>0 && !arena().free(h.at,.14f)) { h.life=0; continue; }
     for (int i = 0; i < 4; ++i) {
       auto& p = players[i];
       if (!p.present || (p.body.at - h.at).len() > h.radius) continue;
-      wound(i, h.damage, h.at, (p.body.at - h.at).unit() * 9.f);
+      const auto gap=p.body.at-h.at;
+      if(arena().trace(h.at,gap.unit(),gap.len(),1.f)<gap.len()-.04f) continue;
+      if(h.kind==12) {
+        if(!p.body.dash && !p.body.immune) p.body.force=p.body.force-gap.unit()*.83f;
+        continue;
+      }
+      wound(i, h.damage, h.at, gap.unit() * 9.f);
     }
   }
   std::erase_if(hazards, [](const Hazard& h) { return h.life <= 0; });

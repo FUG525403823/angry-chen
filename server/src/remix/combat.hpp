@@ -54,6 +54,8 @@ struct Sheep {
   int bounce = 0, contacts = 0, chargeTarget = -1;
   Intent state = Intent::Chase;
   History history{};
+  bool king() const { return boss() && bossId>=6 && bossId<12; }
+  bool worm() const { return boss() && bossId>=12; }
   bool pig() const { return breed >= Breed::Copper; }
   const PigSpec& pigSpec() const { return kPigs[static_cast<int>(breed)-static_cast<int>(Breed::Copper)]; }
   bool charger() const { return breed==Breed::Ram || breed==Breed::Copper || breed==Breed::Boss; }

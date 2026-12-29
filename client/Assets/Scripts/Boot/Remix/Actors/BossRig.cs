@@ -24,8 +24,25 @@ namespace Ac.Remix
             public BossRig(Transform parent,int id)
             {
                 map=id;Shape=Data.BossShapes[id];
-                Body=Put(parent,Part("body",Torso));
                 face=At(0,(Shape.FaceY-Shape.Center)*.5f,Shape.FaceZ*.5f);
+                if(id>=6) {
+                    Body=Put(parent,Part("royal armour",KingArmour));
+                    Head=Put(Body,Part("boar crown",KingMask),face);
+                    Head.localScale=V.one*Shape.HeadRadius;
+                    for(int i=0;i<4;i++) {
+                        int side=i%2==0?-1:1;
+                        anchor[i]=At(side*.438f,.43f,i<2?.428f:-.42f);
+                        joints[i]=Put(parent,Part("greave",Greave),anchor[i]);
+                    }
+                    for(int i=0;i<2;i++) {
+                        int side=i==0?-1:1;
+                        V socket=At(side*Shape.MountX,Shape.MountY-Shape.Center,Shape.MountZ)*.5f;
+                        arms[i]=Put(Body,Part("relic "+side,a=>Regalia(a,side)),socket);
+                    }
+                    rotor=Put(Body,Part("royal mechanism",Crest),At(0,map==7?.016f:.54f,-.28f));
+                    return;
+                }
+                Body=Put(parent,Part("body",Torso));
                 Head=Put(Body,Part("head",Mask),face);
                 Head.localScale=V.one*Shape.HeadRadius;
                 for(int i=0;i<4;i++) {
@@ -68,6 +85,10 @@ namespace Ac.Remix
 
             public void Plates(State s)
             {
+                if(map>=6) {
+                    for(int i=0;i<2;i++) arms[i].gameObject.SetActive(s.Exposed<=0 && (s.Barrier==0 || s.Parts[i]>0));
+                    return;
+                }
                 if(map!=2 && map!=5) return;
                 for(int i=0;i<2;i++) {
                     bool broken=s.Barrier>0 && s.Parts[i]==0 || s.Exposed>0;
@@ -78,6 +99,7 @@ namespace Ac.Remix
             float LegHeight => map==1?.84f:map==2?.64f:map==3?.56f:map==5?.77f:.57f;
             public void Drive(Sheep s,float t,bool display,bool wind,bool dazed,float kick)
             {
+                if(map>=6) { DriveKing(s,t,display,wind,dazed,kick);return; }
                 bool rush=s.Intent==Intent.Rush;
                 float breath=Mathf.Sin(t*3.7f)*.018f;
                 float load=wind?Mathf.Clamp01(1-s.Timer/53f):0;

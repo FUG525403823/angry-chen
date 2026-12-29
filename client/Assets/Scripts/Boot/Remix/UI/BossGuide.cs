@@ -11,7 +11,7 @@ namespace Ac.Remix
         public int GuideMap;
         public void CurrentGuide() {
             LibraryTab=7;
-            GuideMap=session.State.Map;
+            GuideMap=session.State.BossId;
             Show(Page.Library);
         }
         public void CloseLibrary() => Show(session!=null && session.State.Phase==Phase.Fight ? Page.Pause : Page.Home);
@@ -23,12 +23,19 @@ namespace Ac.Remix
         void BossGuide(RemixGame g)
         {
             int map=g.GuideMap;
-            var data=Data.Maps[map];
-            for(int i=0;i<6;i++) {
+            var data=Data.Maps[Data.BossHome[map]];
+            int group=map/6;
+            for(int i=0;i<2;i++) {
                 int n=i;
-                bool active=i==map;
-                ActionButton(page,Data.Maps[i].Boss,-600+i*240,-258,221,54,
-                    active?Aqua:Slate,()=>{g.GuideMap=n;g.Show(Page.Library);},active,23);
+                bool active=group==i;
+                ActionButton(page,i==0?"羊族":"猪王",-672+i*112,-259,101,52,
+                    active?Sun:Slate,()=>{g.GuideMap=n*6;g.Show(Page.Library);},active,21);
+            }
+            for(int i=0;i<6;i++) {
+                int n=group*6+i;
+                bool active=n==map;
+                ActionButton(page,Data.BossNames[n],-298+i*187,-259,175,52,
+                    active?Aqua:Slate,()=>{g.GuideMap=n;g.Show(Page.Library);},active,22);
             }
             Panel(page,-401,37,627,493,C(0x212b45),28);
             Mark(page,Icon.Crown,-634,-154,36,Sun);
@@ -42,10 +49,10 @@ namespace Ac.Remix
             turn.Display(map,surface);
             Label(page,"拖动旋转   /   滚轮缩放   /   右键复位",-401,246,18,Sub,512);
             string[] labels={"弱点","攻击","破盾","道具","弹反","近战"};
-            var text=data.Guide;
+            var text=Data.BossGuides[map];
             string[] lines={text[2],text[3],text[0]+"，或"+text[1],text[4],
                 "红线消失后，迎面撞上前 0.24 秒内按右键。",text[5]};
-            if(map==2 || map==3) lines[3]=g.Key(Bind.Use)+" 拾取，"+g.Key(Bind.Shoot)+" 投掷。"+text[4];
+            if(map==2 || map==3 || map==8) lines[3]=g.Key(Bind.Use)+" 拾取，"+g.Key(Bind.Shoot)+" 投掷。"+text[4];
             else labels[3]="场地";
             lines[4]=lines[4].Replace("右键",g.Key(Bind.Aim));
             for(int i=0;i<6;i++) {
@@ -78,7 +85,7 @@ namespace Ac.Remix
             stage.position=V.up*620;
             pivot=Child(stage,"Spin");
             actor=new Flock(pivot,Breed.Boss,map);
-            for(int i=0;i<(map==5?4:map==3?0:2);i++)
+            for(int i=0;i<(map==5 || map==11?4:map==3?0:2);i++)
                 points[i]=Put(pivot,RemixGame.PartMesh(map,i),default,false);
             lens=Child(stage,"Guide camera",At(0,.55f,-6)).gameObject.AddComponent<Camera>();
             lens.enabled=false; lens.orthographic=true; lens.transform.LookAt(stage.position);
@@ -126,7 +133,7 @@ namespace Ac.Remix
             if(!lens) return;
             float t=Time.unscaledTime;
             var shape=Data.BossShapes[map];
-            float center=map==1?2.82f:map==2?2.48f:map==3?2.41f:map==5?2.35f:2.04f;
+            float center=map>=6?2.27f:map==1?2.82f:map==2?2.48f:map==3?2.41f:map==5?2.35f:2.04f;
             actor.Place(new Sheep {Id=21,Radius=shape.Radius},0,t,true);
             actor.Root.localPosition=V.down*center;
             actor.Root.localRotation=Quaternion.identity;
@@ -144,6 +151,10 @@ namespace Ac.Remix
             lens.orthographicSize=(center+.58f)/zoom;
             lens.Render();
         }
+        // Destruction is deferred until end of frame. Hide the detached studio
+        // immediately so the next portrait cannot capture two actors together.
+        void OnDisable() { if(stage) stage.gameObject.SetActive(false); }
+        void OnEnable() { if(stage) stage.gameObject.SetActive(true); }
         void OnDestroy()
         {
             if(lens) lens.targetTexture=null;
