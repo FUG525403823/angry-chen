@@ -64,6 +64,7 @@ namespace Ac.Remix
         public bool Online {get; private set;}
         public Mode Mode = Mode.Ranch;
         public int Map = 0, Difficulty = 1;
+        public int ChallengeBoss { get; private set; } = 12;
         public string Error => error;
         public Session Link => session;
         public bool InRoom => session!=null && session.Connected && session.State.Phase==Phase.Lobby && !Solo;
@@ -125,13 +126,17 @@ namespace Ac.Remix
             bool home = session==null || !session.Connected || session.State.Phase==Phase.Lobby;
             if(home) DecorateHome(session!=null && session.Connected?session.State.Map:HomeMap);
             hero.Root.gameObject.SetActive(home);
-            if(home) Compose(view,hero,heroMap,Clock,false);
+            if(home) Compose(view,hero,heroMap,Clock,false,heroBoss);
             ui.Show(this,next);
         }
         public void CancelSelection() => Show(InRoom ? Page.Lobby : Page.Home);
-        public void ConfirmSelection(Mode mode,int map,int difficulty)
+        public void ConfirmSelection(Mode mode,int map,int difficulty,int boss=0)
         {
             if(mode<=Mode.Tour) map=0;
+            if(mode==Mode.Challenge) {
+                ChallengeBoss=boss;
+                map=Data.BossHome[boss];
+            }
             if(session==null) {
                 Mode=mode; Map=map; Difficulty=difficulty;
                 Enter(true);
@@ -139,8 +144,8 @@ namespace Ac.Remix
             }
             if(!CanEditRoom) return;
             var s=session.State;
-            if(s.Mode!=mode || s.Map!=map || s.Difficulty!=difficulty) {
-                if(!session.Press(Op.Configure,default,RoomSelection.Pack(mode,map,difficulty))) return;
+            if(s.Mode!=mode || s.Map!=map || s.Difficulty!=difficulty || mode==Mode.Challenge && s.BossId!=boss) {
+                if(!session.Press(Op.Configure,default,RoomSelection.Pack(mode,map,difficulty,boss))) return;
             }
             Show(Page.Lobby);
         }
@@ -199,7 +204,7 @@ namespace Ac.Remix
                     if (target!=null)
                     {
                         session=new Session(target,Nick,request,Solo?Mode:Mode.Ranch,Solo?Map:0,Solo?Difficulty:1,now,
-                            !Solo && Online ? onlineServer : null);
+                            !Solo && Online ? onlineServer : null,ChallengeBoss);
                         session.Effect=OnEffect;
                         session.Snapshot=OnState;
                     }
@@ -215,7 +220,7 @@ namespace Ac.Remix
             }
             if (session==null || !session.Connected || session.State.Phase==Phase.Lobby)
             {
-                Compose(view,hero,heroMap,Clock,false);
+                Compose(view,hero,heroMap,Clock,false,heroBoss);
                 scenery.Animate(Clock);
             }
             pose.Held=0; pose.X=pose.Z=0;
@@ -276,7 +281,7 @@ namespace Ac.Remix
             shownEpoch=s.Epoch;
             Track(s);
             Debug.Log("[remix] phase="+s.Phase+" instance="+s.Instance+" stage="+s.Stage+" map="+s.Map+" goal="+s.Goal+
-                " run="+s.Run+" mode="+s.Mode+" difficulty="+s.Difficulty+" epoch="+s.Epoch);
+                " run="+s.Run+" mode="+s.Mode+" difficulty="+s.Difficulty+" epoch="+s.Epoch+" boss="+s.BossId);
             switch(s.Phase)
             {
                 case Phase.Lobby:

@@ -53,8 +53,11 @@ void Service::receive(net::Endpoint from, std::span<const std::uint8_t> bytes) {
     int code = r.u16();
     const int mode = r.u8(), map = r.u8(), level = r.u8();
     const auto name = r.str(24);
-    if (!r.done() || !validName(name) || mode > static_cast<int>(Mode::Endless) ||
-        map >= static_cast<int>(kMaps.size()) || level >= static_cast<int>(kDifficulties.size()))
+    // In a challenge the destination byte is a boss ID. Only the server
+    // resolves its home, including when a client retries the greeting.
+    const bool challenge=mode==static_cast<int>(Mode::Challenge);
+    if (!r.done() || !validName(name) || mode > static_cast<int>(Mode::Challenge) ||
+        map >= (challenge?kBossCount:static_cast<int>(kMaps.size())) || level >= static_cast<int>(kDifficulties.size()))
       return reject(from, key, Reject::Invalid);
     for (auto& [id, room] : rooms) {
       for (int i = 0; i < 4; ++i) {
@@ -69,7 +72,8 @@ void Service::receive(net::Endpoint from, std::span<const std::uint8_t> bytes) {
       while (rooms.contains(code)) code = code == 9999 ? 1000 : code + 1;
       auto& run = rooms[code].run;
       run.mode = static_cast<Mode>(mode);
-      run.map = run.story() ? 0 : map;
+      run.selectedBoss=challenge?map:-1;
+      run.map = run.story() ? 0 : challenge?kBossHome[map]:map;
       run.difficulty = level;
       run.seed = entropy() | 1;
       run.local = solo;

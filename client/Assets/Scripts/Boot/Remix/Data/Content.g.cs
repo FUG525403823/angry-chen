@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0xdd848487u;
+    public const uint Content = 0x716efc3du;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -128,6 +128,8 @@ internal static class Data {
     public const int MaxChains = 4;
     public const int CutPercent = 4;
     public const int SplitStun = 50;
+    public const int ChallengeSeconds = 150;
+    public const int ChallengeHealth = 9200;
     public const int BossCount = 15;
     public const int PigCount = 6;
     public static readonly string[][] Pigs = {

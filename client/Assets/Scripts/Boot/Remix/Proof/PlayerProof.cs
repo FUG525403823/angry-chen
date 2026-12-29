@@ -27,9 +27,13 @@ namespace Ac.Remix
         {
             proof=Arg("-remixProof");
             if (proof==null) return;
-            if (int.TryParse(Arg("-proofMode"),out int mode) && mode>=0 && mode<=6) Mode=(Mode)mode;
+            if (int.TryParse(Arg("-proofMode"),out int mode) && mode>=0 && mode<=(int)Mode.Challenge) Mode=(Mode)mode;
             if (int.TryParse(Arg("-proofDifficulty"),out int diff) && diff>=0 && diff<4) Difficulty=diff;
             if (int.TryParse(Arg("-proofMap"),out int map) && map>=0 && map<Data.Maps.Length) Map=map;
+            if(Mode==Mode.Challenge) {
+                if(int.TryParse(Arg("-proofBoss"),out int id) && id>=0 && id<Data.BossCount) ChallengeBoss=id;
+                Map=Data.BossHome[ChallengeBoss];
+            }
             Directory.CreateDirectory(proof);
             proofStart=Clock;
             SetupPartyProof();
@@ -198,7 +202,7 @@ namespace Ac.Remix
                     for(int t=0;t<6;t++) if(!captured.Contains("gear-"+t)) {
                         GearTab=t;Show(Page.Gear);Capture("gear-"+t);return;
                     }
-                    for(int t=0;t<8;t++) if(!captured.Contains("book-"+t)) {
+                    for(int t=0;t<9;t++) if(!captured.Contains("book-"+t)) {
                         LibraryTab=t;Show(Page.Library);Capture("book-"+t);return;
                     }
                     for(int i=0;i<6;i++) if(!captured.Contains("boss-guide-"+i)) {
@@ -263,7 +267,7 @@ namespace Ac.Remix
                 }
                 if(!captured.Contains("paused-guide")) {
                     if(!ui.ClickForProof("本图首领攻略") || page!=Page.Library ||
-                       LibraryTab!=7 || GuideMap!=session.State.Map) {Application.Quit(4);return;}
+                       LibraryTab!=7 || GuideMap!=session.State.BossId) {Application.Quit(4);return;}
                     Capture("paused-guide");return;
                 }
                 if(!captured.Contains("paused-feedback")) {
@@ -287,7 +291,14 @@ namespace Ac.Remix
             }
             if(page==Page.Select) {
                 if(Arg("-proofMenus")=="1") { CancelSelection();return; }
-                if(!ui.ChooseForProof(Mode,Map,Difficulty) || !ui.ClickForProof("开始战斗")) {
+                if(Mode==Mode.Challenge && !captured.Contains("challenge")) {
+                    if(!ui.ChooseForProof(Mode,Map,Difficulty,ChallengeBoss)) {
+                        Debug.LogError("[proof] challenge selection failed");Application.Quit(4);return;
+                    }
+                    Capture("challenge");resumeAt=Clock+.48f;return;
+                }
+                if(Mode==Mode.Challenge && Clock<resumeAt) return;
+                if((Mode!=Mode.Challenge && !ui.ChooseForProof(Mode,Map,Difficulty,ChallengeBoss)) || !ui.ClickForProof("开始战斗")) {
                     Debug.LogError("[proof] single-player selection failed");Application.Quit(4);
                 }
                 return;
@@ -346,6 +357,7 @@ namespace Ac.Remix
                 return;
             }
             if (page!=Page.Battle) return;
+            if(s.Mode==Mode.Challenge) ObserveChallenge(s);
             if(Arg("-proofPause")=="1" && s.Elapsed>134 && captured.Add("freeze")) {
                 if(!Solo) {Application.Quit(4);return;}
                 Press(Op.Pause,1);Show(Page.Pause);return;
@@ -605,10 +617,18 @@ namespace Ac.Remix
                 best=cost; diff=d; victim=row;clear=visible;
             }
             if(best>999) return;
+            bool cutting=false;
+            if(session.State.Mode==Mode.Challenge && victim.Worm && !p.Melee && session.State.Elapsed<850)
+                cutting=TryJoint(p,ref victim,ref diff,ref clear);
             var steer=Mathf.Atan2(diff.x,diff.z)*Mathf.Rad2Deg;
             pose.Yaw=Mathf.MoveTowardsAngle(pose.Yaw,steer,Time.unscaledDeltaTime*390);
             pose.Yaw=Mathf.DeltaAngle(0,pose.Yaw);
-            pose.Pitch=Mathf.Atan2(victim.Radius*1.54f-1.55f-p.Height,Mathf.Max(.01f,diff.magnitude))*Mathf.Rad2Deg;
+            float height=cutting?Data.WormRadius:victim.Radius*1.54f;
+            pose.Pitch=Mathf.Atan2(height-1.55f-p.Height,Mathf.Max(.01f,diff.magnitude))*Mathf.Rad2Deg;
+            if(cutting) {
+                pose.Pitch-=session.State.RecoilPitch;
+                pose.Held|=Held.Aim;
+            }
             pose.Pitch=Mathf.Clamp(pose.Pitch,-81,81);
             pose.X=Mathf.Sin(Clock*.91f)>0?1:-1;
             pose.Z=diff.magnitude<6?-1:diff.magnitude>10?1:0;

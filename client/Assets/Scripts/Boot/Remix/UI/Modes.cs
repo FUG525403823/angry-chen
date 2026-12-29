@@ -8,32 +8,34 @@ namespace Ac.Remix
 {
     internal sealed partial class Overlay
     {
-        static readonly string[] ModeNames={"牧场速战","三幕远征","自由清剿","据点防守","护送行动","收集撤离","无尽挑战"};
-        static readonly string[] Goals={"清剿羊群","击破问界","据点防守","护送行动","收集撤离","终战问界"};
+        static readonly string[] ModeNames={"牧场速战","三幕远征","自由清剿","据点防守","护送行动","收集撤离","无尽挑战","首领挑战"};
+        static readonly string[] Goals={"清剿兽群","挑战首领","据点防守","护送行动","收集撤离","终局首领"};
         static readonly string[] ModeHelp={
-            "清剿羊群   /   三选一强化   /   挑战羊春问界",
+            "清剿兽群   /   三选一强化   /   挑战羊春问界",
             "三幕六战   /   每幕投票选一张地图",
-            "限时消灭羊群",
-            "守住据点，别让羊群占上风",
-            "跟紧运载车，击退拦路的羊",
+            "限时清剿混编兽群",
+            "守住据点，击退来袭的猪群和羊群",
+            "跟紧运载车，击退拦路的敌人",
             "开启四箱补给，全队进入撤离圈",
-            "每 3 波精英   /   每 5 波首领   /   多数票撤离"
+            "每 5 波首领   /   羊族、猪王、蚯蚯人轮换",
+            "选择首领   /   150 秒决胜   /   只打首领和它的护卫"
         };
         static readonly string[] LocalTips={
             "引诱冲锋撞上草垛或电网","留意旋转木马与巡游列车","蓝色喷口能压住熔岩",
             "绕开购物车道和冰面","弹射柱与挡板可连击得分","低重力闪避，远离吸力气闸"
         };
-        static readonly Icon[] TaskIcon={Icon.Sheep,Icon.Map,Icon.Crosshair,Icon.Shield,Icon.Truck,Icon.Crate,Icon.Bolt};
+        static readonly Icon[] TaskIcon={Icon.Sheep,Icon.Map,Icon.Crosshair,Icon.Shield,Icon.Truck,Icon.Crate,Icon.Bolt,Icon.Crown};
         static string[] Difficulties => Data.Difficulties;
         Button applySelection;
         readonly Button[] mapChoices=new Button[6];
         Mode pending;
-        int chosenMap, level;
+        int chosenMap, chosenBoss, level;
         public void BeginSelect(RemixGame game)
         {
             var room=game.InRoom ? game.Link.State : null;
             pending=room?.Mode ?? game.Mode;
             chosenMap=room?.Map ?? game.Map;
+            chosenBoss=room!=null && room.Mode==Mode.Challenge?room.BossId:game.ChallengeBoss;
             level=room?.Difficulty ?? game.Difficulty;
         }
         void SelectMode(RemixGame g)
@@ -41,14 +43,15 @@ namespace Ac.Remix
             Panel(page,0,0,3800,2400,Alpha(Dark,.957f));
             Label(page,g.InRoom?"组队选关":"单人选关",-580,-360,48,Sun,338,TextAnchor.MiddleLeft,false,2,true);
             Label(page,ModeHelp[(int)pending],-27,-358,24,Paper,691,TextAnchor.MiddleLeft);
-            for(int i=0;i<7;i++)
+            for(int i=0;i<ModeNames.Length;i++)
             {
                 int n=i; bool on=(int)pending==i;
-                PictButton(page,TaskIcon[i],ModeNames[i],-578,-251+i*82,319,64,on?Sun:Slate,
+                PictButton(page,TaskIcon[i],ModeNames[i],-578,-257+i*72,319,57,on?Sun:Slate,
                     ()=>{pending=(Mode)n;g.Show(Page.Select);},on,24);
             }
             bool tour=pending==Mode.Tour;
-            if (pending==Mode.Ranch)
+            if(pending==Mode.Challenge) ChallengeSelect(g);
+            else if (pending==Mode.Ranch)
             {
                 Panel(page,179,-13,1104,563,Slate,22);
                 Picture(page,g,0,179,-13,1094,553,22);
@@ -94,7 +97,40 @@ namespace Ac.Remix
             }
             ActionButton(page,"返回",290,354,198,58,Slate,g.CancelSelection,false,22);
             applySelection=ActionButton(page,g.InRoom?"确认选关":"开始战斗",576,354,298,70,Sun,
-                ()=>g.ConfirmSelection(pending,chosenMap,level),true);
+                ()=>g.ConfirmSelection(pending,chosenMap,level,chosenBoss),true);
+        }
+        static readonly string[] Families={"羊族首领","金属猪王","蚯蚯族"};
+        void ChallengeSelect(RemixGame g)
+        {
+            int family=chosenBoss/6;
+            for(int i=0;i<3;i++) {
+                int group=i;
+                ActionButton(page,Families[i],-194+i*370,-255,343,56,i==family?Aqua:Slate,
+                    ()=>{chosenBoss=group*6;g.Show(Page.Select);},i==family,24);
+            }
+            Panel(page,-191,32,353,457,C(0x18243e),17);
+            int size=Math.Min(6,Data.BossCount-family*6);
+            for(int i=0;i<size;i++) {
+                int id=family*6+i;
+                bool on=id==chosenBoss;
+                ActionButton(page,Data.BossNames[id],-191,-147+i*(size==3?91:71),299,55,
+                    on?Sun:Slate,()=>{chosenBoss=id;g.Show(Page.Select);},on,23);
+            }
+            if(family==2) {
+                Label(page,"瞄准头部打出暴击",-191,143,21,Paper,302);
+                Label(page,"打断亮环，最多分成 4 截",-191,187,19,Aqua,320);
+            }
+            Panel(page,375,32,704,457,C(0x222f4b),21);
+            var display=Rect(page,"Challenge model",375,20,560,344);
+            var surface=display.gameObject.AddComponent<RawImage>();
+            GuideViewer=display.gameObject.AddComponent<BossGuide>();
+            GuideViewer.Spin=true;
+            GuideViewer.Display(chosenBoss,surface);
+            Mark(page,Icon.Crown,76,-156,35,Sun);
+            Label(page,Data.BossNames[chosenBoss],257,-157,25,Paper,300,TextAnchor.MiddleLeft);
+            Label(page,Data.Maps[Data.BossHome[chosenBoss]].Name,538,-156,21,Aqua,294,TextAnchor.MiddleRight);
+            var info=Data.BossGuides[chosenBoss];
+            Label(page,info[0]+"    /    "+info[1],375,211,20,Sun,659);
         }
         void GoalHint(RemixGame game, Camera camera,ref string hint)
         {
@@ -117,7 +153,7 @@ namespace Ac.Remix
                 float meters=Vector3.Distance(XZ(s.Objective),game.Feet);
                 target.text=s.Integrity+"%";
                 boss.text="";
-                hint=s.Contested?"击退拦路的羊":"";
+                hint=s.Contested?"击退拦路的敌人":"";
                 if(s.Mode==Mode.Tour && meters>4.6f) hint=s.Transporting?"送出补给":s.Sector>0?"护送返程":"护送";
                 if(meters>4.6f) Beacon(camera,s.Objective,Mathf.CeilToInt(meters)+"m"); else beacon.text="";
                 return;

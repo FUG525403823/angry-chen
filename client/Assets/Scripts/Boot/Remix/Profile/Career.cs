@@ -39,7 +39,7 @@ namespace Ac.Remix
         [NonSerialized] bool recovered;
         [NonSerialized] string loaded;
         public bool Changed => loaded!=JsonUtility.ToJson(this);
-        public int cards, relics, foes, bosses;
+        public int cards, relics, foes, bosses, pigs;
         public int[] defeated=new int[Data.BossCount];
         public static readonly string[] Coats={"原色","薄荷","日出","星云","绯樱","极昼"};
         public static readonly string[] Titles={"新兵","突围者","王牌","领航员","守夜人","羊王克星"};
@@ -95,7 +95,7 @@ namespace Ac.Remix
                     if(data==null || data.format!=1 || data.runs<0 || data.wins<0 || data.wins>data.runs ||
                        !data.ReadShop()) continue;
                     Array.Resize(ref data.defeated,Data.BossCount);
-                    data.maps&=63;data.cards&=0xffffff;data.mods&=63;data.relics&=63;data.bosses&=(1<<Data.BossCount)-1;data.foes&=63;
+                    data.maps&=63;data.cards&=0xffffff;data.mods&=63;data.relics&=63;data.bosses&=(1<<Data.BossCount)-1;data.foes&=63;data.pigs&=63;
                     if(data.outfits==null || data.outfits.Length!=4) data.outfits=new int[4];
                     data.breaks=Math.Max(0,data.breaks);
                     if(!data.CanPlay(data.role)) data.role=0;
@@ -156,7 +156,7 @@ namespace Ac.Remix
     internal sealed partial class RemixGame
     {
         string careerFile;
-        int runMaps,runFoes,runBosses, creditedKills, creditedBreaks, previousCoats,previousHeroes;
+        int runMaps,runFoes,runPigs,runBosses, creditedKills, creditedBreaks, previousCoats,previousHeroes;
         float heroToastUntil;
         string heroMessage="";
         public string HeroToast => Clock<heroToastUntil?heroMessage:"";
@@ -233,7 +233,7 @@ namespace Ac.Remix
                 previousCoats=Record.Owned; previousHeroes=Record.Heroes;
                 HeroRewards=heroMessage=""; heroToastUntil=0;
                 Array.Clear(trackedBossWins,0,trackedBossWins.Length);
-                trackedRun=s.Run; runMaps=runFoes=runBosses=NewUnlocks=EarnedCoins=0;
+                trackedRun=s.Run; runMaps=runFoes=runPigs=runBosses=NewUnlocks=EarnedCoins=0;
             }
             Progress(s);
             if(s.Phase==Phase.Fight) {
@@ -250,6 +250,7 @@ namespace Ac.Remix
             }
             if(s.Phase!=Phase.Result || recordedRun==s.Run) return;
             recordedRun=s.Run;
+            Record.pigs|=runPigs;
             EarnedCoins=Record.Result(s,session.Me,runMaps,runFoes,runBosses);
             NewUnlocks=Record.Owned & ~previousCoats;
             HeroRewards=NamesOf(Record.Heroes & ~previousHeroes);
@@ -258,7 +259,7 @@ namespace Ac.Remix
                 var disk=Career.Open(careerFile);
                 bool saved=JsonUtility.ToJson(Record)==JsonUtility.ToJson(disk);
                 Debug.Log("[proof] career readback="+saved+" runs="+disk.runs+" skins="+disk.Owned+
-                    " relics="+disk.relics+" cards="+disk.cards+" elites="+disk.foes);
+                    " relics="+disk.relics+" cards="+disk.cards+" elites="+disk.foes+" pigs="+disk.pigs);
                 if(!saved) {Debug.LogError("[proof] career write"); Application.Quit(4);}
             }
         }

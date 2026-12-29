@@ -102,7 +102,7 @@ internal static class NetworkTrial
                         int i=cursor;
                         Require(i+20<=body.Length, "input edge");
                         var op=(Op)body[i+12];
-                        cursor+=op==Op.Kit?21:20;
+                        cursor+=op==Op.Kit || op==Op.Configure?21:20;
                         if (op != (sword?Op.Parry:Op.Fire)) continue;
                         ++transmissions;
                         uint seq = BitConverter.ToUInt32(body,i);

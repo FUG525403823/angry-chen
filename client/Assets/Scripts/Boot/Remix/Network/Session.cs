@@ -49,10 +49,10 @@ namespace Ac.Remix
         public double StateAge(double now) => Math.Max(0, now - lastState);
 
         public Session(IPEndPoint target, string nickname, int code, Mode mode, int map, int difficulty, double now,
-            OnlineServer server=null)
+            OnlineServer server=null,int boss=0)
         {
             this.server=server;
-            this.mode = mode; this.map = map; this.difficulty = difficulty; request = code;
+            this.mode = mode; this.map = mode==Mode.Challenge?boss:map; this.difficulty = difficulty; request = code;
             name = DisplayName(nickname);
             nonce = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0) | 1;
             endpoint=server?.Target ?? target;

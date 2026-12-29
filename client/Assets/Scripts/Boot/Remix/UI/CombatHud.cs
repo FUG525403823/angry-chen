@@ -9,7 +9,7 @@ namespace Ac.Remix
     internal sealed partial class Overlay
     {
         Text location, health, reserve, ammo, target, clock, tip, damage, boss, score, exitVotes, shields, combo;
-        static readonly string[] News={"","流星雨","羊群突袭","狂欢补给"};
+        static readonly string[] News={"","流星雨","兽群突袭","狂欢补给"};
         Meter hpBar, clipBar, progressBar, barrierBar;
         Text barrierHelp, heroNotice, heroWeapon;
         Ability rage, dash, tool, gadget;

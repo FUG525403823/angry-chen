@@ -5,7 +5,7 @@ namespace Ac.Remix
 {
     internal sealed partial class Overlay
     {
-        static readonly string[] Sections={"战绩","精准","冲锋","控场","援护","遗物","精英","首领"};
+        static readonly string[] Sections={"战绩","精准","冲锋","控场","援护","遗物","精英","首领","猪族"};
         static readonly Icon[] CardMarks={
             Icon.Target,Icon.Dash,Icon.Bolt,Icon.Heart,Icon.Stack,Icon.Rage,Icon.Spark,Icon.Shield,
             Icon.Rifle,Icon.Snow,Icon.Pistol,Icon.Clock,Icon.Star,Icon.Med,Icon.Crosshair,Icon.Horns,
@@ -21,7 +21,7 @@ namespace Ac.Remix
             Label(page,"档案",-637,-359,51,Sun,311,TextAnchor.MiddleCenter,false,2,true);
             for(int i=0;i<Sections.Length;++i) {
                 int k=i;bool on=tab==i;
-                ActionButton(page,Sections[i],-397+i*152,-354,134,54,on?Sun:Slate,
+                ActionButton(page,Sections[i],-415+i*138,-354,123,54,on?Sun:Slate,
                     ()=>{game.LibraryTab=k;game.Show(Page.Library);},on,22);
             }
             if(tab==7) {
@@ -48,21 +48,21 @@ namespace Ac.Remix
                 for(int i=0;i<(tab<5?24:6);i++) {
                     if(tab<5 && !Data.Cards[i][2].StartsWith(Sections[tab],System.StringComparison.Ordinal) &&
                         !(tab==2 && Data.Cards[i][2]=="破阵冲锋")) continue;
-                    int flags=tab<5?p.cards:tab==5?p.relics:tab==6?p.foes:p.bosses;
+                    int flags=tab<5?p.cards:tab==5?p.relics:tab==6?p.foes:p.pigs;
                     bool got=(flags&(1<<i))!=0;
                     int index=found++;
                     float x=(index%3-1)*486, y=index<3?-141:131;
-                    string[] words=tab<5?AbilityCard(p.role,i):tab==5?Data.Relics[i]:tab==6?Data.Elites[i]:
-                        new[]{Data.Maps[i].Boss,Data.Maps[i].Name};
+                    string[] words=tab<5?AbilityCard(p.role,i):tab==5?Data.Relics[i]:tab==6?Data.Elites[i]:Data.Pigs[i];
                     var accent=tab<5?GroupColor(i):tab==5?Sun:tab==6?Coral:Aqua;
                     Panel(page,x,y,457,237,C(0x28324c),24);
                     Panel(page,x-1,y-115,456,6,got?accent:Slate);
                     if(tab>=6) {
                         Mark(page,Icon.Spark,x-116,y,206,Alpha(accent,.12f));
-                        var portrait=Picture(page,game,(tab==6?12:6)+i,x-116,y,249,166);
+                        var portrait=Picture(page,game,(tab==6?12:18)+i,x-116,y,249,166);
                         if(!got) portrait.color=new Color(.66f,.75f,.83f);
-                        Label(page,words[0],x+78,y-14,25,got?accent:Paper,244);
-                        var desc=Label(page,words[1],x+81,y+40,18,Sub,221);
+                        Label(page,words[0],x+78,y-(tab==8?58:14),25,got?accent:Paper,244);
+                        if(tab==8) Label(page,words[1],x+79,y-15,17,accent,247);
+                        var desc=Label(page,words[tab==8?2:1],x+81,y+40,18,Sub,221);
                         desc.horizontalOverflow=UnityEngine.HorizontalWrapMode.Wrap;
                         desc.rectTransform.sizeDelta=new Vector2(221,65);
                     } else {

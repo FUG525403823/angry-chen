@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Ac.Remix
 {
-    internal enum Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless }
+    internal enum Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless, Challenge }
     internal enum Goal { Cull, Captain, Hold, Escort, Evac, King }
     internal enum Phase { Lobby, Loading, Fight, Draft, Vote, Result, Opening }
     internal enum Outcome { None, Victory, Defeat, Time, Lost, Evacuated }
@@ -210,7 +210,7 @@ namespace Ac.Remix
             for (int i = 0; i < Count; i++)
                 Threats[i] = new Threat { Kind = r.Byte(), At = r.Pos(), Radius = r.Fixed(), Life = r.Byte(), Delay = r.Byte(), Heading = r.Byte()*(360f/256) };
             return r.Done && Map < Data.Maps.Length && Host < 4 && Team <= 4 && Difficulty < Data.Difficulties.Length &&
-                   Phase <= Phase.Opening && Mode <= Mode.Endless && Goal <= Goal.King && Result <= Outcome.Evacuated;
+                   Phase <= Phase.Opening && Mode <= Mode.Challenge && (Mode!=Mode.Challenge || Map==Data.BossHome[BossId]) && Goal <= Goal.King && Result <= Outcome.Evacuated;
         }
     }
     internal struct Link

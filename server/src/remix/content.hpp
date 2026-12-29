@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0xdd848487u;
+inline constexpr std::uint32_t kContent = 0x716efc3du;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -161,6 +161,8 @@ inline constexpr int kMinLinks = 4;
 inline constexpr int kMaxChains = 4;
 inline constexpr int kCutPercent = 4;
 inline constexpr int kSplitStun = 50;
+inline constexpr int kChallengeSeconds = 150;
+inline constexpr int kChallengeHealth = 9200;
 inline constexpr int kBossCount = 15;
 inline constexpr int kPigCount = 6;
 inline constexpr std::array<float,6> kWormSpawnAngles{88, 267, 106, 167, 252, 180};

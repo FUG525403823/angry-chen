@@ -8,20 +8,26 @@ namespace Ac.Remix
     internal sealed partial class RemixGame
     {
         // One photograph per map and creature. Rebuild a lost GPU surface on demand.
-        readonly RenderTexture[] album=new RenderTexture[18];
-        int heroMap;
+        // 0..5 arena posters, 6..11 sheep, 12..17 elites, 18..23 pigs.
+        // Cache only the combinations actually seen in a vote or result.
+        public static int EncounterPhoto(int arena,int boss) => 24+6*boss+arena;
+        readonly RenderTexture[] album=new RenderTexture[24+6*Data.BossCount];
+        int heroMap,heroBoss;
         public int HomeMap => Mode>=Mode.Cull ? Map:0;
         void DecorateHome(int map)
         {
             if(scenery.Map!=map) { scenery.Dispose(); scenery=new Scenery(transform,map); }
-            if(heroMap!=map) {
+            int id=session!=null && session.Connected ?
+                (session.State.Mode==Mode.Challenge?session.State.BossId:map) :
+                Mode==Mode.Challenge?ChallengeBoss:map;
+            if(heroMap!=map || heroBoss!=id) {
                 hero.Root.gameObject.SetActive(false);
                 Destroy(hero.Root.gameObject);
-                hero=new Flock(transform,Breed.Boss,map);
-                heroMap=map;
+                hero=new Flock(transform,Breed.Boss,id);
+                heroMap=map;heroBoss=id;
             }
         }
-        static void Compose(Camera cam,Flock subject,int map,float time,bool poster)
+        static void Compose(Camera cam,Flock subject,int map,float time,bool poster,int boss)
         {
             float y=map==1 || map==5 ? 1.14f : map==3 ? 1.76f : 1.35f;
             float pitch=map==1?-6:map==5?-6:map==2?-4:map==3?1:-3;
@@ -33,8 +39,13 @@ namespace Ac.Remix
             if(map==2 || map==3 || map==1) depth+=.25f;
             cam.transform.SetPositionAndRotation(offset+yaw*At(0,y,-7.3f),Quaternion.Euler(pitch,heading,0));
             var pos=offset+yaw*At(poster?2.48f:1.58f,0,-7.3f+depth);
-            subject.Place(new Sheep { Id=301, Radius=Data.BossShapes[map].Radius*(map==1?.586f:map==2?.65f:map==5?.61f:map==3?.65f:.72f), At=new Point(pos.x,pos.z),
+            subject.Place(new Sheep { Id=301, Radius=Data.BossShapes[boss].Radius*(map==1?.586f:map==2?.65f:map==5?.61f:map==3?.65f:.72f), At=new Point(pos.x,pos.z),
                 Yaw=heading+208+Mathf.Sin(time*.7f)*6 },0,time,true);
+            if(boss>=12) {
+                subject.ShowShadow(false);
+                subject.Root.localScale=V.one*.79f;
+                subject.Root.position+=subject.Root.forward*1.38f;
+            }
         }
 
         // Run only outside a fight. Restore the active camera, sun and fog even when
@@ -43,8 +54,8 @@ namespace Ac.Remix
         {
             if(album[id] && album[id].IsCreated()) return album[id];
             if(album[id]) Destroy(album[id]);
-            bool scene=id<6, boss=id<12;
-            int map=id%6;
+            bool scene=id<6 || id>=24, boss=id<12 || scene, pig=id>=18 && !scene;
+            int map=id%6, kind=id>=24?(id-24)/6:map;
             var old=RenderTexture.active;
             bool showHero=hero.Root.gameObject.activeSelf;
             bool showArena=arenaRoot.gameObject.activeSelf;
@@ -61,11 +72,11 @@ namespace Ac.Remix
                 arenaRoot.gameObject.SetActive(false);
                 view.gameObject.SetActive(false);
                 cam.targetTexture=buffer;
-                var actor=new Flock(studio,boss?Breed.Boss:Breed.Ram,map);
+                var actor=new Flock(studio,boss?Breed.Boss:pig?Breed.Copper+map:Breed.Ram,kind);
                 if(scene) {
                     scenery.Root.gameObject.SetActive(false);
                     set=new Scenery(studio,map);
-                    Compose(cam,actor,map,1.75f,true);
+                    Compose(cam,actor,map,1.75f,true,kind);
                     set.Animate(1.75f);
                     if(map==2) set.Effects(new State { Elapsed=650 });
                     cam.clearFlags=CameraClearFlags.Skybox;
@@ -74,7 +85,7 @@ namespace Ac.Remix
                     cam.backgroundColor=Color.clear;
                     cam.orthographic=true;cam.orthographicSize=boss?1.72f:1.21f;
                     var offset=V.up*700;
-                    actor.Place(new Sheep{Id=55,Radius=boss?Data.BossShapes[map].Radius*.5f:.7f,At=new Point(0,0),Yaw=207,Elite=boss?0:map+1},0,.7f,true);
+                    actor.Place(new Sheep{Id=55,Radius=boss?Data.BossShapes[map].Radius*.5f:.7f,At=new Point(0,0),Yaw=207,Elite=boss || pig?0:map+1},0,.7f,true);
                     actor.Root.position+=offset;
                     cam.transform.position=offset+At(0,1.4f,-6);
                     cam.transform.LookAt(offset+V.up*(boss?1.19f:.97f));

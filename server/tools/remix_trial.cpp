@@ -135,7 +135,8 @@ struct Trial {
     if(r.mode==Mode::Endless && r.wave>exitAfter) press(slot,Op::Extract,1);
   }
   bool play(Mode mode,int map,int team,int difficulty,int seed) {
-    run.mode=mode;run.map=map;run.difficulty=difficulty;run.seed=static_cast<unsigned>(seed)|1u;
+    if(mode==Mode::Challenge) run.selectedBoss=map;
+    run.mode=mode;run.map=mode==Mode::Challenge?kBossHome[map]:map;run.difficulty=difficulty;run.seed=static_cast<unsigned>(seed)|1u;
     for(int i=0;i<team;++i) run.add("Squad");
     int cap=(mode==Mode::Endless ? 200*exitAfter+90 : mode==Mode::Tour ? 1300 : mode==Mode::Ranch ? 400 : 250)*kHz;
     while (run.phase!=Phase::Result && cap-->0) {
@@ -207,18 +208,23 @@ int main(int argc,char** argv) {
          (c.mode==Mode::Tour && (t.run.stage!=5 || t.run.route!=7)) ||
          (c.mode==Mode::Endless && (t.run.defeated[c.map]!=1 || !t.shieldStarts))) ++failed;
     }
-    std::printf("KEY cases=7 failed=%d\n",failed);
+    for(int boss=0;boss<kBossCount;++boss) {
+      Trial t;
+      if(!t.play(Mode::Challenge,boss,1,1,65431) ||
+         t.run.map!=kBossHome[boss] || t.run.defeated[boss]!=1 || t.run.quota!=0) ++failed;
+    }
+    std::printf("KEY cases=%d failed=%d\n",7+kBossCount,failed);
     return failed==0?0:1;
   }
   if(argc!=8 && argc!=9) {
-    std::puts("ac_remix_trial --key | mode map team difficulty seed route waves [hero]");
+    std::puts("ac_remix_trial --key | mode map-or-challenge-id team difficulty seed route waves [hero]");
     return 2;
   }
   const int mode=std::atoi(argv[1]),map=std::atoi(argv[2]),team=std::atoi(argv[3]),level=std::atoi(argv[4]);
   Trial t;
   t.route=std::atoi(argv[6]);t.exitAfter=std::atoi(argv[7]);
   if(argc==9) t.hero=std::atoi(argv[8]);
-  if(t.hero<0 || t.hero>3 || mode<0 || mode>6 || map<0 || map>5 || team<1 || team>4 || level<0 || level>3 ||
+  if(t.hero<0 || t.hero>3 || mode<0 || mode>7 || map<0 || map>=(mode==7?kBossCount:6) || team<1 || team>4 || level<0 || level>3 ||
       t.route<0 || t.route>7 || t.exitAfter<1 || t.exitAfter>1000) return 2;
   return t.play(static_cast<Mode>(mode),map,team,level,std::atoi(argv[5]))?0:1;
 }

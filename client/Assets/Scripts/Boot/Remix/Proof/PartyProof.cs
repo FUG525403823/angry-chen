@@ -17,12 +17,14 @@ namespace Ac.Remix
                 }
             return false;
         }
-        public bool ChooseForProof(Mode mode,int map,int difficulty)
+        public bool ChooseForProof(Mode mode,int map,int difficulty,int boss=0)
         {
             if(!ClickForProof(ModeNames[(int)mode])) return false;
-            if(mode>=Mode.Cull) mapChoices[map].onClick.Invoke();
+            if(mode==Mode.Challenge) {
+                if(!ClickForProof(Families[boss/6]) || !ClickForProof(Data.BossNames[boss]) || chosenBoss!=boss) return false;
+            } else if(mode>=Mode.Cull) mapChoices[map].onClick.Invoke();
             return ClickForProof(Difficulties[difficulty]) && pending==mode && level==difficulty &&
-                (mode<=Mode.Tour || chosenMap==map);
+                (mode<=Mode.Tour || (mode==Mode.Challenge?Data.BossHome[chosenBoss]:chosenMap)==map);
         }
         public bool ReadyForProof(bool back=false)
         {
@@ -74,6 +76,7 @@ namespace Ac.Remix
             var s=session.State;
             bool breakHere=Mode==Mode.Tour ? s.Phase==Phase.Vote && s.Stage==2 :
                 s.Phase==Phase.Fight && s.Run==1 && s.Played>=140;
+            if(Mode==Mode.Challenge && ChallengeBoss>=12 && observedChains<2 && s.Played<600) breakHere=false;
             if(!dropStarted && breakHere) {
                 // Force a socket change after the server marks this seat offline.
                 dropStarted=true;
@@ -93,7 +96,7 @@ namespace Ac.Remix
             int level=changed?(Difficulty+1)%2:Difficulty;
             if(page==Page.Select) {
                 if(!selected) {
-                    if(!ui.ChooseForProof(mode,map,level)) {
+                    if(!ui.ChooseForProof(mode,map,level,ChallengeBoss)) {
                         Debug.LogError("[proof] menu selection failed");Application.Quit(4);return true;
                     }
                     Capture("select"+suffix);
@@ -119,7 +122,7 @@ namespace Ac.Remix
             int online=0;
             foreach(var mate in s.Players) if(mate.Present && mate.Online) ++online;
             if(online!=partySize || session.Pending) return true;
-            bool matches=s.Mode==mode && s.Map==map && s.Difficulty==level;
+            bool matches=s.Mode==mode && s.Map==map && s.Difficulty==level && (mode!=Mode.Challenge || s.BossId==ChallengeBoss);
             if(session.Slot==s.Host && !selected) {
                 // A guest readies under the old settings before the host changes them.
                 if(!matches && !s.Players[1].Ready) return true;

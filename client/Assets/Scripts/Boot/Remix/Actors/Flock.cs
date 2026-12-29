@@ -184,6 +184,8 @@ namespace Ac.Remix
             if(eye.HasValue && (Root.position-eye.Value).sqrMagnitude<25) {
                 float clearance=Mathf.Min(V.Distance(body.position,eye.Value)-.79f*scale,
                     V.Distance(head.position,eye.Value)-.57f*scale);
+                if(worm!=null) clearance=Mathf.Min(clearance,V.Distance(head.position,eye.Value)-
+                    (s.BossId==13?2.05f:1.83f));
                 if(boss!=null) clearance=Mathf.Min(clearance,V.Distance(Root.position,
                     new V(eye.Value.x,Root.position.y,eye.Value.z))-s.Radius-.34f);
                 coverage=Mathf.RoundToInt(Mathf.SmoothStep(3,16,(clearance+.08f)/.96f));

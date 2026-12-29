@@ -68,14 +68,18 @@ void Run::change(Phase next, int ticks) {
 void Run::configureRoom(int selection) {
   // A single ordered operation commits all three choices. No partial updates
   // may be observed. The next epoch invalidates in-flight Ready messages.
-  if (selection < 0 || selection > 255) return;
-  const auto next = static_cast<Mode>(selection >> 5);
+  if (selection < 0 || selection > 65535) return;
+  const auto next = static_cast<Mode>((selection >> 5)&7);
+  const int id=(selection>>8)-1;
   const int place = (selection >> 2) & 7;
   const int level = selection & 3;
-  if (next > Mode::Endless || place >= static_cast<int>(kMaps.size()) ||
-      (next <= Mode::Tour && place != 0)) return;
-  if (mode == next && map == place && difficulty == level) return;
+  if (place >= static_cast<int>(kMaps.size()) || (next <= Mode::Tour && place != 0)) return;
+  if(next==Mode::Challenge) {
+    if(id<0 || id>=kBossCount || place!=kBossHome[id]) return;
+  } else if(id!=-1) return;
+  if (mode == next && map == place && difficulty == level && selectedBoss==id) return;
   mode = next;
+  selectedBoss=id;
   map = place;
   difficulty = level;
   change(Phase::Lobby);
@@ -86,7 +90,7 @@ void Run::resetMatch() {
   result = Result::None;
   paused = contested = false;
   goal = Goal::Cull;
-  selectedBoss=-1;
+  if(mode!=Mode::Challenge) selectedBoss=-1;
   if (story()) map = 0;
   route = stage = played = score = team = 0;
   wave = 1;
@@ -139,6 +143,9 @@ void Run::load() {
     const int side=(route>>(stage/2))&1;
     map = stage / 2 + side*3;
     selectedBoss=mode==Mode::Tour ? routeBoss(side) : -1;
+  } else if(mode==Mode::Challenge) {
+    goal=Goal::King;
+    map=kBossHome[bossId()];
   } else if (mode == Mode::Endless) {
     goal = wave%5==0 ? Goal::Captain : Goal::Cull;
     selectedBoss=wave%15==0 ? 12+(wave/15-1)%3 : wave%15==10 ? map+6 : -1;
@@ -233,7 +240,14 @@ void Run::fight() {
     if(story() && goal==Goal::Cull) quota=((quota+2)/3)*3;
     if(goal==Goal::Cull) required=quota;
   }
-  if (bossRound()) spawn(Breed::Boss, layout().bossStart);
+  if(mode==Mode::Challenge) {
+    timer=kChallengeSeconds*kHz;
+    quota=0;
+  }
+  if (bossRound()) {
+    spawn(Breed::Boss, layout().bossStart);
+    required=bossMax;
+  }
 }
 void Run::complete() {
   rewardStage();

@@ -85,6 +85,7 @@ namespace Ac.Remix
         Flock actor;
         int map;
         float yaw=201,pitch,zoom=1;
+        public bool Spin;
         readonly Transform[] points=new Transform[4];
         public void Display(int index,RawImage image)
         {
@@ -106,7 +107,7 @@ namespace Ac.Remix
         }
         public void OnDrag(PointerEventData e) {
             e.eligibleForClick=false;
-            yaw+=e.delta.x*.55f;
+            Spin=false; yaw+=e.delta.x*.55f;
             pitch=Mathf.Clamp(pitch-e.delta.y*.33f,-53,53);
         }
         public void OnScroll(PointerEventData e) => zoom=Mathf.Clamp(zoom*Mathf.Pow(1.13f,e.scrollDelta.y),.75f,1.6f);
@@ -135,7 +136,10 @@ namespace Ac.Remix
                 Draw();
             }
         }
-        void Update() => Draw();
+        void Update() {
+            if(Spin) yaw+=Time.unscaledDeltaTime*14f;
+            Draw();
+        }
         void Draw()
         {
             if(!lens) return;

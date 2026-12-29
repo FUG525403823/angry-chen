@@ -159,6 +159,7 @@ namespace Ac.Remix
             Panel(page,-503,0,827,2000,Alpha(Dark,.94f),180);
             var state=game.Link.State;
             string place=state.Mode==Mode.Tour?"路线投票":Data.Maps[state.Map].Name;
+            if(state.Mode==Mode.Challenge) place=Data.BossNames[state.BossId]+"  ·  "+place;
             Mark(page,TaskIcon[(int)state.Mode],-674,-361,49,Aqua);
             Label(page,ModeNames[(int)state.Mode],-498,-363,39,Paper,268,TextAnchor.MiddleLeft,false,1,true);
             chooseRoom=ActionButton(page,"关卡与难度",-295,-358,199,55,Sun,()=>game.Show(Page.Select),true,21);
@@ -203,7 +204,8 @@ namespace Ac.Remix
             Digits(page,TimeText(s.Played),269,-354,37,Paper,211);
             Mark(page,Icon.Star,492,-355,53,Sun);
             Digits(page,s.Score.ToString(),627,-360,46,Sun,233);
-            Picture(page,game,s.Map,-421,-114,598,303,19);
+            bool bossFight=s.Goal==Goal.Captain || s.Goal==Goal.King;
+            Picture(page,game,bossFight?RemixGame.EncounterPhoto(s.Map,s.BossId):s.Map,-421,-114,598,303,19);
             Panel(page,-422,-6,574,47,Alpha(Dark,.94f),9);
             Mark(page,Icon.Coin,-671,-7,32,Sun);
             Label(page,"牧场币   +"+game.EarnedCoins,-541,-8,23,Sun,207,TextAnchor.MiddleLeft);
@@ -211,6 +213,7 @@ namespace Ac.Remix
             Panel(page,-423,62,601,82,Slate,9);
             Label(page,BuildName(me),-425,79,18,SchoolColor(me.Primary),558);
             string name=Data.Maps[s.Map].Name;
+            if(s.Mode==Mode.Challenge) name=Data.BossNames[s.BossId]+"    /    "+name;
             if(s.Mode==Mode.Tour) {
                 name="";
                 for(int i=0;i<=s.Stage/2 && i<3;i++) {

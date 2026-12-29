@@ -20,7 +20,7 @@ namespace Ac.Remix
                 var map=Data.Maps[id];
                 var fg=i==0?Sun:Aqua;
                 var card=ActionButton(page,"",(2*i-1)*354,19,655,524,C(0x2b3651),()=>g.Press(Op.Vote,side)).transform;
-                Picture(card,g,id,3,-96,641,317,10);
+                Picture(card,g,act==1?id:RemixGame.EncounterPhoto(id,s.RouteBoss[i]),3,-96,641,317,10);
                 Panel(card,-129,1,395,121,Alpha(Dark,.92f),4,0);
                 Label(card,map.Name,-76,13,36,Paper,442,TextAnchor.MiddleLeft,false,2,true);
                 Label(card,LocalTips[id],-7,112,22,Sub,553,TextAnchor.MiddleLeft);

@@ -404,6 +404,7 @@ namespace Ac.Remix
             for(int i=0;i<h.Count;i++)
             {
                 var row=h.Rows[i];
+                if(row.Breed>=Breed.Copper) runPigs|=1<<(row.Breed-Breed.Copper);
                 if(row.Elite>0) runFoes|=1<<(row.Elite-1);
                 if (!sheep.TryGetValue(row.Id,out var model)) {
                     var q=pool[(int)row.Breed];

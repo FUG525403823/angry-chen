@@ -188,7 +188,7 @@
       }
     }
   ],
-  "horde": { "maxHerd": 52, "packRows": 26, "wormLinks": 24, "wormSpacing": 1.05, "wormRadius": 0.72, "minLinks": 4, "maxChains": 4, "cutPercent": 4, "splitStun": 50 },
+  "horde": { "maxHerd": 52, "packRows": 26, "wormLinks": 24, "wormSpacing": 1.05, "wormRadius": 0.72, "minLinks": 4, "maxChains": 4, "cutPercent": 4, "splitStun": 50, "challengeSeconds": 150, "challengeHealth": 9200 },
   "wormSpawnAngles": [88, 267, 106, 167, 252, 180],
   "pigs": [
     ["猪全铜", "红铜头盔 · 结队冲锋", "横向闪避，或用武士刀迎面弹反。", 100, 0.69, 2.7, 12, 158],
@@ -705,7 +705,7 @@
       "援护工程"
     ]
   ],
-  "wireRevision": 15,
+  "wireRevision": 16,
   "mods": [
     [
       "重弹",

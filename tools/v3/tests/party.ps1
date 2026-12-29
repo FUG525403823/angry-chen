@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Endless','Tour','Ranch')][string]$Mode = 'Endless',
+    [ValidateSet('Endless','Tour','Ranch','Challenge')][string]$Mode = 'Endless',
+    [ValidateRange(0,14)][int]$Boss = 12,
     [ValidateRange(0,7)][int]$Route = 7,
     [ValidateRange(0,5)][int]$Map = 0,
     [ValidateRange(0,3)][int]$Difficulty = 0,
@@ -31,8 +32,8 @@ if(Test-Path -LiteralPath $Output) { throw "Output already exists $Output" }
 $root=(New-Item -ItemType Directory -Path $Output -Force).FullName
 $processes=@()
 $service=$null
-$modeId=@{ Endless=6; Tour=1; Ranch=0 }[$Mode]
-$again=if($Mode -eq 'Endless' -or $Circuit){1}else{0}
+$modeId=@{ Endless=6; Tour=1; Ranch=0; Challenge=7 }[$Mode]
+$again=if($Mode -in 'Endless','Challenge' -or $Circuit){1}else{0}
 $cut=if($Mode -eq 'Tour' -or $Reconnect){1}else{0}
 $limit=if($Mode -eq 'Endless'){265}elseif($Mode -eq 'Ranch'){485}else{1350}
 if($Mode -eq 'Endless') { $limit+=($Waves-1)*260 }
@@ -73,7 +74,7 @@ try {
         $options=@('-screen-fullscreen','0','-screen-width','1280','-screen-height','720',
             '-force-d3d11','-logFile',('"'+$log+'"'),'-remixProof',('"'+$target+'"'),
             '-proofCircuit',[int]$Circuit.IsPresent,'-proofLeaveHost',[int]$HostLeaves.IsPresent,'-proofParty',$port,'-proofSize',$Players,'-proofOnline',[int]$Online.IsPresent,'-proofRoom',$code,'-proofSeat',$i,'-proofMute','1',
-            '-proofMode',$modeId,'-proofMap',$Map,'-proofRoute',$Route,'-proofDifficulty',$Difficulty,
+            '-proofMode',$modeId,'-proofBoss',$Boss,'-proofMap',$Map,'-proofRoute',$Route,'-proofDifficulty',$Difficulty,
             '-proofMods',$mods,'-proofTool',$tool,'-proofRole',$role,'-proofWaves',$Waves,'-proofAgain',$again,'-proofDrop',$drop)
         if($Shop){$options+=@('-proofPartyShop','1')}
         $p=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $options -WindowStyle Hidden -PassThru
@@ -137,6 +138,10 @@ try {
             throw "Seat $i missing equipment, gadget refill or teammate replication"
         }
         if($profile.role -ne $role -or !($log -match "loadout=True role=$role ")){throw "Missing hero $role"}
+        if($Mode -eq 'Challenge' -and !$Circuit) {
+            if($profile.defeated[$Boss] -ne $runs){throw "Seat $i challenge rewards"}
+            if($Boss -ge 12 -and !($log -match 'chains=[234] links=24')){throw "Seat $i never saw the split"}
+        }
         if($Mode -eq 'Endless' -and $Waves -ge 5 -and ($profile.defeated[$Map] -lt 1 -or
             !(Test-Path -LiteralPath "$root/seat-$i/shield-4.png"))){throw "Seat $i missed the boss"}
         if($profile.runs -ne ($runs+$prior) -or $profile.wins -ne ($runs+$prior) -or $profile.highScore -ne $score) { throw "Seat $i career mismatch" }

@@ -8,10 +8,11 @@ namespace Ac.Remix
                               Vote, Again, Extract, Leave, Loadout, Pause, Configure, Parry, Kit, Gadget }
     internal static class RoomSelection
     {
-        public static int Pack(Mode mode, int map, int difficulty)
+        public static int Pack(Mode mode, int map, int difficulty,int boss=0)
         {
             // Story maps are fixed or decided by a later team vote.
-            return ((int)mode << 5) | ((mode <= Mode.Tour ? 0 : map) << 2) | difficulty;
+            int high=mode==Mode.Challenge?(boss+1)<<8:0;
+            return high | ((int)mode << 5) | ((mode <= Mode.Tour ? 0 : map) << 2) | difficulty;
         }
     }
     [Flags] internal enum Held { Sprint = 1, Aim = 2, Automatic = 4, Use = 8 }
@@ -89,7 +90,7 @@ namespace Ac.Remix
                 var edge = pending[(ack + i) % pending.Length];
                 w.U32(ack + i); w.U32(edge.Sample.Seen); w.U32(edge.Sample.Phase);
                 w.Byte((int)edge.Kind);
-                if(edge.Kind==Op.Kit) w.U16(edge.Value); else w.Byte(edge.Value);
+                if(edge.Kind==Op.Kit || edge.Kind==Op.Configure) w.U16(edge.Value); else w.Byte(edge.Value);
                 w.Pose(edge.Sample);
             }
         }

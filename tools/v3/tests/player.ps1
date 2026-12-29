@@ -2,8 +2,9 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Bosses','Inspect','Arsenal','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
+    [ValidateSet('Bosses','Challenge','Inspect','Arsenal','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
     [ValidateRange(0,5)][int]$Map=0,
+    [ValidateRange(0,14)][int]$Boss=12,
     [ValidateRange(0,3)][int]$Role=0,
     [ValidateRange(0,7)][int]$Route=7,
     [ValidateRange(0,3)][int]$Difficulty=0,
@@ -80,7 +81,7 @@ $extra=switch($Case) {
         @('-proofMode','6','-proofShop','1','-proofWaves','1')
     }
     'Menus' {
-        $expected=@('gear-5','book-6','scene-5','config-3','swapped')
+        $expected=@('gear-5','book-6','book-8','scene-5','config-3','swapped')
         $expected+=@('feedback-0','feedback-5','updates')
         if($ReleaseCheck){$expected+='live-release'}else{$expected+='progress'}
         $expected+=@(0..3 | ForEach-Object {"hero-$_"})
@@ -96,6 +97,11 @@ $extra=switch($Case) {
         @('-proofMode','6','-proofPause','1','-proofWaves','1')
     }
     'Music' { @('-proofMusic','1') }
+    'Challenge' {
+        $limit=205
+        $expected=@('challenge','opening','battle-0','result')
+        @('-proofMode','7','-proofBoss',$Boss)
+    }
     'Ranch' {
         $limit=430
         $expected=@('battle-0','draft-0','battle-1','result')
@@ -194,7 +200,12 @@ try {
     if($Case -eq 'Showroom' -and @($lines -match 'bench action, drag, zoom and reset gun=').Count -ne 3) {
         throw 'Incomplete weapon controls'
     }
-    if($Case -in 'Ranch','Tour','Endless','Pause','FrameTime','Startup','Shop' -and !($lines -match 'career readback=True')) {
+    if($Case -eq 'Challenge') {
+        $saved=Get-Content -LiteralPath $profile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if($saved.defeated[$Boss] -lt 1 -or !($lines -match "mode=Challenge .*boss=$Boss$")) {throw 'Challenge result missing'}
+        if($Boss -ge 12 -and $Role -ne 2 -and !($lines -match 'chains=[234] links=24')) {throw 'No split observed'}
+    }
+    if($Case -in 'Challenge','Ranch','Tour','Endless','Pause','FrameTime','Startup','Shop' -and !($lines -match 'career readback=True')) {
         throw 'Missing career readback'
     }
     if($Case -eq 'Shop' -and (!($lines -match 'shop purchases and rollback verified') -or

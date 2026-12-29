@@ -16,7 +16,7 @@ namespace Ac.Remix
         readonly Histogram all=new Histogram(), fighting=new Histogram();
         long previous,start;
         bool lastFight,finished;
-        int checkpoint;
+        int checkpoint, peakEnemies, peakHeads, fullFrames;
         long peakRss;
         public readonly int Seconds;
         // In Windows Mono, Process.WorkingSet64 can report zero for a live player.
@@ -78,6 +78,14 @@ namespace Ac.Remix
             var s=link.State;
             bool fight=s.Phase==Phase.Fight;
             if(start==0 && !fight) return;
+            if(fight) {
+                int heads=0;
+                var h=link.Herd;
+                for(int i=0;i<h.Count;i++) if(h.Rows[i].Worm) ++heads;
+                peakEnemies=Math.Max(peakEnemies,h.Count);
+                peakHeads=Math.Max(peakHeads,heads);
+                if(heads==Data.MaxChains && h.Count==Data.MaxHerd) ++fullFrames;
+            }
             long now=Stopwatch.GetTimestamp();
             if(start==0) start=now;
             if(previous!=0) {
@@ -98,6 +106,7 @@ namespace Ac.Remix
             Debug.Log("[metrics] "+row);
             if(done) {
                 finished=true;
+                Debug.Log("[metrics] peakEnemies="+peakEnemies+" peakChains="+peakHeads+" fullFrames="+fullFrames);
                 Debug.Log("[metrics] result="+s.Result+" seconds="+s.Played/(double)Data.Hz+" rssPeakSample="+peakRss);
             }
         }
