@@ -200,7 +200,7 @@ export async function publish({ bytes, record }, api = request, sleep = delay) {
 // URLs that an uncredentialed player will use, without accepting API-only assets.
 export async function checkPublic({ bytes, record }, read = fetch) {
   const tag = 'v' + record.version;
-  const options = () => ({ signal: AbortSignal.timeout(120000),
+  const options = (timeout=120000) => ({ signal: AbortSignal.timeout(timeout),
     headers: { 'User-Agent': 'AngryChen-Verify', 'Cache-Control': 'no-cache' } });
   const response = await read('https://api.github.com/repos/' + repo + '/releases/latest', options());
   check(response.ok, 'Latest release HTTP ' + response.status);
@@ -211,7 +211,8 @@ export async function checkPublic({ bytes, record }, read = fetch) {
     const item = release.assets.find(a => a.name === name);
     check(item?.state === 'uploaded' && item.size === bytes[name].length, 'Public asset metadata mismatch ' + name);
     const via = name === manifest ? 'latest/download' : 'download/' + tag;
-    const asset = await read('https://github.com/' + repo + '/releases/' + via + '/' + name, options());
+    const asset = await read('https://github.com/' + repo + '/releases/' + via + '/' + name,
+      options(name === setup ? 900000 : 120000));
     check(asset.ok && Buffer.from(await asset.arrayBuffer()).equals(bytes[name]), 'Public download differs ' + name);
   }
   return release.html_url;

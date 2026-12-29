@@ -142,7 +142,7 @@ def exercise(opt):
                           stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, cwd=game,
                           creationflags=subprocess.CREATE_NO_WINDOW, startupinfo=startup) as old:
         try:
-            code = old.wait(timeout=210)
+            code = old.wait(timeout=930 if opt.scenario == 'live' else 210)
         except subprocess.TimeoutExpired:
             old.kill()
             raise

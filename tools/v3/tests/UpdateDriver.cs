@@ -17,7 +17,9 @@ namespace Ac.Remix
                 }
                 return false;
             }
-            if(Clock-proofStart>180) {Debug.LogError("update proof timeout"); Application.Quit(6);return true;}
+            if(Clock-proofStart>(scenario=="live"?900:180)) {
+                Debug.LogError("update proof timeout"); Application.Quit(6);return true;
+            }
             if(scenario=="offline") {
                 if(!requested) {
                     if(page!=Page.Home || Patch!=PatchState.Checking) { Application.Quit(13); return true; }
@@ -25,6 +27,9 @@ namespace Ac.Remix
                     Enter(true);
                 }
                 if(Clock-proofStart>25 || !string.IsNullOrEmpty(error)) { Application.Quit(14); return true; }
+                // Let the standard proof driver make the opening choice on 3.2.
+                // Solo waits indefinitely here until the player selects a card.
+                if(page==Page.Cards) return false;
                 if(page==Page.Battle && Solo && Patch==PatchState.Error && session.State.Elapsed>15) {
                     Debug.Log("[update-proof] offline fight "+UpdateStatus);
                     Application.Quit();
