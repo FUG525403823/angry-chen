@@ -1,5 +1,24 @@
 # Windows 更新与反馈维护
 
+## 日常复查
+
+已发布的版本默认走快速复查。将 `$release` 指向保留的签名目录，里面有 angry-chen.manifest 和 AngryChen-Setup.exe。`$installed` 指向含「游戏文件」和「游戏说明」的安装根目录。即使工作区已经切到下个预览版本，也可验证原来的正式版。
+
+```powershell
+node tools/v3/release.mjs quick $release $installed
+```
+
+本机会重新验签，计算安装包和清单内每个已安装文件的 SHA-256。联网只请求一次 GitHub 最新正式版元数据，限时 8 秒，核对版本、两项附件的上传状态、大小和 SHA-256。不会下载大包、启动客户端或覆盖任何文件。缺少安装目录参数时只核对签名包和线上元数据。
+
+只需检查本机时加 `--offline`。离线结果不代表 GitHub 可用。联网遇到超时、缺失摘要、版本或文件不符会明确失败。先确认是否选错本机版本，必要时再完整回读。快速复查不能证明下载地址可达、安装或重启成功。
+
+|场景|验证范围|
+|---|---|
+|只改商城、美术或玩法|执行相关的本机玩法检查。无需重新下载已验收的正式包。|
+|复查已发布版本|运行一次 quick。核对同一安装目录时可用 --offline。|
+|构建新的正式包|执行发行验收，签名、安装、损坏拒绝、取消、回滚和重启检查均保留。发布后在 GitHub 运行一次完整公开回读。|
+|修改更新器、下载地址、签名或安装流程|在对应本机测试外，另做一次隔离的真实网络升级。|
+
 ## 玩家端
 
 3.1.0 起主菜单会异步启动同目录的 ac_update.exe，检查项目 [GitHub Releases](https://github.com/FUG525403823/angry-chen/releases) 的 latest/download/angry-chen.manifest。3.2.0 起，常规地址连接失败且尚未写入数据时，更新器会尝试同一仓库的 GitHub 公开附件 API。两条路径共用签名、版本和文件校验。断网仍可单人游戏。
@@ -32,7 +51,7 @@
 ./tools/v3/updater/test.ps1 -Release $release -Output $isolatedInstall
 ```
 
-第一条命令通过临时测试密钥验证签名、篡改、目录穿越、损坏及回滚，CI 无需访问发布密钥。最后一条命令用真正的发行签名和安装包，在全新隔离目录先模拟启动失败，再执行成功升级并启动 Windows 播放器。验收会暂存并恢复 Windows 显示首选项。正式发布后，运行安装目录下的 ac_update.exe check，并用 player.ps1 的 -Case Menus -ReleaseCheck 复核游戏内显示。
+第一条命令通过临时测试密钥验证签名、篡改、目录穿越、损坏及回滚，CI 无需访问发布密钥。最后一条命令用真正的发行签名和安装包，在全新隔离目录先模拟启动失败，再执行成功升级并启动 Windows 播放器。验收会暂存并恢复 Windows 显示首选项。
 
 ## 3.2.0 正式构建与验收
 
@@ -69,13 +88,18 @@ node tools/v3/release.mjs check $release
 
 [发布工作流](../../.github/workflows/release.yml)只从源码标签运行。它确认标签和 main 的提交及对应 CI，再次验签，创建 GitHub 草稿，逐个上传、下载并逐字节比较，最后公开为最新正式版。发布密钥始终留在 Windows 构建机。若连接中断，检查相同标签的草稿后重跑任务。脚本只接管同版本、同说明且名称一致的草稿，会忽略已上传且回读正确的附件，拒绝修改已发布版本。
 
-打开 GitHub Releases 核对版本和两项资产，回读并验证本机安装目录的更新检查，再运行真实网络升级。以下 `$installed` 为前面的独立安装副本。
+发布完成后，独立的只读任务 `public-downloads` 在 GitHub 上匿名访问玩家使用的两个公开下载地址，校验签名、源码提交、版本、说明和完整安装包。若任务失败，单独重跑这个任务，避免重新发布。对仍使用旧工作流的标签，可在对应标签的工作区运行 `node tools/v3/release.mjs public $release` 完整回读。
+
+在构建机用前面的独立安装副本完成一次快速复查。若本次改了更新界面，使用 `player.ps1 -Case Menus -ReleaseCheck` 复核游戏内显示，这一步已经调用更新器。
 
 ```powershell
-node tools/v3/release.mjs public $release
 $installed = "$acceptance/clean 安装"
-& "$installed/游戏文件/ac_update.exe" check
-./tools/v3/tests/player.ps1 -Player $installed -Output "$checks/public-update" -Case Menus -Silent -ReleaseCheck
+node tools/v3/release.mjs quick $release $installed
+```
+
+下载或更新流程有改动时，用下面的命令验证完整联网升级。它会实际下载一次安装包，建议在发布后执行一次并保存验证记录。
+
+```powershell
 ./tools/v3/tests/update-flow.ps1 -Package $package -Release $release -Output "$acceptance/live-update" -Live
 ```
 

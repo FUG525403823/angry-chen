@@ -44,3 +44,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node tools/v3/release.mjs publish "$RUNNER_TEMP/release"
+
+  public-downloads:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify anonymous public downloads against the signed manifest and source tag
+        run: node tools/v3/release.mjs public

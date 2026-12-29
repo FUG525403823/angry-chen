@@ -2,8 +2,8 @@
 // anything from the distribution ref, and never receives a signing key.
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { resolve, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -32,26 +32,57 @@ function publisher() {
   return key;
 }
 
-export function verifyAssets(bytes, commit, tag, key = publisher()) {
+function signedRecord(bytes, key) {
   const envelope = bytes[manifest];
   check(envelope.length > 513 && envelope.length <= 1048576 && envelope[512] === 10, 'Invalid manifest');
   const sig = Buffer.from(envelope.subarray(0, 512).toString('ascii'), 'base64');
   const payload = envelope.subarray(513);
   check(sig.length === 384 && verify('RSA-SHA256', payload, key, sig), 'Invalid release signature');
   const record = JSON.parse(payload.toString('utf8'));
-  check(record.format === 1 && record.commit === commit && /^[a-f0-9]{40}$/.test(commit), 'Wrong source commit');
-  check(/^v\d+\.\d+\.\d+$/.test(tag) && tag === 'v' + record.version, 'Wrong release version');
+  check(record.format === 1 && /^[a-f0-9]{40}$/.test(record.commit), 'Wrong source commit');
+  check(/^\d+\.\d+\.\d+$/.test(record.version), 'Wrong release version');
   check(bytes[setup].length === record.size && sha(bytes[setup]) === record.sha256, 'Installer SHA-256 mismatch');
   check(typeof record.notes === 'string' && record.notes.trim() && Array.isArray(record.files) &&
     record.files.some(item => item.path === '游戏文件/ac_update.exe'), 'Missing release metadata');
   return record;
 }
 
-function load(dir, commit, tag) {
-  const bytes = Object.fromEntries(assets.map(name => [name, readFileSync(join(dir, name))]));
+export function verifyAssets(bytes, commit, tag, key = publisher()) {
+  const record = signedRecord(bytes, key);
+  check(record.commit === commit, 'Wrong source commit');
+  check('v' + record.version === tag, 'Wrong release version');
+  return record;
+}
+
+function load(dir) {
+  return Object.fromEntries(assets.map(name => [name, readFileSync(join(dir, name))]));
+}
+
+function verifySource(bytes, commit, tag) {
   const record = verifyAssets(bytes, commit, tag);
   const notes = text('docs/v3/release-' + record.version + '.md');
   check(record.notes === notes, 'In-game release notes changed');
+  return { bytes, record };
+}
+
+// Recheck an installed release while HEAD may already be a newer preview.
+// This mode cannot stage or publish, and never writes to the installation.
+export function verifyLocal(bytes, installation, key = publisher()) {
+  const record = signedRecord(bytes, key);
+  if (installation) {
+    const base = realpathSync(installation);
+    const seen = new Set();
+    for (const item of record.files) {
+      const path = item.path;
+      check(typeof path === 'string' && /^(游戏文件|游戏说明)\//.test(path) &&
+        !/[\\:]/.test(path) && path.split('/').every(p => p && p !== '.' && p !== '..') &&
+        !seen.has(path.toLowerCase()), 'Unsafe or duplicate installed path');
+      seen.add(path.toLowerCase());
+      const absolute = realpathSync(join(base, path));
+      check(absolute.startsWith(base + sep) && sha(readFileSync(absolute)) === item.sha256,
+        'Installed file mismatch ' + path);
+    }
+  }
   return { bytes, record };
 }
 
@@ -196,33 +227,82 @@ export async function publish({ bytes, record }, api = request, sleep = delay) {
   return result.html_url;
 }
 
-// Run on the build machine after publication. Exercise the same two public
-// URLs that an uncredentialed player will use, without accepting API-only assets.
-export async function checkPublic({ bytes, record }, read = fetch) {
-  const tag = 'v' + record.version;
-  const options = (timeout=120000) => ({ signal: AbortSignal.timeout(timeout),
-    headers: { 'User-Agent': 'AngryChen-Verify', 'Cache-Control': 'no-cache' } });
-  const response = await read('https://api.github.com/repos/' + repo + '/releases/latest', options());
+const options = timeout => ({ signal: AbortSignal.timeout(timeout),
+  headers: { 'User-Agent': 'AngryChen-Verify', 'Cache-Control': 'no-cache' } });
+
+async function latest(tag, read, timeout) {
+  const response = await read('https://api.github.com/repos/' + repo + '/releases/latest', options(timeout));
   check(response.ok, 'Latest release HTTP ' + response.status);
   const release = await response.json();
-  check(!release.draft && !release.prerelease && release.tag_name === tag &&
-    release.assets.length === 2, 'Latest published tag or asset count differs');
+  check(release.draft === false && release.prerelease === false && release.tag_name === tag &&
+    Array.isArray(release.assets) && release.assets.length === assets.length, 'Latest published tag or asset count differs');
+  return release;
+}
+
+// One small response. A missing digest, an old listing or a network error
+// never counts as success and never triggers a hidden full download.
+export async function checkQuick({ bytes, record }, read = fetch) {
+  const release = await latest('v' + record.version, read, 8000);
   for (const name of assets) {
     const item = release.assets.find(a => a.name === name);
-    check(item?.state === 'uploaded' && item.size === bytes[name].length, 'Public asset metadata mismatch ' + name);
-    const via = name === manifest ? 'latest/download' : 'download/' + tag;
-    const asset = await read('https://github.com/' + repo + '/releases/' + via + '/' + name,
-      options(name === setup ? 900000 : 120000));
-    check(asset.ok && Buffer.from(await asset.arrayBuffer()).equals(bytes[name]), 'Public download differs ' + name);
+    const digest = name === setup ? record.sha256 : sha(bytes[manifest]);
+    check(item?.state === 'uploaded' && item.size === bytes[name].length && item.digest === 'sha256:' + digest,
+      'Latest asset size, state or digest missing or different: ' + name);
   }
   return release.html_url;
 }
 
+// Exercise the two actual public URLs once per release, on the GitHub runner.
+// A separate read-only job can be retried without repeating publication.
+export async function downloadPublic(tag, read = fetch) {
+  const release = await latest(tag, read, 30000);
+  const bytes = {};
+  for (const name of assets) {
+    const item = release.assets.find(a => a.name === name);
+    check(item?.state === 'uploaded' && Number.isSafeInteger(item.size) && item.size > 0 &&
+      item.size <= (name === manifest ? 1048576 : 2147483648), 'Public asset metadata mismatch ' + name);
+    const via = name === manifest ? 'latest/download' : 'download/' + tag;
+    const asset = await read('https://github.com/' + repo + '/releases/' + via + '/' + name,
+      options(name === setup ? 900000 : 120000));
+    check(asset.ok, 'Public download HTTP ' + asset.status);
+    bytes[name] = Buffer.from(await asset.arrayBuffer());
+    check(bytes[name].length === item.size, 'Public download differs ' + name);
+  }
+  return { bytes, url: release.html_url };
+}
+
+export async function checkPublic({ bytes, record }, read = fetch) {
+  const result = await downloadPublic('v' + record.version, read);
+  for (const name of assets) check(result.bytes[name].equals(bytes[name]), 'Public download differs ' + name);
+  return result.url;
+}
+
 async function main() {
-  const [mode, dir] = process.argv.slice(2);
+  const [mode, dir, ...args] = process.argv.slice(2);
+  if (mode === 'quick') {
+    const start = performance.now();
+    const offline = args.at(-1) === '--offline';
+    if (offline) args.pop();
+    check(dir && !dir.startsWith('--') && args.length <= 1 && !args[0]?.startsWith('--'),
+      'Usage: release.mjs quick <signed directory> [installation] [--offline]');
+    const verified = verifyLocal(load(dir), args[0]);
+    const { version, commit, files } = verified.record;
+    console.log('Verified local signature and installer', version, commit,
+      args[0] ? 'and ' + files.length + ' installed files' : '');
+    if (!offline) console.log('Latest matches both asset digests', await checkQuick(verified));
+    console.log(offline ? 'Offline only.' : 'One metadata request.', 'No installer downloaded.',
+      Math.round(performance.now() - start) + ' ms');
+    return;
+  }
   const { commit, tag } = revision();
-  check(['check', 'stage', 'publish', 'public'].includes(mode) && dir, 'Usage: release.mjs check|stage|publish|public <signed directory>');
-  const verified = load(dir, commit, tag);
+  if (mode === 'public' && !dir) {
+    const result = await downloadPublic(tag);
+    verifySource(result.bytes, commit, tag);
+    console.log('Verified public downloads, signature, commit and notes', result.url);
+    return;
+  }
+  check(['check', 'stage', 'publish', 'public'].includes(mode) && dir, 'Usage: release.mjs check|stage|publish|public|quick <signed directory>');
+  const verified = verifySource(load(dir), commit, tag);
   console.log('Verified', tag, commit, verified.record.sha256);
   if (mode === 'stage') console.log('Staged', tag, commit, 'transport', stage(verified.bytes, tag, commit));
   if (mode === 'public') console.log('Verified both public downloads', await checkPublic(verified));

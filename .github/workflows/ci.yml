@@ -17,6 +17,7 @@ jobs:
           node-version: '24'
       - run: node tools/check-docs.mjs
       - run: node tools/v3/content.mjs --check
+      - run: node tools/v3/test-release.mjs
       - name: Detect optional development tool manifest declarations
         id: codely
         run: node -e "const fs=require('node:fs');const d=JSON.parse(fs.readFileSync('client/Packages/manifest.json')).dependencies;fs.appendFileSync(process.env.GITHUB_OUTPUT,'present='+['cn.tuanjie.codely.bridge','cn.tuanjie.ai.generators'].some(k=>Object.hasOwn(d,k))+'\n')"

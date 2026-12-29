@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkPublic, makeTree, publish, stage, verifyAssets } from './release.mjs';
+import { checkPublic, checkQuick, downloadPublic, makeTree, publish, stage, verifyAssets, verifyLocal } from './release.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 3072 });
 const file = 'AngryChen-Setup.exe', manifest = 'angry-chen.manifest';
 const installer = Buffer.from([0, 10, 13, 10, 25, 171, 255]);
 const commit = 'a'.repeat(40), tag = 'v3.1.0';
+const digest = data => createHash('sha256').update(data).digest('hex');
 const record = {
   format: 1, version: tag.slice(1), commit, size: installer.length,
-  sha256: createHash('sha256').update(installer).digest('hex'),
-  notes: '• 离线测试', files: [{ path: '游戏文件/ac_update.exe' }]
+  sha256: digest(installer),
+  notes: '• 离线测试', files: [{ path: '游戏文件/ac_update.exe', sha256: digest('updater') }]
 };
 const payload = Buffer.from(JSON.stringify(record));
 const signature = sign('RSA-SHA256', payload, privateKey).toString('base64');
@@ -27,6 +28,47 @@ assert.throws(() => verifyAssets(bytes, commit, tag), /signature/);
 const tampered = Buffer.from(envelope);
 tampered[tampered.length - 1] ^= 1;
 assert.throws(() => verifyAssets({ ...bytes, [manifest]: tampered }, commit, tag, publicKey), /signature/);
+
+// The installed release can predate the local branch. Re-read every signed
+// file, never a previous "pass" marker, and make just one metadata request.
+const install = mkdtempSync(join(tmpdir(), 'ac-quick-'));
+try {
+  mkdirSync(join(install, '游戏文件'));
+  const path = join(install, record.files[0].path);
+  writeFileSync(path, 'updater');
+  const local = verifyLocal(bytes, install, publicKey);
+  assert.deepEqual(local.record, record);
+  assert.throws(() => verifyLocal({ ...bytes, [manifest]: tampered }, install, publicKey), /signature/);
+  assert.throws(() => verifyLocal({ ...bytes, [file]: Buffer.alloc(installer.length) }, install, publicKey), /SHA-256/);
+  writeFileSync(path, 'changed');
+  assert.throws(() => verifyLocal(bytes, install, publicKey), /Installed file mismatch/);
+  for (const mode of ['valid', 'missing', 'changed', 'manifest', 'draft', 'old', 'preview', 'size',
+                       'state', 'duplicate', 'missing-asset', 'http', 'offline']) {
+    let count = 0;
+    const result = checkQuick(local, async (url, options) => {
+      ++count;
+      assert.equal(url, 'https://api.github.com/repos/FUG525403823/angry-chen/releases/latest');
+      assert(!options.headers.Authorization && options.signal instanceof AbortSignal);
+      const items = Object.entries(bytes).map(([name, data]) =>
+        ({ name, size: data.length, state: 'uploaded', digest: 'sha256:' + digest(data) }));
+      if (mode === 'offline') throw Error('offline');
+      if (mode === 'http') return new Response(null, { status: 503 });
+      if (mode === 'missing') delete items[1].digest;
+      if (mode === 'changed') items[1].digest = items[0].digest;
+      if (mode === 'manifest') items[0].digest = items[1].digest;
+      if (mode === 'size') ++items[1].size;
+      if (mode === 'state') items[1].state = 'starter';
+      if (mode === 'duplicate') items[1] = items[0];
+      if (mode === 'missing-asset') items.pop();
+      return Response.json({ html_url: 'published', draft: mode === 'draft', prerelease: mode === 'preview',
+        tag_name: mode === 'old' ? 'v3.0.3' : tag, assets: items });
+    });
+    if (mode === 'valid') assert.equal(await result, 'published');
+    else await assert.rejects(result, /Latest|offline/);
+    assert.equal(count, 1);
+  }
+} finally { rmSync(install, { recursive: true, force: true }); }
+console.log('PASS local installation, signed package and one-request Latest check without redownloading');
 
 // Verify a detached transport tree, including binary bytes and the single LF.
 const directory = mkdtempSync(join(tmpdir(), 'ac-release-git-'));
@@ -159,7 +201,11 @@ for (const mode of ['valid', 'stale', 'wrong-bytes']) {
     return new Response(mode === 'wrong-bytes' ? Buffer.alloc(installer.length) : installer);
   };
   const result = checkPublic({ bytes, record }, read);
-  if (mode === 'valid') assert.equal(await result, 'published');
+  if (mode === 'valid') {
+    assert.equal(await result, 'published');
+    const downloaded = await downloadPublic(tag, read);
+    assert.deepEqual(verifyAssets(downloaded.bytes, commit, tag, publicKey), record);
+  }
   else await assert.rejects(result, /Latest published|Public download/);
 }
 console.log('PASS release signature, git byte preservation, CI gate, draft recovery, readback and publication');

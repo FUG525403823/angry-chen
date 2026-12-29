@@ -78,7 +78,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/v3/build.ps1 -Run 
 
 ## 正式发行
 
-构建安装包、签名、更新与回滚见[发行维护](docs/v3/distribution.md)。
+已发布版本复查用 `node tools/v3/release.mjs quick $release $installed`。它核对签名包、已安装文件和 GitHub 最新附件摘要，只请求一次元数据。仅核对本机时加 `--offline`。构建、完整下载验证、签名与回滚见[发行维护](docs/v3/distribution.md)。
 
 ## 验证
 
