@@ -43,7 +43,7 @@ const Sheep* Run::leader() const {
 
 void Run::weakParts(Sheep& boss) {
   auto& b = boss.barrier;
-  const auto& shape=kBossShapes[map];
+  const auto& shape=kBossShapes[boss.bossId];
   for (int i = 0; i < 4; ++i) {
     auto& node = b.parts[i];
     if (!node.hp) continue;

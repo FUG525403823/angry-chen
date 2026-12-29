@@ -148,7 +148,7 @@ void Run::load() {
   canLocks = {};
   cans = {};
   paths[0].build(arena(), kRamRadius);
-  paths[1].build(arena(), kBossShapes[map].radius);
+  paths[1].build(arena(), kBossShapes[bossId()].radius);
   herd.clear();
   hazards.clear();
   events.clear();
@@ -564,7 +564,7 @@ void Run::objectiveStep() {
     regroup();
     progress = bossMax - bossHp;
     required = bossMax;
-    if (bossHp <= 0) { ++defeated[map]; complete(); }
+    if (bossHp <= 0) { ++defeated[bossId()]; complete(); }
   } else {
     progress = slain;
     if (story() && sector < 2 && slain >= (sector + 1) * (quota / 3)) {

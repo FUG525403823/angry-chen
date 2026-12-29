@@ -290,12 +290,12 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
           const auto sample = node.history.past(now, a.seen, node.at, node.height);
           const Vec gap = sample.at - origin;
           const float d = gap.dot(dir), x = gap.dot(dir.right()), y = eye+slope*d-sample.height;
-          const auto radius=kBossShapes[s.bossMap].partRadius;
+          const auto radius=kBossShapes[s.bossId].partRadius;
           if (d <= after || d >= nearest || x*x+y*y > radius*radius) continue;
           nearest = d; part = n; victim = &s; crit = true;
         }
         const Vec offset = s.history.rewind(now, a.seen, s.at) - origin;
-        const auto& shape=kBossShapes[s.bossMap];
+        const auto& shape=kBossShapes[s.bossId];
         if(s.boss() && !s.shielded) {
           const Vec face=offset+s.heading*shape.faceZ;
           float d=face.dot(dir),x=face.dot(dir.right()),y=eye+slope*d-shape.faceY;

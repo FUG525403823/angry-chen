@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0x665e27f1u;
+inline constexpr std::uint32_t kContent = 0xdd848487u;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -152,14 +152,45 @@ template<std::size_t N> constexpr auto withStations(const std::array<Box,N>& box
     all[N+i]={stations[i],{kSupplyWidth,kSupplyDepth},kSupplyHeight,-1};
   return all;
 }
+inline constexpr int kMaxHerd = 52;
+inline constexpr int kPackRows = 26;
+inline constexpr int kWormLinks = 24;
+inline constexpr float kWormSpacing = 1.05f;
+inline constexpr float kWormRadius = 0.72f;
+inline constexpr int kMinLinks = 4;
+inline constexpr int kMaxChains = 4;
+inline constexpr int kCutPercent = 4;
+inline constexpr int kSplitStun = 50;
+inline constexpr int kBossCount = 15;
+inline constexpr int kPigCount = 6;
+inline constexpr std::array<float,6> kWormSpawnAngles{88, 267, 106, 167, 252, 180};
+struct PigSpec { int hp; float radius, speed; int damage, recovery; };
+inline constexpr std::array<PigSpec,kPigCount> kPigs{{
+  {100, 0.69f, 2.7f, 12, 158},
+  {64, 0.54f, 3.86f, 7, 143},
+  {112, 0.71f, 2.33f, 7, 210},
+  {158, 0.92f, 1.91f, 12, 93},
+  {82, 0.67f, 2.36f, 9, 179},
+  {143, 0.84f, 2.37f, 14, 197},
+}};
+inline constexpr std::array<int,kBossCount> kBossHome{0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 5, 2};
 struct BossShape { float radius, center, halfHeight, faceZ, faceY, headRadius, mountX, mountY, mountZ, orbit, partRadius; };
-inline constexpr std::array<BossShape,6> kBossShapes{{
+inline constexpr std::array<BossShape,kBossCount> kBossShapes{{
   {1.68f, 1.76f, 1.26f, 1.42f, 2.03f, 0.98f, 1.78f, 2.49f, 2.16f, 3.14f, 0.63f},
   {1.34f, 2.12f, 1.54f, 1.05f, 2.77f, 0.88f, 0, 0, 0, 3.08f, 0.67f},
   {1.81f, 1.96f, 1.56f, 1.39f, 2.16f, 1.02f, 1.96f, 2.19f, 1.12f, 3.25f, 0.68f},
   {1.76f, 1.83f, 1.34f, 1.46f, 2.09f, 1.03f, 0, 0, 0, 3.2f, 0.67f},
   {1.59f, 1.96f, 1.54f, 1.29f, 2.03f, 0.8f, 0, 0, 0, 3.18f, 0.68f},
   {1.62f, 2.15f, 1.21f, 1.2f, 2.31f, 0.9f, 2.08f, 2.71f, 1.73f, 3.33f, 0.66f},
+  {1.58f, 1.61f, 1.36f, 1.53f, 1.85f, 0.91f, 1.52f, 1.65f, 1.67f, 3, 0.61f},
+  {1.58f, 1.76f, 1.55f, 1.37f, 2.02f, 0.92f, 0.97f, 3.08f, 1.04f, 3, 0.62f},
+  {1.74f, 1.89f, 1.56f, 1.42f, 2.04f, 1.02f, 1.19f, 2.55f, -0.87f, 3, 0.68f},
+  {1.6f, 1.72f, 1.46f, 1.41f, 1.87f, 0.95f, 1.72f, 1.74f, 0.45f, 3, 0.62f},
+  {1.53f, 1.7f, 1.39f, 1.38f, 1.85f, 0.89f, 1.41f, 2.06f, 0.74f, 3, 0.61f},
+  {1.62f, 1.98f, 1.45f, 1.42f, 2.16f, 0.91f, 1.7f, 2.44f, 0.54f, 3.2f, 0.65f},
+  {0.8f, 1, 0.95f, 0.44f, 1.14f, 0.67f, 0, 0, 0, 1, 0.65f},
+  {0.8f, 1, 0.95f, 0.5f, 1.06f, 0.65f, 0, 0, 0, 1, 0.65f},
+  {0.8f, 1, 0.96f, 0.48f, 1.08f, 0.7f, 0, 0, 0, 1, 0.65f},
 }};
 inline constexpr std::array<Box, 30> kBoxes0{{
   {{-11, -9}, {3, 1.3f}, 2.5f, 0},

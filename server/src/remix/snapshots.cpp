@@ -54,6 +54,7 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u8(r.incident); w.u8(r.combo); w.u16(r.cooling); w.u8(r.contested);
   w.u16(r.integrity); w.u32(r.score); w.pos(r.objective);
   w.u8(r.sector);
+  w.u8(r.bossId());
   for (int count : r.defeated) w.u16(count);
   const auto* boss = r.leader();
   const auto& self = r.players[slot];

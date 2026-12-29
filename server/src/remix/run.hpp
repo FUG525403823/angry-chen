@@ -101,7 +101,10 @@ struct Run {
   int progress = 0, required = 0, integrity = 100, carried = 0, score = 0;
   int picked = 0, formations = 0, escorts = 0;
   int sector = 0;
-  std::array<int,6> defeated{};
+  // -1 selects the arena's original sheep. Active overrides never change the arena.
+  int selectedBoss = -1;
+  int bossId() const { return selectedBoss < 0 ? map : selectedBoss; }
+  std::array<int,kBossCount> defeated{};
   std::array<int,2> canLocks{};
   std::array<Canister,4> cans{};
   bool story() const { return mode == Mode::Ranch || mode == Mode::Tour; }

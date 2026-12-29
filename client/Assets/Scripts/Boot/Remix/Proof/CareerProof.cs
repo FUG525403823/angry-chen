@@ -46,10 +46,14 @@ namespace Ac.Remix
             string file=Path.Combine(proof,"legacy-check.json");
             void Require(bool valid) { if(!valid) throw new InvalidOperationException("career migration"); }
             File.WriteAllText(file,@"{""format"":1,""kills"":49,""runs"":8,""wins"":0,""mods"":13,
-                ""tool"":2,""contract"":3,""maps"":11,""skin"":3,""title"":3,""bestWave"":2,""highScore"":3790}");
+                ""tool"":2,""contract"":3,""maps"":11,""skin"":3,""title"":3,""bestWave"":2,""highScore"":3790,""defeated"":[7,2,0,0,0,1],""bosses"":35}");
             var old=Career.Open(file);
             Require(!old.Changed && old.Heroes==1 && !old.Select(1) && !old.Select(2) && !old.Select(3) &&
                     old.coins==Data.StartingCoins && old.Kit.Packed==0);
+            Require(old.defeated.Length==15 && old.defeated[0]==7 && old.defeated[5]==1 &&
+                    old.defeated[6]==0 && old.bosses==35);
+            old.defeated[14]=3;
+            old.bosses|=1<<14;
             old.kills++;
             Require(old.Heroes==3 && old.Select(1) && old.mods==0 && old.skin==0);
             old.SetMod(1,3); old.tool=1; old.contract=1;
@@ -73,6 +77,7 @@ namespace Ac.Remix
             Debug.Log("[proof] preview import and separate wallet verified");
             var data=Career.Open(file);
             Require(File.ReadAllText(file)==expected && File.ReadAllText(file+".bak")==expected);
+            Require(data.defeated[14]==3 && data.defeated[0]==7 && data.bosses==(35|(1<<14)));
             Require(data.Heroes==15 && data.role==3 && data.skin==1 && data.title==1 && data.highScore==3790 &&
                 data.kills==50 && data.runs==9 && data.wins==1 && data.maps==11 && data.bestWave==2);
             Require(data.Select(2) && data.Mod(2)==2 && data.Mod(1)==0 && data.tool==0);

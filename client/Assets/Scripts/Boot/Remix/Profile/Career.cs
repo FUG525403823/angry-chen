@@ -40,7 +40,7 @@ namespace Ac.Remix
         [NonSerialized] string loaded;
         public bool Changed => loaded!=JsonUtility.ToJson(this);
         public int cards, relics, foes, bosses;
-        public int[] defeated=new int[6];
+        public int[] defeated=new int[Data.BossCount];
         public static readonly string[] Coats={"原色","薄荷","日出","星云","绯樱","极昼"};
         public static readonly string[] Titles={"新兵","突围者","王牌","领航员","守夜人","羊王克星"};
         public static readonly string[] Unlocks={"初始","赢下一局","累计 100 击杀","踏入 3 张地图","打完无尽第 5 波","远征通关"};
@@ -94,8 +94,8 @@ namespace Ac.Remix
                     var data=JsonUtility.FromJson<Career>(File.ReadAllText(path));
                     if(data==null || data.format!=1 || data.runs<0 || data.wins<0 || data.wins>data.runs ||
                        !data.ReadShop()) continue;
-                    if(data.defeated==null || data.defeated.Length!=6) data.defeated=new int[6];
-                    data.maps&=63;data.cards&=0xffffff;data.mods&=63;data.relics&=63;data.bosses&=63;data.foes&=63;
+                    Array.Resize(ref data.defeated,Data.BossCount);
+                    data.maps&=63;data.cards&=0xffffff;data.mods&=63;data.relics&=63;data.bosses&=(1<<Data.BossCount)-1;data.foes&=63;
                     if(data.outfits==null || data.outfits.Length!=4) data.outfits=new int[4];
                     data.breaks=Math.Max(0,data.breaks);
                     if(!data.CanPlay(data.role)) data.role=0;
@@ -105,7 +105,7 @@ namespace Ac.Remix
                     for(int i=0;i<4;++i) {
                         if(!data.Unlocked(data.PreviewSkin(i))) data.outfits[i]&=~(7<<11);
                     }
-                    for(int i=0;i<6;i++) data.defeated[i]=Math.Max(0,data.defeated[i]);
+                    for(int i=0;i<Data.BossCount;i++) data.defeated[i]=Math.Max(0,data.defeated[i]);
                     data.recovered=path!=file;
                     data.loaded=JsonUtility.ToJson(data);
                     if(data.recovered && repair) {
@@ -162,7 +162,7 @@ namespace Ac.Remix
         public string HeroToast => Clock<heroToastUntil?heroMessage:"";
         public string HeroRewards {get;private set;}="";
         uint trackedRun,recordedRun;
-        readonly int[] trackedBossWins=new int[6];
+        readonly int[] trackedBossWins=new int[Data.BossCount];
         public int NewUnlocks {get;private set;}
         public int EarnedCoins {get;private set;}
         public Career Record {get;private set;}
@@ -232,15 +232,15 @@ namespace Ac.Remix
                 creditedKills=creditedBreaks=0;
                 previousCoats=Record.Owned; previousHeroes=Record.Heroes;
                 HeroRewards=heroMessage=""; heroToastUntil=0;
-                Array.Clear(trackedBossWins,0,6);
+                Array.Clear(trackedBossWins,0,trackedBossWins.Length);
                 trackedRun=s.Run; runMaps=runFoes=runBosses=NewUnlocks=EarnedCoins=0;
             }
             Progress(s);
             if(s.Phase==Phase.Fight) {
                 runMaps|=1<<s.Map;
-                if(s.Goal==Goal.King || s.Goal==Goal.Captain) runBosses|=1<<s.Map;
+                if(s.Goal==Goal.King || s.Goal==Goal.Captain) runBosses|=1<<s.BossId;
             }
-            for(int i=0;i<6;++i) {
+            for(int i=0;i<Data.BossCount;++i) {
                 int wins=s.Defeated[i]-trackedBossWins[i];
                 if(wins<=0) continue;
                 trackedBossWins[i]=s.Defeated[i];

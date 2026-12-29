@@ -174,15 +174,49 @@ cpp += `template<std::size_t N> constexpr auto withStations(const std::array<Box
 `;
 const shapeFields=['radius','center','halfHeight','faceZ','faceY','headRadius',
                    'mountX','mountY','mountZ','orbit','partRadius'];
-assert.equal(d.bossShapes.length, d.maps.length);
-cpp+='struct BossShape { float '+shapeFields.join(', ')+'; };\ninline constexpr std::array<BossShape,6> kBossShapes{{\n';
+// Numeric order is persistent. The original six records keep their career bits.
+assert.equal(d.bosses.length,15);
+assert.equal(new Set(d.bosses.map(b=>b.name)).size,15);
+assert.equal(d.pigs.length,6);
+assert.equal(d.wormSpawnAngles.length,d.maps.length);
+assert.equal(d.horde.maxHerd,2*d.horde.packRows);
+assert(d.horde.wormLinks >= d.horde.maxChains*d.horde.minLinks);
+const strings = xs => xs.map(t=>JSON.stringify(t)).join(', ');
+for (const [key,v] of Object.entries({...d.horde, bossCount:d.bosses.length, pigCount:d.pigs.length})) {
+  assert(Number.isFinite(v)&&v>0);
+  const type = ['wormSpacing','wormRadius'].includes(key)?'float':'int';
+  cpp+='inline constexpr '+type+' k'+cap(key)+' = '+literal(v)+';\n';
+  cs+='    public const '+type+' '+cap(key)+' = '+literal(v)+';\n';
+}
+cpp+='inline constexpr std::array<float,6> kWormSpawnAngles{'+d.wormSpawnAngles.map(literal).join(', ')+'};\n';
+cpp+='struct PigSpec { int hp; float radius, speed; int damage, recovery; };\ninline constexpr std::array<PigSpec,kPigCount> kPigs{{\n';
+cs+='    public static readonly string[][] Pigs = {\n';
+for(const pig of d.pigs){
+  assert(pig.length===8 && pig[0].startsWith('猪全') && pig.slice(3).every(x=>x>0));
+  cpp+='  {'+pig.slice(3).map(literal).join(', ')+'},\n';
+  cs+='        new[] { '+strings(pig.slice(0,3))+' },\n';
+}
+cpp+='}};\n';
+cs+='    };\n    public static readonly float[] PigSizes = { '+d.pigs.map(p=>literal(p[4])).join(', ')+' };\n';
+const home=d.bosses.map(b=>b.home).join(', ');
+cpp+='inline constexpr std::array<int,kBossCount> kBossHome{'+home+'};\n';
+cs+='    public static readonly int[] BossHome = { '+home+' };\n';
+cs+='    public static readonly string[] BossNames = { '+strings(d.bosses.map(b=>b.name))+' };\n';
+cs+='    public static readonly string[][] BossGuides = {\n';
+d.bosses.forEach((b,i)=>{
+  assert(d.maps[b.home] && (i>=12 || b.home===i%6));
+  assert(b.guide.length===6 && b.guide.every(t=>t.trim()));
+  cs+='        new[] { '+strings(b.guide)+' },\n';
+});
+cs+='    };\n';
+cpp+='struct BossShape { float '+shapeFields.join(', ')+'; };\ninline constexpr std::array<BossShape,kBossCount> kBossShapes{{\n';
 cs+='    internal readonly struct BossShape {\n        public readonly float '+shapeFields.map(cap).join(', ')+';\n'+
     '        public BossShape('+shapeFields.map(k=>'float '+k).join(', ')+') {\n'+
     '            '+shapeFields.map(k=>cap(k)+'='+k+';').join(' ')+'\n        }\n    }\n'+
     '    public static readonly BossShape[] BossShapes = {\n';
-for(const row of d.bossShapes) {
+for(const {shape:row} of d.bosses) {
   assert.equal(row.length,shapeFields.length);
-  assert(row[0]>1 && row[0]<2 && row[2]>0 && row[5]>0 && row[10]>0);
+  assert(row[0]>.6 && row[0]<2 && row[2]>0 && row[5]>0 && row[10]>0);
   cpp+='  {'+row.map(literal).join(', ')+'},\n';
   cs+='        new BossShape('+row.map(literal).join(', ')+'),\n';
 }
@@ -194,13 +228,21 @@ d.maps.forEach((m, i) => {
   assert.equal(m.route.length, 5);
   assert.equal(m.nodes.length, 5);
   assert.equal(m.stations.length, 2);
-  assert(m.boss.endsWith('问界') && m.guide.length===6 && m.guide.every(t=>t.trim().length));
+  // Every arena can host a full-length worm in endless mode.
+  const angle=d.wormSpawnAngles[i]*Math.PI/180;
+  const {wormLinks, wormSpacing, wormRadius}=d.horde;
+  for(let n=0;n<=(wormLinks-1)*wormSpacing;n+=.05){
+    const x=m.bossStart[0]+n*Math.sin(angle), z=m.bossStart[1]+n*Math.cos(angle);
+    assert(Math.max(Math.abs(x),Math.abs(z))+.8<m.limit);
+    for(const [a,b,w,h] of [...m.boxes,...m.stations.map(([a,b])=>[a,b,d.collision.supplyWidth,d.collision.supplyDepth])])
+      assert(Math.abs(a-x)>w+wormRadius+.05 || Math.abs(b-z)>h+wormRadius+.05, m.name+' blocked worm spawn');
+  }
   assert(m.boxes.length && m.act >= 1 && m.act <= 3);
   const vec = p => '{'+p.map(literal).join(', ')+'}';
   const points = p => '{{'+p.map(vec).join(', ')+'}}';
   const positions = p => 'new Point[] { '+p.map(v => 'new Point('+v.map(literal).join(', ')+')').join(', ')+' }';
   cpp += 'inline constexpr std::array<Box, '+m.boxes.length+'> kBoxes'+i+'{{\n';
-  cs += '        new MapData('+[m.name,m.boss,m.tip].map(x=>JSON.stringify(x)).join(', ')+', '+m.act+', '+m.limit+', new Obstacle[] {\n';
+  cs += '        new MapData('+[m.name,d.bosses[i].name,m.tip].map(x=>JSON.stringify(x)).join(', ')+', '+m.act+', '+m.limit+', new Obstacle[] {\n';
   for (const b of m.boxes) {
     assert.equal(b.length,6);
     assert(b[2]>0 && b[3]>0 && b[4]>0);
@@ -217,7 +259,7 @@ d.maps.forEach((m, i) => {
   assert(zones.length && m.zones.every(row=>row.length===3 && row[0].trim().length));
   cpp += 'inline constexpr std::array<Vec,'+zones.length+'> kZones'+i+points(zones)+';\n';
   maps += '  {'+m.act+', '+m.limit+', kBoxes'+i+', kSolid'+i+', '+points(m.route)+', '+points(m.nodes)+', '+points(m.stations)+', '+vec(m.start)+', '+vec(m.bossStart)+', kZones'+i+', kFields'+i+'},\n';
-  cs += '        }, '+positions(m.route)+', '+positions(m.nodes)+', '+positions(m.stations)+', new string[] { '+m.guide.map(t=>JSON.stringify(t)).join(', ')+' }, '+
+  cs += '        }, '+positions(m.route)+', '+positions(m.nodes)+', '+positions(m.stations)+', new string[] { '+d.bosses[i].guide.map(t=>JSON.stringify(t)).join(', ')+' }, '+
     'new Point('+m.start.join(', ')+'), new Point('+m.bossStart.join(', ')+'), '+positions(zones)+', new string[] { '+
     m.zones.map(row=>JSON.stringify(row[0])).join(', ')+' }, new GroundArea[] { '+
     m.fields.map(row=>'new GroundArea('+row.map(literal).join(', ')+')').join(', ')+' }),\n';

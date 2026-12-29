@@ -29,8 +29,8 @@ void Run::spawn(Breed breed, Vec position) {
     case Breed::Spitter: hp = 90; s.speed = 2.5f; break;
     case Breed::Boss:
       hp = (goal == Goal::King ? 14100 : story() ? 8780 : 6750) * (3 * team + 1) / 4;
-      s.bossMap=map;
-      s.radius=kBossShapes[map].radius;
+      s.bossId=bossId();
+      s.radius=kBossShapes[s.bossId].radius;
       s.speed = 3.35f;
       break;
   }

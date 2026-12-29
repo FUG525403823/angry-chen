@@ -39,7 +39,7 @@ struct Barrier {
 struct Sheep {
   int id = 0;
   Breed breed = Breed::Wool;
-  int bossMap = 0;
+  int bossId = 0;
   Vec at{}, heading{0, -1}, impulse{}, target{};
   int hp = 80, maxHp = 80;
   float radius = kWoolRadius, speed = 2.4f;
@@ -53,7 +53,7 @@ struct Sheep {
   Intent state = Intent::Chase;
   History history{};
   bool boss() const { return breed == Breed::Boss; }
-  float centerY() const { return boss()?kBossShapes[bossMap].center:radius * 1.15f; }
+  float centerY() const { return boss()?kBossShapes[bossId].center:radius * 1.15f; }
 };
 struct Tuning {
   float speed = 1, damage = 1, reload = 1, rate = 1, critical = 1.6f;

@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x665e27f1u;
+    public const uint Content = 0xdd848487u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -114,11 +114,50 @@ internal static class Data {
     };
     public static readonly string[][] Roles = {
         new[] { "陈sir", "男", "全能突击", "快速切枪", "保留弹药换弹更快，适合切换武器应对突袭。", "初始角色" },
-        new[] { "梨桑", "男", "重装压制", "稳固火线", "生命 135，备弹增加 25%。移动略慢，持续开火逐渐稳定。", "累计击杀 50 只羊" },
+        new[] { "梨桑", "男", "重装压制", "稳固火线", "生命 135，备弹增加 25%。移动略慢，持续开火逐渐稳定。", "累计击杀 50 个敌人" },
         new[] { "宿三", "男", "近战反击", "冲撞弹反", "三段连斩，重锤震地。近战击杀回复 5 点生命。", "首次参与成功破盾" },
         new[] { "莉掩邱", "女", "精准狙击", "弱点标记", "生命 80，弱点倍率 2.2。瞄准命中后标记敌人，部位伤害更高。", "首次胜利" },
     };
     public static readonly int[,] Loadouts = { {0, 1, 2}, {0, 3, 4}, {0, 5, 6}, {0, 7, 8} };
+    public const int MaxHerd = 52;
+    public const int PackRows = 26;
+    public const int WormLinks = 24;
+    public const float WormSpacing = 1.05f;
+    public const float WormRadius = 0.72f;
+    public const int MinLinks = 4;
+    public const int MaxChains = 4;
+    public const int CutPercent = 4;
+    public const int SplitStun = 50;
+    public const int BossCount = 15;
+    public const int PigCount = 6;
+    public static readonly string[][] Pigs = {
+        new[] { "猪全铜", "红铜头盔 · 结队冲锋", "横向闪避，或用武士刀迎面弹反。" },
+        new[] { "猪全银", "流银爪刃 · 绕后扑击", "转身用霰弹拦截第二次飞扑。" },
+        new[] { "猪全金", "金甲号手 · 群体鼓舞", "号角提速周围敌人的攻击，先解决它。" },
+        new[] { "猪全铂", "白金肩盾 · 正面防御", "正面伤害减半，绕到背后或打腹部。" },
+        new[] { "猪全钯", "钯制背炮 · 腐蚀弹", "远离紫色落点，贴近压制炮火。" },
+        new[] { "猪全铱", "尖刺重甲 · 跃起砸地", "从落点圆圈闪开，趁它落地时集火。" },
+    };
+    public static readonly float[] PigSizes = { 0.69f, 0.54f, 0.71f, 0.92f, 0.67f, 0.84f };
+    public static readonly int[] BossHome = { 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 5, 2 };
+    public static readonly string[] BossNames = { "羊春问界", "彩帽问界", "熔岩问界", "抢购问界", "弹星问界", "月蚀问界", "银牙猪王", "金冠猪王", "熔铱猪王", "磁钯猪王", "镜铑猪王", "星铂猪王", "蚯蚯人", "机械蚯蚯人", "深渊蚯蚯人" };
+    public static readonly string[][] BossGuides = {
+        new[] { "击碎发光羊角", "引它冲向草垛或电网", "头部两侧的金色羊角", "直线冲撞，半血后追加落点爆破。", "背靠草垛，红线锁定后横向闪避。", "贴近侧面连斩羊角，冲撞临身时迎面弹反。" },
+        new[] { "击碎旋转盾星", "击败两只鼓手护卫", "身边绕圈的金色盾星", "冲撞前在目标周围布下五枚彩弹。", "护卫头顶带鼓形标记，每只都能削去半盾。", "站在盾星经过的位置挥锤，留意脚下彩弹。" },
+        new[] { "投掷冷却罐", "打碎熔岩装甲", "身侧两块发光装甲", "冲撞前放出六道向外扩散的熔岩。", "拾起蓝罐，沿抛物线投中首领或附近地面。", "沿火焰间隙靠近，挥锤击碎侧甲。" },
+        new[] { "消灭能源护卫", "投掷冷冻罐", "带电池标记的两名护卫", "冲锋时推出三排购物车，冰面会打滑。", "蓝罐落地小范围爆开，未命中可再取。", "先击倒身边的护卫，避开冰面迎击。" },
+        new[] { "诱导撞击弹射柱", "击碎弹跳盾星", "围绕首领上下弹跳的两颗星", "冲撞碰壁可折返一次，留意二次冲击。", "让首领和弹射柱对齐，锁定后横移。", "挥锤扫过低处盾星，贴近柱子时留出退路。" },
+        new[] { "拆除机械肩甲", "击毁轨道盾星", "机械肩部与外圈轨道上的星", "冲刺路径会留下七道延迟脉冲。", "肩甲和盾星可以各拆一个，避开两侧气闸。", "从侧面锤击肩部，弹反后立即离开脉冲区。" },
+        new[] { "打碎双镰獠牙", "引它撞上墙壁", "面颊两侧的银色镰牙", "双镰横扫后连续冲锋，半血后连冲三次。", "横移让开红线，每次转向都会重新蓄力。", "贴着侧面斩牙，闪过横扫后再弹反。" },
+        new[] { "击碎皇冠宝石", "消灭两只黄金护卫", "皇冠左右的红色宝石", "旋转砸地并抛出金币，半血追加反向弹幕。", "站在金币射线的间隙，优先击倒护卫。", "用锤击打头顶宝石，别在脚下停留。" },
+        new[] { "投掷冷却罐", "打碎双熔炉", "背部冒火的两个炉口", "喷吐扇形熔岩，冲锋留下火路，半血追加落石。", "沿喷流缝隙靠近，投罐时避开掩体。", "冲锋结束后从侧后方锤击炉口。" },
+        new[] { "打碎磁力核心", "消灭能源护卫", "双臂外侧的磁力线圈", "吸附周围玩家再推出购物车，半血爆发碎片。", "吸引时横移到货架后，远离车道。", "躲过冲撞后从侧面连续攻击磁环。" },
+        new[] { "击碎镜面装甲", "引它撞击弹射柱", "肩部两面棱镜", "镜像同时发起冲锋，半血增加一次折返。", "认准带王冠标记的真身，避开虚像的轨迹。", "贴近侧甲砸镜，及时避开反弹路线。" },
+        new[] { "拆除机械肩甲", "击毁轨道核心", "两侧肩甲和环绕的蓝色核心", "重力场聚拢目标，轨道轰炸后悬浮突进。", "避开蓝圈中心，半血后当心第二轮落点。", "利用低重力绕后，迎面弹反后斩肩。" },
+        new[] { "攻击头部可避免分裂", "打断亮环让两截眩晕", "橙色鼻尖与发光环节", "蛇形追击、甩尾和跳扑，分裂后分别追人。", "从尾端侧面切入，跳扑前离开红圈。", "瞄准环节挥刀，断裂后追砍新头。" },
+        new[] { "直击钻头根部", "打断蓝色电环", "钻头底座与蓝色关节", "钻头突进，电弧沿身体传导，激光封锁直线。", "侧移离开射线，电环亮起时远离躯干。", "弹反钻头后斩击头部，避开带电关节。" },
+        new[] { "瞄准张开的巨口", "打断绿色毒囊环", "环形口器与发光毒囊", "钻地伏击后破土冲击，喷出成片毒液。", "观察地面的移动尘迹，离开破土范围。", "破土后靠近环节，毒液落地前闪开。" },
+    };
     internal readonly struct BossShape {
         public readonly float Radius, Center, HalfHeight, FaceZ, FaceY, HeadRadius, MountX, MountY, MountZ, Orbit, PartRadius;
         public BossShape(float radius, float center, float halfHeight, float faceZ, float faceY, float headRadius, float mountX, float mountY, float mountZ, float orbit, float partRadius) {
@@ -132,6 +171,15 @@ internal static class Data {
         new BossShape(1.76f, 1.83f, 1.34f, 1.46f, 2.09f, 1.03f, 0, 0, 0, 3.2f, 0.67f),
         new BossShape(1.59f, 1.96f, 1.54f, 1.29f, 2.03f, 0.8f, 0, 0, 0, 3.18f, 0.68f),
         new BossShape(1.62f, 2.15f, 1.21f, 1.2f, 2.31f, 0.9f, 2.08f, 2.71f, 1.73f, 3.33f, 0.66f),
+        new BossShape(1.58f, 1.61f, 1.36f, 1.53f, 1.85f, 0.91f, 1.52f, 1.65f, 1.67f, 3, 0.61f),
+        new BossShape(1.58f, 1.76f, 1.55f, 1.37f, 2.02f, 0.92f, 0.97f, 3.08f, 1.04f, 3, 0.62f),
+        new BossShape(1.74f, 1.89f, 1.56f, 1.42f, 2.04f, 1.02f, 1.19f, 2.55f, -0.87f, 3, 0.68f),
+        new BossShape(1.6f, 1.72f, 1.46f, 1.41f, 1.87f, 0.95f, 1.72f, 1.74f, 0.45f, 3, 0.62f),
+        new BossShape(1.53f, 1.7f, 1.39f, 1.38f, 1.85f, 0.89f, 1.41f, 2.06f, 0.74f, 3, 0.61f),
+        new BossShape(1.62f, 1.98f, 1.45f, 1.42f, 2.16f, 0.91f, 1.7f, 2.44f, 0.54f, 3.2f, 0.65f),
+        new BossShape(0.8f, 1, 0.95f, 0.44f, 1.14f, 0.67f, 0, 0, 0, 1, 0.65f),
+        new BossShape(0.8f, 1, 0.95f, 0.5f, 1.06f, 0.65f, 0, 0, 0, 1, 0.65f),
+        new BossShape(0.8f, 1, 0.96f, 0.48f, 1.08f, 0.7f, 0, 0, 0, 1, 0.65f),
     };
     public static readonly MapData[] Maps = {
         new MapData("疯狂牧场", "羊春问界", "穿过双门谷仓绕到背后，借草垛和电网截停冲撞。", 1, 36, new Obstacle[] {
@@ -399,7 +447,7 @@ internal static class Data {
         new[] { "熔核", "倒下后引爆地面" },
         new[] { "铁甲", "非弱点伤害减半" },
         new[] { "磁力", "靠近时将玩家拉向自己" },
-        new[] { "鼓舞", "周期性治疗邻近羊群" },
+        new[] { "鼓舞", "周期性治疗邻近怪物" },
         new[] { "雷暴", "脚下出现延时雷击" },
     };
     public static readonly int[] Recommended = { 0, 3, 1, 0 };

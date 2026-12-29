@@ -126,11 +126,11 @@ namespace Ac.Remix
         public Mode Mode;
         public Goal Goal;
         public Outcome Result;
-        public int Map, Difficulty, Host, Team, Route, Stage, Wave, Time, Elapsed, Played;
+        public int BossId, Map, Difficulty, Host, Team, Route, Stage, Wave, Time, Elapsed, Played;
         public bool Paused, Contested;
         public int Sector, Barrier, BarrierMax, Exposed, Breaks;
         public bool Carrying;
-        public readonly int[] Defeated=new int[6], Parts=new int[4], CanLocks=new int[2], Flights=new int[4];
+        public readonly int[] Defeated=new int[Data.BossCount], Parts=new int[4], CanLocks=new int[2], Flights=new int[4];
         public readonly Point[] Nodes=new Point[4], Cans=new Point[4];
         public readonly float[] NodeY=new float[4], CanY=new float[4];
         public bool Transporting => Mode==Mode.Tour && Goal==Goal.Evac && Picked==15 && Sector==0;
@@ -159,7 +159,9 @@ namespace Ac.Remix
             Integrity = r.U16(); Score = (int)r.U32(); Objective = r.Pos();
             Sector=r.Byte();
             if(Sector>3) return false;
-            for(int i=0;i<6;i++) Defeated[i]=r.U16();
+            BossId=r.Byte();
+            if(BossId>=Data.BossCount) return false;
+            for(int i=0;i<Defeated.Length;i++) Defeated[i]=r.U16();
             Breaks=r.U16(); Carrying=r.Byte()!=0; Exposed=r.U16(); Barrier=r.U16();
             BarrierMax=0;
             Array.Clear(Parts,0,4);
