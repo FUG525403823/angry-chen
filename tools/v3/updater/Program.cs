@@ -50,48 +50,92 @@ namespace Ac.Distribution
         // If the normal release URL is unreachable, try GitHub's public asset API.
         // Resolve only a numeric asset ID. A response cannot supply a new repository
         // or download URL. Both transports feed the very same signature checks.
-        static void Fetch(Release release, Stream output, Action<long> changed)
+        static string AssetApi(Release release)
         {
-            long limit=release?.Size??Release.MaximumManifest;
-            try {
-                Download(release?.Asset??(Edition.Repository+"/releases/latest/download/"+Edition.Manifest),
-                    output,limit,changed);
-                return;
-            } catch(WebException ex) {
-                ex.Response?.Dispose();
-                if(output.Position!=0) throw;
-            }
             string api="https://api.github.com/repos"+new Uri(Edition.Repository).AbsolutePath+"/releases/";
             using(var listing=new MemoryStream()) {
                 Download(api+(release==null?"latest":"tags/v"+release.Number),listing,Release.MaximumManifest,null);
                 listing.Position=0;
                 long id=PublicAsset(listing,release);
-                Download(api+"assets/"+id.ToString(CultureInfo.InvariantCulture),output,limit,changed,true);
+                return api+"assets/"+id.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+        static void Fetch(Release release, Stream output, Action<long> changed)
+        {
+            string api=null;
+            string direct=release?.Asset??(Edition.Repository+"/releases/latest/download/"+Edition.Manifest);
+            Transfer(release,output,changed,useApi=>{
+                if(useApi && api==null) api=AssetApi(release);
+                Download(useApi?api:direct,output,release?.Size??Release.MaximumManifest,changed,useApi);
+            });
+        }
+        // Retry interrupted reads within this one confirmed update. Only the
+        // signed installer has an exact length. Never splice manifest versions.
+        internal static void Transfer(Release release,Stream output,Action<long> changed,Action<bool> request)
+        {
+            int attempts=release==null?2:5;
+            for(int attempt=0;attempt<attempts;attempt++) {
+                try {
+                    if(attempt!=0) {
+                        if(release==null) output.SetLength(0);
+                        changed?.Invoke(output.Position);
+                    }
+                    request(attempt%2!=0);
+                    if(release==null || output.Position==release.Size) return;
+                    throw new WebException("incomplete installer",WebExceptionStatus.ReceiveFailure);
+                } catch(WebException ex) {
+                    ex.Response?.Dispose();
+                    if(attempt+1==attempts || release!=null && output.Position>=release.Size) throw;
+                }
+            }
+        }
+        internal static long CopyResponse(Stream stream,Stream output,long limit,Action<long> changed,
+                                          HttpStatusCode code,long length,string range)
+        {
+            long start=output.Position;
+            if(code==HttpStatusCode.PartialContent) {
+                string expected=string.Format(CultureInfo.InvariantCulture,"bytes {0}-{1}/{2}",start,limit-1,limit);
+                if(start==0 || start>=limit || !string.Equals(range,expected,StringComparison.OrdinalIgnoreCase) ||
+                   length>=0 && length!=limit-start) throw new InvalidDataException("unexpected resume range");
+            } else if(code==HttpStatusCode.OK && length<=limit && string.IsNullOrEmpty(range)) {
+                // A redirect can lose Range. An OK response starts at byte zero.
+                if(start!=0) { output.SetLength(0); changed?.Invoke(0); }
+            } else throw new InvalidDataException("download size");
+            var chunk=new byte[65536];
+            long received=0;
+            for(;;) {
+                int n;
+                try { n=stream.Read(chunk,0,chunk.Length); }
+                catch(IOException ex) {
+                    throw new WebException("interrupted download",ex,WebExceptionStatus.ReceiveFailure,null);
+                }
+                if(n==0) {
+                    if(length>=0 && received!=length)
+                        throw new WebException("incomplete response",WebExceptionStatus.ReceiveFailure);
+                    return output.Position;
+                }
+                received+=n;
+                if(n>limit-output.Position || length>=0 && received>length)
+                    throw new InvalidDataException("download too large");
+                output.Write(chunk,0,n);
+                changed?.Invoke(output.Position);
             }
         }
         static long Download(string url, Stream output, long limit, Action<long> changed, bool binary=false)
         {
             var request=WebRequest.CreateHttp(url);
+            if(output.Position>0) request.AddRange(output.Position);
             request.UserAgent="AngryChen/"+Edition.Version;
             if(binary) request.Accept="application/octet-stream";
             request.Timeout=request.RequestUri.Host=="github.com"?8000:15000;
-            request.ReadWriteTimeout=20000;
+            request.ReadWriteTimeout=changed==null?20000:60000;
             request.MaximumAutomaticRedirections=5;
             request.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
             using(var response=(HttpWebResponse)request.GetResponse()) {
-                if(response.StatusCode!=HttpStatusCode.OK || response.ResponseUri.Scheme!="https" ||
-                   response.ContentLength>limit) throw new InvalidDataException("download size");
+                if(response.ResponseUri.Scheme!="https") throw new InvalidDataException("download URL");
                 using(var stream=response.GetResponseStream()) {
-                    byte[] chunk=new byte[65536];
-                    int n;
-                    long total=0;
-                    while((n=stream.Read(chunk,0,chunk.Length))!=0) {
-                        total+=n;
-                        if(total>limit) throw new InvalidDataException("download too large");
-                        output.Write(chunk,0,n);
-                        changed?.Invoke(total);
-                    }
-                    return total;
+                    return CopyResponse(stream,output,limit,changed,response.StatusCode,response.ContentLength,
+                        response.Headers[HttpResponseHeader.ContentRange]);
                 }
             }
         }
@@ -160,7 +204,7 @@ namespace Ac.Distribution
                     using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
                         Fetch(release,file,count=>{
                             if(game.HasExited || decision.IsCompleted) throw new OperationCanceledException();
-                            if(count-previous>=262144 || count==release.Size) {
+                            if(count<previous || count-previous>=262144 || count==release.Size) {
                                 Reply("PROGRESS "+count.ToString(CultureInfo.InvariantCulture));
                                 previous=count;
                             }

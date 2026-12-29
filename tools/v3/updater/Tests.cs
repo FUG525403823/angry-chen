@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -97,6 +98,75 @@ namespace Ac.Distribution
                 Console.WriteLine("PASS publisher, signature, payload, paths, versions, size and file digest");
                 return release;
             }
+        }
+        sealed class Interrupted : MemoryStream
+        {
+            public Interrupted():base(Encoding.ASCII.GetBytes("se")) {}
+            public override int Read(byte[] buffer,int offset,int count)
+            {
+                if(Position==Length) throw new IOException("connection reset");
+                return base.Read(buffer,offset,count);
+            }
+        }
+        sealed class DiskFull : MemoryStream
+        {
+            public override void Write(byte[] buffer,int offset,int count) { throw new IOException("disk full"); }
+        }
+        static void TestTransfer()
+        {
+            var release=Fixture();
+            using(var output=new MemoryStream()) {
+                long Read(string text,string range=null) => Program.CopyResponse(
+                    new MemoryStream(Encoding.ASCII.GetBytes(text)),output,release.Size,null,
+                    range==null?HttpStatusCode.OK:HttpStatusCode.PartialContent,text.Length,range);
+                int requests=0;
+                Program.Transfer(release,output,null,api=>{
+                    ++requests;
+                    if(!api) { Read("se"); throw new WebException("lost connection"); }
+                    Require(output.Position==2,"resume offset");
+                    Read("tup","bytes 2-4/5");
+                });
+                Require(requests==2 && Encoding.ASCII.GetString(output.ToArray())=="setup","resumed installer");
+                output.Position=0;
+                release.VerifyInstaller(output);
+                output.SetLength(0);
+                var progress=new List<long>();
+                Program.Transfer(release,output,progress.Add,api=>{
+                    if(!api) Program.CopyResponse(new Interrupted(),output,5,progress.Add,HttpStatusCode.OK,5,null);
+                    else Program.CopyResponse(new MemoryStream(Encoding.ASCII.GetBytes("setup")),output,5,
+                        progress.Add,HttpStatusCode.OK,5,null);
+                });
+                Require(Encoding.ASCII.GetString(output.ToArray())=="setup" &&
+                    progress.SequenceEqual(new long[]{2,2,0,5}),"range ignored, progress restarts at zero");
+                using(var disk=new DiskFull()) {
+                    requests=0;
+                    Reject<IOException>(()=>Program.Transfer(release,disk,null,api=>{
+                        ++requests;
+                        Program.CopyResponse(new MemoryStream(new byte[5]),disk,5,null,HttpStatusCode.OK,5,null);
+                    }),"disk fault");
+                    Require(requests==1,"do not retry local write errors");
+                }
+                output.SetLength(0);
+                Read("se");
+                foreach(string range in new[]{"bytes 1-4/5","bytes 2-3/5","bytes 2-4/6","bytes 2-4/*"})
+                    Reject<InvalidDataException>(()=>Read("tup",range),"mismatched range");
+                Reject<InvalidDataException>(()=>Read("tu","bytes 2-4/5"),"range length");
+                Reject<InvalidDataException>(()=>Read("setup!"),"oversized body");
+                Require(output.Position==2,"invalid responses not written");
+                Reject<OperationCanceledException>(()=>Program.Transfer(release,output,
+                    n=>throw new OperationCanceledException(),api=>throw new WebException("offline")),"cancel retry");
+                requests=0;
+                Reject<WebException>(()=>Program.Transfer(release,output,null,api=>++requests),"retry limit");
+                Require(requests==5,"bounded installer retries");
+                output.SetLength(0);
+                Program.Transfer(null,output,null,api=>{
+                    Require(output.Position==0,"manifest restarts from zero");
+                    if(api) Read("setup");
+                    else Program.CopyResponse(new MemoryStream(new byte[2]),output,5,null,HttpStatusCode.OK,5,null);
+                });
+                Require(Encoding.ASCII.GetString(output.ToArray())=="setup","fresh manifest");
+            }
+            Console.WriteLine("PASS interrupted reads, range checks, safe restart, cancellation and retry limits");
         }
         static void Put(string root,string relative,string text)
         {
@@ -211,7 +281,7 @@ namespace Ac.Distribution
             if(args.Length!=0) return 1;
             string root=Path.Combine(Path.GetTempPath(),"ac-update-tests-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
-            try {TestSwap(TestManifest(),root);}
+            try {TestTransfer();TestSwap(TestManifest(),root);}
             finally {Directory.Delete(root,true);}
             return 0;
         }
