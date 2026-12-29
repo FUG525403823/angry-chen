@@ -11,7 +11,7 @@ namespace Ac.Remix
         Text location, health, reserve, ammo, target, clock, tip, damage, boss, score, exitVotes, shields, combo;
         static readonly string[] News={"","流星雨","兽群突袭","狂欢补给"};
         Meter hpBar, clipBar, progressBar, barrierBar;
-        Text barrierHelp, heroNotice, heroWeapon;
+        Text barrierHelp, heroNotice;
         Ability rage, dash, tool, gadget;
         Text gadgetCount;
         PanelInk flash;
@@ -47,10 +47,18 @@ namespace Ac.Remix
             flash=Panel(page,0,0,4000,2100,Color.clear);
             tipLava=Label(page,"",0,-226,21,Sun,640,TextAnchor.MiddleCenter,false,2);
             beacon=Label(page,"",0,0,23,Aqua,240,TextAnchor.MiddleCenter,false,2);
-            Panel(page,-667,-387,171,52,Alpha(Dark,.85f),12);
-            location=Label(page,"",-337,-389,19,Aqua,216,TextAnchor.MiddleCenter,false,2);
-            targetIcon=Mark(page,Icon.Sheep,-720,-388,41,Sun);
-            target=Digits(page,"",-640,-390,28,Paper,142);
+            bool bossFight=s.Goal==Goal.King || s.Goal==Goal.Captain;
+            Panel(page,-667,-387,171,52,Alpha(Dark,.88f),12);
+            if(bossFight) BossPlate(s);
+            else {
+                location=Label(page,"",-337,-389,19,Aqua,216,TextAnchor.MiddleCenter,false,2);
+                targetIcon=Mark(page,Icon.Sheep,-720,-388,41,Sun);
+                target=Digits(page,"",-640,-390,28,Paper,142);
+                Panel(page,0,-397,145,48,Alpha(Dark,.85f),10);
+                clock=Digits(page,"",0,-401,32,Paper);
+                boss=Label(page,"",0,-320,25,Sun,440,TextAnchor.MiddleCenter,false,2);
+                progressBar=Rail(page,0,-357,222,7,Aqua);
+            }
             if(s.Mode==Mode.Endless) {
                 Panel(page,-515,-387,116,52,Alpha(Dark,.85f),12);
                 Mark(page,Icon.Wave,-549,-388,30,Aqua);
@@ -63,17 +71,10 @@ namespace Ac.Remix
                 Mark(page,Icon.Exit,650,-329,30,Aqua);
             }
             exitVotes=Digits(page,"",713,-331,21,Paper);
-            Panel(page,0,-397,145,48,Alpha(Dark,.85f),10);
-            clock=Digits(page,"",0,-401,32,Paper);
-            boss=Label(page,"",0,-345,25,Sun,540,TextAnchor.MiddleCenter,false,2);
-            bool bossFight=s.Goal==Goal.King || s.Goal==Goal.Captain;
             if(bossFight && s.BossId>=12) for(int i=0;i<heads.Length;i++) {
                 heads[i]=Rail(page,0,0,98,7,Aqua);
                 heads[i].gameObject.SetActive(false);
             }
-            progressBar=Rail(page,0,bossFight?-317:-357,bossFight?421:222,bossFight?11:7,bossFight?Coral:Aqua);
-            barrierBar=Rail(page,0,-298,421,11,C(0x449aff));
-            barrierHelp=Label(page,"",0,-265,21,Aqua,930,TextAnchor.MiddleCenter,false,2);
             Panel(page,683,-387,153,52,Alpha(Dark,.85f),12);
             Mark(page,Icon.Star,638,-387,31,Sun);
             score=Digits(page,"",704,-389,25,Paper,100);
@@ -108,38 +109,36 @@ namespace Ac.Remix
             }
             damage=Digits(page,"",68,-47,30,Sun,340,TextAnchor.MiddleCenter,3);
             heroNotice=Label(page,"",0,155,26,Sun,940,TextAnchor.MiddleCenter,false,3);
-            heroWeapon=Label(page,"",611,290,19,Aqua,362,TextAnchor.MiddleCenter,false,2);
-            tip=Label(page,"",0,202,23,Paper,820,TextAnchor.MiddleCenter,false,2);
+            tip=Label(page,"",0,202,21,Paper,650,TextAnchor.MiddleCenter,false,2);
 
             BuildHud(p);
             // Health reads from the outside in. No panel covers the weapon.
-            Panel(page,-617,357,289,49,Alpha(Dark,.49f),11,0);
-            Panel(page,-719,352,63,60,Dark,13);
-            Panel(page,-719,349,56,54,Coral,12);
-            Mark(page,Icon.Med,-719,349,41,Paper);
-            health=Digits(page,"",-585,339,71,Paper,194,TextAnchor.MiddleLeft,5);
-            hpBar=Rail(page,-598,397,307,17,Aqua);
-            shieldRoot=Rect(page,"Armor",-493,357,105,36).gameObject;
-            Panel(shieldRoot.transform,0,0,100,35,Alpha(Dark,.85f),9);
-            Mark(shieldRoot.transform,Icon.Shield,-31,1,29,C(0x6acce9));
-            shields=Digits(shieldRoot.transform,"",18,-2,26,C(0xa6efff),60,TextAnchor.MiddleLeft,3);
+            Panel(page,-612,368,282,79,Alpha(Dark,.89f),17,.75f);
+            Panel(page,-713,361,47,42,Coral,9);
+            Mark(page,Icon.Med,-713,361,32,Paper);
+            health=Digits(page,"",-618,355,53,Paper,119,TextAnchor.MiddleLeft,2);
+            hpBar=Rail(page,-615,397,264,11,Aqua);
+            shieldRoot=Rect(page,"Armor",-529,362,104,36).gameObject;
+            Mark(shieldRoot.transform,Icon.Shield,-26,0,26,C(0x6acce9));
+            shields=Digits(shieldRoot.transform,"",23,-2,25,C(0xa6efff),61,TextAnchor.MiddleLeft,2);
 
-            Panel(page,610,357,289,50,Alpha(Dark,.68f),12,.9f);
-            weapon=Mark(page,Icon.Rifle,517,352,83,Paper);
-            ammo=Digits(page,"",619,338,71,Paper,108,TextAnchor.MiddleRight,5);
-            Panel(page,693,353,5,43,Sun,10);
-            reserve=Digits(page,"",751,353,27,Paper,87,TextAnchor.MiddleLeft,3);
-            clipBar=Rail(page,611,397,274,13,Sun);
-            reloadIcon=Mark(page,Icon.Reload,517,354,45,Sun);
-            dash=new Ability(page,Icon.Dash,-109,g.Key(Bind.Dash),Aqua,63);
-            rage=new Ability(page,Icon.Rage,0,g.Key(Bind.Rage),Sun,81);
-            tool=new Ability(page,p.Tool==0?Icon.Med:p.Tool==1?Icon.Snow:Icon.Crate,109,g.Key(Bind.Tool),Aqua,63);
+            Panel(page,612,368,282,79,Alpha(Dark,.89f),17,.75f);
+            weapon=Mark(page,Icon.Rifle,525,359,67,Paper);
+            ammo=Digits(page,"",609,355,53,Paper,97,TextAnchor.MiddleRight,2);
+            Panel(page,676,362,4,31,Sun,8);
+            reserve=Digits(page,"",724,361,25,Paper,65,TextAnchor.MiddleLeft,2);
+            clipBar=Rail(page,609,397,264,11,Sun);
+            reloadIcon=Mark(page,Icon.Reload,525,359,39,Sun);
+            float shift=p.Kit.Gadget==0?0:-41;
+            dash=new Ability(page,Icon.Dash,shift-87,Aqua,55);
+            rage=new Ability(page,Icon.Rage,shift,Sun,72);
+            tool=new Ability(page,p.Tool==0?Icon.Med:p.Tool==1?Icon.Snow:Icon.Crate,shift+87,Aqua,55);
             gadget=null;
             if(p.Kit.Gadget!=0) {
                 int index=p.Kit.Gadget-1;
-                gadget=new Ability(page,GadgetIcon(index),218,g.Key(Bind.Gadget),GadgetTint(index),63);
-                Label(page,Data.GadgetNames[index],327,345,17,Paper,134,TextAnchor.MiddleLeft,false,2);
-                gadgetCount=Label(page,"",327,372,18,Aqua,134,TextAnchor.MiddleLeft,false,2);
+                gadget=new Ability(page,GadgetIcon(index),123,GadgetTint(index),55);
+                Panel(page,147,391,28,21,Dark,5);
+                gadgetCount=Digits(page,"",147,390,16,Aqua,31);
             }
             for(int i=0;i<threats.Length;++i) {
                 threats[i]=Label(page,"",0,0,18,Coral,200,TextAnchor.MiddleCenter,false,2);
@@ -148,7 +147,6 @@ namespace Ac.Remix
                 shade.effectColor=Dark;shade.effectDistance=new Vector2(1,-2);
             }
             reloadTotal=0;hitAt=-10;
-            if(!bossFight) boss.rectTransform.anchoredPosition=new Vector2(0,320);
         }
         public void Confirm(Effect e)
         {
@@ -211,14 +209,12 @@ namespace Ac.Remix
         void WormBars(Session link,Camera view)
         {
             int active=0,visible=0;
-            bool underground=false,stunned=false;
             for(int i=0;i<link.Herd.Count;i++) {
                 var row=link.Herd.Rows[i];
                 if(!row.Worm || row.Hp<=0) continue;
                 ++active;
-                if(row.Intent==Intent.Burrow) { underground=true; continue; }
+                if(row.Intent==Intent.Burrow) continue;
                 float lift=row.Intent==Intent.Leap?Mathf.Sin(row.Timer*6*Mathf.Deg2Rad)*2.15f:0;
-                if(row.Intent==Intent.Dizzy) stunned=true;
                 var p=view.WorldToViewportPoint(XZ(row.At,2.58f+lift));
                 if(visible==heads.Length || p.z<1 || p.x<.04f || p.x>.96f || p.y<.1f || p.y>.83f) continue;
                 var bar=heads[visible++];
@@ -230,10 +226,7 @@ namespace Ac.Remix
             }
             while(visible<heads.Length) heads[visible++].gameObject.SetActive(false);
             if(active==0) return;
-            boss.text=Data.BossNames[link.State.BossId]+"    ·    "+active+" 截";
-            barrierHelp.text=underground?"钻地伏击   ·   远离破土红圈":active==Data.MaxChains?
-                "已分成 4 截   ·   集火击破一颗头":stunned && active>1?"趁眩晕攻击头部":
-                link.State.Elapsed<7*Data.Hz?"打头暴击   /   打断亮环使两截眩晕":"";
+            if(active>1) barrierHelp.text=active+" 截";
         }
         void RefreshBattle(RemixGame game, Camera view)
         {
@@ -249,13 +242,13 @@ namespace Ac.Remix
                 s.Mode==Mode.Tour && s.Goal==Goal.Hold || s.Mode<=Mode.Tour && s.Goal==Goal.Cull?3:1;
             progressBar.Set(isBoss?1-ratio:ratio,parts);
             RefreshBuild(s,p);
-            location.text=Data.Maps[s.Map].Region(game.Feet.x,game.Feet.z);
+            if(!isBoss) location.text=Data.Maps[s.Map].Region(game.Feet.x,game.Feet.z);
             clock.text=TimeText(s.Time);
             clock.color=s.Time<500?Coral:Paper;
             targetIcon.Shape=s.Barrier>0?Icon.ShieldBreak:isBoss?Icon.Crown:
                 s.Goal==Goal.Escort||s.Transporting?Icon.Truck:s.Goal==Goal.Hold?Icon.Shield:
                 s.Goal==Goal.Evac?(s.Picked==15?Icon.Exit:Icon.Crate):Icon.Sheep;
-            target.text=s.Barrier>0?Mathf.CeilToInt(s.Barrier*100f/s.BarrierMax)+"%":isBoss?Mathf.CeilToInt((1-ratio)*100)+"%":s.Slain+" / "+s.Quota;
+            target.text=isBoss?Mathf.CeilToInt((1-ratio)*100)+"%":s.Slain+" / "+s.Quota;
             bool low=p.Hp<=p.MaxHp*.3f;
             health.text=p.Hp.ToString();
             health.color=low?Coral:Paper;
@@ -265,16 +258,18 @@ namespace Ac.Remix
             if(p.Shield>0) shields.text=p.Shield.ToString();
             float furySecs=(p.Cards & (1u<<5))!=0?11:8;
             rage.Set(p.Fury>0?p.Fury/(Data.Hz*furySecs):p.Rage*.01f,p.Fury,p.Fury>0);
-            dash.Set(1-p.DashLock/(float)Math.Max(1,p.DashCooldown),p.DashLock);
+            int moveLock=Math.Max(p.Bound,p.DashLock);
+            dash.Set(p.Bound>0?0:1-moveLock/(float)Math.Max(1,p.DashCooldown),moveLock);
             float maxTool=Data.Hz*(p.Contract==5?27:18)*((p.Relics&32)!=0?.75f:1f);
             tool.Set(1-p.ToolLock/maxTool,p.ToolLock);
             if(gadget!=null) {
                 gadget.Set(s.GadgetUses==0?0:1-s.GadgetLock/(float)Data.GadgetCooldown,s.GadgetLock);
-                gadgetCount.text=s.GadgetUses>0?"剩余 "+s.GadgetUses+" 次":"已用完";
+                gadgetCount.text=s.GadgetUses.ToString();
                 gadgetCount.color=s.GadgetUses>0?Aqua:Sub;
             }
             int loaded=p.Ammo[p.Gun], max=p.Capacity[p.Gun];
             weapon.Shape=WeaponMark(p.Weapon);
+            weapon.color=p.Kit.Upgraded(p.Gun)?Sun:Paper;
             weapon.gameObject.SetActive(p.Reload==0);
             reloadIcon.gameObject.SetActive(p.Reload>0);
             if(p.Reload>0) {
@@ -291,7 +286,7 @@ namespace Ac.Remix
                 float remaining=p.Gun==1?p.ParryLock:p.Cooldown;
                 ammo.text=remaining>0?(remaining/Data.Hz).ToString("0.0"):"✓";
                 ammo.color=p.Stagger>0?Coral:p.Parry>0?Sun:Aqua;
-                reserve.text=p.Gun==1?game.Key(Bind.Aim):game.Key(Bind.Shoot);
+                reserve.text=p.Combo>0?"×"+p.Combo:"";
                 clipBar.color=ammo.color;
                 clipBar.Set(1-remaining/(p.Gun==1?Data.ParryCooldown:Data.Weapons[p.Weapon].Interval));
             }
@@ -302,7 +297,10 @@ namespace Ac.Remix
             if (!p.Melee && p.Ammo[p.Gun]==0 && p.Reload==0) hint=p.Reserve[p.Gun]==0?game.Key(Bind.Pistol)+"   切换手枪":game.Key(Bind.Reload)+"   装填";
             string ammoHint=game.SupplyHint();
             if(ammoHint.Length!=0) hint=ammoHint;
-            ShieldHint(game,view,ref hint);
+            if(isBoss) {
+                ShieldHint(game,view,ref hint);
+                RefreshSignature(game);
+            }
             if(isBoss && s.BossId>=12) WormBars(link,view);
             if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 "+game.Key(Bind.Use)+" 自救":"等待救援";
             flash.color=Alpha(Coral,Mathf.Clamp01(p.LastHit/18f)*.22f);
@@ -326,9 +324,10 @@ namespace Ac.Remix
                         Color accent=!ally.Online?Sub:ally.Hp*3<=ally.MaxHp?Coral:Aqua;
                         tags[i].text=ally.Name;
                         tags[i].color=ally.Online?Paper:Sub;
-                        tagIcons[i].Shape=!ally.Online?Icon.Clock:ally.Hp<=0?Icon.Med:
+                        tagIcons[i].Shape=!ally.Online?Icon.Clock:ally.Hp<=0?Icon.Med:ally.Bound>0?Icon.Lock:
                             WeaponMark(ally.Weapon);
-                        tagIcons[i].color=tagBars[i].color=accent;
+                        tagBars[i].color=accent;
+                        tagIcons[i].color=ally.Bound>0?Sun:accent;
                         tagBars[i].Set(ally.Hp/(float)ally.MaxHp,5);
                         if(ally.Online && ally.Hp==0 && V.Distance(XZ(ally.At),game.Feet)<3 && p.Hp>0)
                             hint="长按 "+game.Key(Bind.Use)+" 救援";
@@ -351,21 +350,14 @@ namespace Ac.Remix
                 if(s.Incident>0 && s.Incident<News.Length && s.Elapsed<190) tipLava.text=News[s.Incident];
             }
             heroNotice.text=game.HeroToast;
-            string inspectHint=p.Hp<=0 || s.Carrying?"":game.Inspecting?"    ·    检视中":
-                "    ·    "+game.Key(Bind.Inspect)+" 检视";
-            heroWeapon.text=game.Key(Bind.Pistol+p.Gun)+"   "+p.Equipped.Name+inspectHint;
-            heroWeapon.color=p.Kit.Upgraded(p.Gun)?Sun:Aqua;
             tip.color=Paper;
             if(p.Stagger>0) {
-                hint="弹反失败   ·   僵直  "+(p.Stagger/(float)Data.Hz).ToString("0.00")+" 秒"; tip.color=Coral;
+                hint="僵直  "+(p.Stagger/(float)Data.Hz).ToString("0.0"); tip.color=Coral;
                 flash.color=Alpha(Coral,.235f);
-            } else if(p.Parry>0) { hint="架刀迎击";tip.color=Sun; }
-            else if(p.Riposte>0 && p.Weapon==5) { hint="弹反成功   ·   "+game.Key(Bind.Shoot)+" 反击";tip.color=Aqua; }
+            } else if(p.Riposte>0 && p.Weapon==5) { hint="反击";tip.color=Aqua; }
             else if(p.Weapon==5 && p.Hp>0 && !s.Carrying && p.Revive==0) {
                 string incoming=CloseRush(game);
                 if(incoming.Length>0) { hint=incoming;tip.color=Coral; }
-                else if(hint.Length==0)
-                    hint=p.Combo>0?"连斩   "+p.Combo+" / 3":game.Key(Bind.Shoot)+"  连斩     "+game.Key(Bind.Aim)+"  弹反";
             }
             tip.text=hint;
             damage.gameObject.SetActive(since<.38f);

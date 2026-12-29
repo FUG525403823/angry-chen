@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Bosses','Challenge','Inspect','Arsenal','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
+    [ValidateSet('Bosses','Challenge','Signature','Inspect','Arsenal','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,14)][int]$Boss=12,
     [ValidateRange(0,3)][int]$Role=0,
@@ -102,6 +102,11 @@ $extra=switch($Case) {
         $expected=@('challenge','opening','battle-0','result')
         @('-proofMode','7','-proofBoss',$Boss)
     }
+    'Signature' {
+        $expected=@('tell','signature','impact')
+        if($Boss -eq 0){$expected+=@('gaze','bound')}
+        @('-proofMode','7','-proofBoss',$Boss,'-proofSignature','1')
+    }
     'Ranch' {
         $limit=430
         $expected=@('battle-0','draft-0','battle-1','result')
@@ -200,6 +205,7 @@ try {
     if($Case -eq 'Showroom' -and @($lines -match 'bench action, drag, zoom and reset gun=').Count -ne 3) {
         throw 'Incomplete weapon controls'
     }
+    if($Case -eq 'Signature' -and !($lines -match "signature complete id=$Boss ")) {throw 'Missing cast'}
     if($Case -eq 'Challenge') {
         $saved=Get-Content -LiteralPath $profile -Raw -Encoding UTF8 | ConvertFrom-Json
         if($saved.defeated[$Boss] -lt 1 -or !($lines -match "mode=Challenge .*boss=$Boss$")) {throw 'Challenge result missing'}

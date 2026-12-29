@@ -101,20 +101,14 @@ namespace Ac.Remix
             readonly Emblem icon;
             readonly Text remaining;
             readonly Color tint;
-            public Ability(Transform root,Icon shape,float x,string key,Color color,float size)
+            public Ability(Transform root,Icon shape,float x,Color color,float size)
             {
                 tint=color;
-                var pivot=Rect(root,"Skill",x,361,size,size);
+                var pivot=Rect(root,"Skill",x,367,size,size);
                 ring=Rect(pivot,"Cooldown",0,0,size,size).gameObject.AddComponent<Orbit>();
                 ring.raycastTarget=false;
                 icon=Mark(pivot,shape,0,-1,size*.55f,tint);
                 remaining=Digits(pivot,"",0,-2,23,Paper,105,TextAnchor.MiddleCenter,0);
-                float y=size*.5f+3;
-                float w=key=="Space"?30:Mathf.Clamp(key.Length*10+8,30,89);
-                Panel(pivot,0,y,w+6,24,Dark,4);
-                Panel(pivot,0,y,w,19,Paper,3);
-                if(key=="Space") Mark(pivot,Icon.Space,0,y,21,Dark);
-                else Digits(pivot,key,0,y-1,key.Length>8?11:15,Dark,87,TextAnchor.MiddleCenter,0);
             }
             public void Set(float ratio,int left=0,bool glow=false)
             {

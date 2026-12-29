@@ -130,6 +130,21 @@ namespace Ac.Remix
         public readonly Point[] Points=new Point[4];
         public int Beat(int id) => Math.Max(0,Age-1-Data.Casts[id].Lead)/Data.Casts[id].Beat;
         public int Time(int id) => Age-1-Data.Casts[id].Lead-Beat(id)*Data.Casts[id].Beat;
+        // Discrete attacks land before the end of the beat so their impact
+        // remains visible. Keep the world flash, cue and timer on that edge.
+        public static int Strike(int id) {
+            int end=Data.Casts[id].Beat;
+            switch(id) {
+                case 1: return end-9;
+                case 3: case 11: return end-10;
+                case 7: return end-1;
+                case 9: case 14: return end-14;
+                case 10: return end-11;
+                case 12: return end-38;
+                case 13: return end-12;
+                default: return -1;
+            }
+        }
         public bool Marked(int slot) => (Mask&(1<<slot))!=0;
         public bool Read(Reader r,int id,Player[] players)
         {

@@ -63,13 +63,27 @@ namespace Ac.Remix
                 }
             }
             lines[4]=lines[4].Replace("右键",g.Key(Bind.Aim));
+            var cast=Data.Casts[map];
+            var tint=C(cast.Tint);
+            Panel(page,344,-165,788,88,Dark,14);
+            Panel(page,-42,-165,6,71,tint,8);
+            Mark(page,CastIcons[map],39,-182,34,tint);
+            Label(page,cast.Name,39,-146,21,tint,142);
+            // Split the tell and the counter at a sentence boundary. In
+            // particular, keep the duration and its unit on the same line.
+            var guide=cast.Guide;
+            int stop=guide.IndexOf('。');
+            if(stop>=0 && stop+1<guide.Length) guide=guide.Insert(stop+1,"\n");
+            var skill=Label(page,guide,414,-165,21,Paper,596,TextAnchor.MiddleLeft);
+            skill.horizontalOverflow=HorizontalWrapMode.Wrap;
+            skill.rectTransform.sizeDelta=new Vector2(596,78);
             for(int i=0;i<6;i++) {
-                float y=-168+i*82;
-                Panel(page,344,y,788,72,i==2?C(0x1e4652):C(0x28324c),13);
+                float y=-84+i*67;
+                Panel(page,344,y,788,60,i==2?C(0x1e4652):C(0x28324c),13);
                 Label(page,labels[i],22,y,21,i==2?Sun:Aqua,108);
                 var line=Label(page,lines[i],382,y,21,Paper,614,TextAnchor.MiddleLeft);
                 line.horizontalOverflow=HorizontalWrapMode.Wrap;
-                line.rectTransform.sizeDelta=new Vector2(614,68);
+                line.rectTransform.sizeDelta=new Vector2(614,60);
             }
             Label(page,map>=12?"全长 24 节，最多分成 4 截。打头可暴击，最后一截倒下才算击败。":"攻击本体可削盾。破盾后眩晕 3 秒，全身都是弱点。",-232,351,23,Sun,974,TextAnchor.MiddleLeft);
             ActionButton(page,"返回",574,352,272,68,Sun,g.CloseLibrary,true);

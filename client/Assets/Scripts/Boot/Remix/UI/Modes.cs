@@ -129,17 +129,19 @@ namespace Ac.Remix
             Mark(page,Icon.Crown,76,-156,35,Sun);
             Label(page,Data.BossNames[chosenBoss],257,-157,25,Paper,300,TextAnchor.MiddleLeft);
             Label(page,Data.Maps[Data.BossHome[chosenBoss]].Name,538,-156,21,Aqua,294,TextAnchor.MiddleRight);
-            var info=Data.BossGuides[chosenBoss];
-            Label(page,info[0]+"    /    "+info[1],375,211,20,Sun,659);
+            var cast=Data.Casts[chosenBoss];
+            var tint=C(cast.Tint);
+            Panel(page,375,216,644,57,Dark,13);
+            Panel(page,89,216,53,46,tint,10);
+            Mark(page,CastIcons[chosenBoss],89,216,33,Dark);
+            Label(page,cast.Name,250,215,23,tint,231,TextAnchor.MiddleLeft);
+            Label(page,chosenBoss==0?"瞄准超过 3 秒，禁锢 5 秒":cast.Cue,491,215,21,Paper,349,TextAnchor.MiddleRight);
         }
         void GoalHint(RemixGame game, Camera camera,ref string hint)
         {
             var s=game.Link.State;
             if (s.Map==5 && s.Elapsed%600>=310)
                 tipLava.text=(s.Elapsed/600%2==0?"东侧":"西侧")+(s.Elapsed%600<410?"气闸即将开启":"气闸开启");
-            else if (s.Map==5 && Data.Maps[5].Special(game.Feet.x,game.Feet.z)) tipLava.text="低重力区   ·   闪避推进增强";
-            else if (s.Map==3 && Data.Maps[3].Special(game.Feet.x,game.Feet.z))
-                tipLava.text="打滑";
             else if (s.Map==2 && s.Elapsed%850>=425 && s.Cooling==0)
             {
                 var nodes=Data.Maps[s.Map].Nodes;

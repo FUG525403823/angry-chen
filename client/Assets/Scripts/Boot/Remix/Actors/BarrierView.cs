@@ -156,13 +156,13 @@ namespace Ac.Remix
             barrierBar.gameObject.SetActive(s.Barrier>0);
             barrierHelp.text="";
             if(s.Exposed>0) {
-                barrierHelp.text="破盾  ·  全身弱点  "+(s.Exposed/(float)Data.Hz).ToString("0.0")+" 秒    +弹药  +15 护盾";
+                barrierHelp.text="破盾   "+(s.Exposed/(float)Data.Hz).ToString("0.0");
                 return;
             }
             if(s.Barrier<=0) return;
             var m=Data.Maps[s.Map];
             barrierBar.Set(s.Barrier/(float)s.BarrierMax,2);
-            barrierHelp.text=Data.BossGuides[s.BossId][0]+"   /   "+Data.BossGuides[s.BossId][1]+"   ·   攻击本体也能削盾";
+            barrierHelp.text="盾   "+Mathf.CeilToInt(s.Barrier*100f/s.BarrierMax)+"%";
             if(s.BossId!=2 && s.BossId!=3 && s.BossId!=8) return;
             string item=s.Map==2?"冷却罐":"冷冻罐";
             if(s.Carrying) { hint=g.Key(Bind.Shoot)+"   投掷"+item; return; }

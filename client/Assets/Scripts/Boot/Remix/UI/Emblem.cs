@@ -8,7 +8,7 @@ namespace Ac.Remix
         Heart, Shield, Med, Dash, Rage, Snow, Crate, Pistol, Rifle, Scatter, Crosshair, Star,
         Sheep, Crown, Truck, Exit, Down, Space, Clock, Gear, Play, Team, Map, Book, Bolt,
         ShieldBreak, Stack, Spark, Warning, Horns, Tick, Skull, Target, Reload, Speaker, Flag, Wave, Blade, Hammer, Scope,
-        Shop, Coin, Suit, Cat, Wings, Lock, Stag, Hat, Diver, Prism, Pulse
+        Shop, Coin, Suit, Cat, Wings, Lock, Stag, Hat, Diver, Prism, Pulse, Eye, Magnet, Dance
     }
 
     // Single-draw vector pictograms. Coordinates are in a 100-unit square, Y down.
@@ -72,6 +72,21 @@ namespace Ac.Remix
             var ink=(Color32)Overlay.Dark;
             switch(icon)
             {
+                case Icon.Eye:
+                    for(int i=0;i<2;i++) {
+                        float sign=i==0?-1:1;
+                        for(int j=0;j<12;j++) {
+                            float a=j*Mathf.PI/12,b=(j+1)*Mathf.PI/12;
+                            L(7+j*7.15f,50+sign*27*Mathf.Sin(a),7+(j+1)*7.15f,50+sign*27*Mathf.Sin(b),8);
+                        }
+                    }
+                    O(50,50,15);break;
+                case Icon.Magnet:
+                    O(50,54,34,17,24,90,180);
+                    B(16,31,17,24);B(67,31,17,24);B(16,13,17,12);B(67,13,17,12);break;
+                case Icon.Dance:
+                    B(14,14,32,32);B(54,54,32,32);B(54,14,32,8);B(78,14,8,32);
+                    B(14,54,8,32);B(14,78,32,8);break;
                 case Icon.Shop:
                     // An open handle keeps the silhouette legible even on a dark button.
                     O(50,32,24,10,20,270,180);

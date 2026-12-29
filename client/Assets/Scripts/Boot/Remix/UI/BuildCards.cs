@@ -114,10 +114,10 @@ namespace Ac.Remix
                 int school=j==0?p.Primary:p.Secondary;
                 coreHud[j]=null;
                 if(school<0) continue;
-                float y=277-j*43;
-                Panel(page,-624,y,251,38,Alpha(Dark,.79f),8);
-                Mark(page,schoolIcons[school],-723,y,25,SchoolColor(school));
-                coreHud[j]=Label(page,"",-598,y,17,Paper,203,TextAnchor.MiddleLeft);
+                float x=-688+j*132;
+                Panel(page,x,304,122,32,Alpha(Dark,.82f),7);
+                Mark(page,schoolIcons[school],x-40,304,23,SchoolColor(school));
+                coreHud[j]=Label(page,"",x+15,304,16,Paper,83);
             }
         }
         void RefreshBuild(State s,Player p)
@@ -128,13 +128,13 @@ namespace Ac.Remix
                 if(school<0) continue;
                 bool active=coreFlash[school]>Time.unscaledTime;
                 int ticks=school==0?s.Hunt:school==1?s.Surge:school==2?s.Frost:s.Emergency>0?s.Emergency:p.ToolLock;
-                string status=school==0?"待命":school==1?"待闪避":"就绪";
-                if(ticks>0) status=(school==3 && s.Emergency>0?"急救 ":"")+(ticks/(float)Data.Hz).ToString("0.0")+"s";
+                string status=Data.Schools[school][1];
+                if(ticks>0) status=(ticks/(float)Data.Hz).ToString("0.0")+"s";
                 if(active && school>=2) status="已触发";
                 if(j==0 && tierAt>Time.unscaledTime) status="一阶激活";
                 var text=coreHud[j];
                 text.color=active?Paper:SchoolColor(school);
-                text.text=Data.Schools[school][1]+"    "+status;
+                text.text=status;
             }
         }
     }

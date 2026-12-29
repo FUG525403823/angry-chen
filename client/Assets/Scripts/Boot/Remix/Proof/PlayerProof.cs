@@ -205,7 +205,7 @@ namespace Ac.Remix
                     for(int t=0;t<9;t++) if(!captured.Contains("book-"+t)) {
                         LibraryTab=t;Show(Page.Library);Capture("book-"+t);return;
                     }
-                    for(int i=0;i<6;i++) if(!captured.Contains("boss-guide-"+i)) {
+                    for(int i=0;i<Data.BossCount;i++) if(!captured.Contains("boss-guide-"+i)) {
                         GuideMap=i;LibraryTab=7;Show(Page.Library);Capture("boss-guide-"+i);return;
                     }
                     GearTab=1;LibraryTab=0;
@@ -358,6 +358,7 @@ namespace Ac.Remix
             }
             if (page!=Page.Battle) return;
             if(s.Mode==Mode.Challenge) ObserveChallenge(s);
+            if(s.Mode==Mode.Challenge && Arg("-proofSignature")=="1") { StudyCast(s);return; }
             if(Arg("-proofPause")=="1" && s.Elapsed>134 && captured.Add("freeze")) {
                 if(!Solo) {Application.Quit(4);return;}
                 Press(Op.Pause,1);Show(Page.Pause);return;
