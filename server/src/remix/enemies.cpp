@@ -76,6 +76,14 @@ void Run::attack(Sheep& s, int slot) {
     if (s.timer == 0) s.state = Intent::Chase;
     return;
   }
+  // Hold the pose during the stare and the crown channel. Complete an
+  // already advertised charge first so its warning never lies.
+  if (big && cast.age && s.state==Intent::Chase &&
+      ((s.bossId==0 && cast.age<=kGazeTicks+40 && distance<22) ||
+       (s.bossId==7 && !cast.broken && distance<22))) {
+    if(distance>.05f) s.heading=to.unit();
+    return;
+  }
   if (s.state == Intent::Windup) {
     if (s.timer == 0) {
       s.state = Intent::Rush;

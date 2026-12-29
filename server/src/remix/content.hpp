@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0xf37a04fbu;
+inline constexpr std::uint32_t kContent = 0x49fecf67u;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -15,6 +15,8 @@ inline constexpr float kSprint = 9.1f;
 inline constexpr int kParryTicks = 12;
 inline constexpr int kParryCooldown = 45;
 inline constexpr int kStaggerTicks = 20;
+inline constexpr int kGazeTicks = 150;
+inline constexpr int kBindTicks = 250;
 inline constexpr float kPlayerRadius = 0.38f;
 inline constexpr float kTravelStep = 0.15f;
 inline constexpr float kAllyPush = 2.4f;
@@ -176,6 +178,24 @@ inline constexpr std::array<PigSpec,kPigCount> kPigs{{
   {143, 0.84f, 2.37f, 14, 197},
 }};
 inline constexpr std::array<int,kBossCount> kBossHome{0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 5, 2};
+struct CastTime { int lead, beat, count; constexpr int length() const { return lead+beat*count; } };
+inline constexpr std::array<CastTime,kBossCount> kCastTimes{{
+  {0, 400, 1},
+  {25, 54, 4},
+  {54, 92, 2},
+  {0, 220, 1},
+  {55, 235, 1},
+  {63, 215, 1},
+  {33, 91, 2},
+  {0, 205, 1},
+  {18, 287, 1},
+  {22, 100, 2},
+  {20, 72, 3},
+  {51, 208, 1},
+  {28, 118, 2},
+  {20, 77, 3},
+  {26, 118, 2},
+}};
 struct BossShape { float radius, center, halfHeight, faceZ, faceY, headRadius, mountX, mountY, mountZ, orbit, partRadius; };
 inline constexpr std::array<BossShape,kBossCount> kBossShapes{{
   {1.68f, 1.76f, 1.26f, 1.42f, 2.03f, 0.98f, 1.78f, 2.49f, 2.16f, 3.14f, 0.63f},

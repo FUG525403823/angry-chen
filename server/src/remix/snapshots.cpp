@@ -99,6 +99,24 @@ Writer statePacket(const Run& r, Token key, int slot) {
     const auto& h = r.hazards[i];
     w.u8(h.kind); w.pos(h.at); w.fixed(h.radius); w.u8(h.life); w.u8(h.delay); w.u8(static_cast<int>(std::lround(h.dir.yaw()*256.f/360.f)));
   }
+  // No dependency on an effects packet. A new or resumed client sees
+  // the whole field immediately. The largest variant adds just 26 bytes.
+  if(r.phase==Phase::Fight && r.bossRound()) {
+    const int id=r.bossId();
+    const auto& a=r.cast;
+    w.u16(a.age);
+    if(id==0) for(const auto& p:r.players) w.u8(p.body.bound);
+    if(a.age) {
+      w.u8(a.mask | (a.fierce?16:0) | (a.broken?32:0));
+      w.u8(a.gauge[slot]);
+      w.pos(a.center); w.fixed(a.yaw);
+      if(id==3 || id==4) for(const auto& point:a.points) w.pos(point);
+      else {
+        w.fixed(a.span);
+        if(id==5) w.fixed(a.points[0].x);
+      }
+    }
+  }
   return w;
 }
 

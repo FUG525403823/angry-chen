@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0xf37a04fbu;
+    public const uint Content = 0x49fecf67u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -12,6 +12,8 @@ internal static class Data {
     public const int ParryTicks = 12;
     public const int ParryCooldown = 45;
     public const int StaggerTicks = 20;
+    public const int GazeTicks = 150;
+    public const int BindTicks = 250;
     public const float PlayerRadius = 0.38f;
     public const float TravelStep = 0.15f;
     public const float AllyPush = 2.4f;
@@ -143,6 +145,31 @@ internal static class Data {
     public static readonly float[] PigSizes = { 0.69f, 0.54f, 0.71f, 0.92f, 0.67f, 0.84f };
     public static readonly int[] BossHome = { 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 5, 2 };
     public static readonly string[] BossNames = { "羊春问界", "彩帽问界", "熔岩问界", "抢购问界", "弹星问界", "月蚀问界", "银牙猪王", "金冠猪王", "熔铱猪王", "磁钯猪王", "镜铑猪王", "星铂猪王", "蚯蚯人", "机械蚯蚯人", "深渊蚯蚯人" };
+    internal readonly struct CastTime {
+        public readonly int Lead, Beat, Count, Tint;
+        public readonly string Name, Cue, Guide;
+        public int Length => Lead+Beat*Count;
+        public CastTime(string name,string cue,string guide,int tint,int lead,int beat,int count) {
+            Name=name; Cue=cue; Guide=guide; Tint=tint; Lead=lead; Beat=beat; Count=count;
+        }
+    }
+    public static readonly CastTime[] Casts = {
+        new CastTime("发呆大赛", "移开准星", "连续瞄准超过 3 秒会被禁锢 5 秒。准星移开就清零，禁锢时仍能攻击。", 0xffd24a, 0, 400, 1),
+        new CastTime("节拍舞池", "踩青格", "粉色格在鼓点上爆开，下一拍安全区互换。踩青格或退出舞池。", 0xff72ba, 25, 54, 4),
+        new CastTime("熔潮回涌", "穿过火环", "熔岩从中心向外涌出，再从外缘折返。可闪避穿过两道火线。", 0xff8434, 54, 92, 2),
+        new CastTime("限时抢购", "取金券", "冲进任意金券圈补 12 点护盾。倒计时结束时，没拿到券的人会受伤。", 0xffd347, 0, 220, 1),
+        new CastTime("超级弹珠", "避开弹道", "发光弹珠在方框内反弹。看准前方的虚线，穿过两颗球之间的空隙。", 0xfc75f7, 55, 235, 1),
+        new CastTime("月蚀光刃", "绕到背面", "光刃绕月核旋转，半血后变为双刃。躲在掩体后，或跟随光刃移动。", 0xa993ff, 63, 215, 1),
+        new CastTime("银牙合剪", "穿过缺口", "两柄巨镰从左右相向剪过。沿青色缺口移动，留意第二次交叉。", 0xade6ff, 33, 91, 2),
+        new CastTime("金冠敕令", "集火破冠", "在皇冠充满前合力攻击猪王或护盾。打断可让它眩晕，否则全队受冲击。", 0xffc435, 0, 205, 1),
+        new CastTime("炉心过载", "持续移动", "停驻会让脚下过热喷火。持续移动可以降温，别在原地开镜太久。", 0xff6743, 18, 287, 1),
+        new CastTime("双极反转", "远离吸极", "蓝极吸入，红极推开。蓝极放电后两极互换，横向闪避可摆脱吸引。", 0x59e4ff, 22, 100, 2),
+        new CastTime("碎镜星阵", "躲开镜线", "五面棱镜依次接通，外框、五角星和交叉线轮流闪光。离开亮线。", 0x74f4ed, 20, 72, 3),
+        new CastTime("星轨坍缩", "星落离心", "星体沿轨道向中心盘旋。绕过星体，最后一步远离中心的坠落区。", 0x69ccff, 51, 208, 1),
+        new CastTime("木头人", "红灯停步", "绿灯可移动，红灯亮起时停步。奔跑或闪避会惊动地下的巨口。", 0xffab43, 28, 118, 2),
+        new CastTime("断路电网", "断节解网", "纵横电网交替通电，站进网格空隙。打断任一环节可立即短路。", 0x4decff, 20, 77, 3),
+        new CastTime("深渊吞世", "挣脱漩涡", "向漩涡外跑，巨口合拢时留在齿圈外。第二次撕咬范围更大。", 0xbff658, 26, 118, 2),
+    };
     public static readonly string[][] BossGuides = {
         new[] { "击碎发光羊角", "引它冲向草垛或电网", "头部两侧的金色羊角", "直线冲撞，半血后追加落点爆破。", "背靠草垛，红线锁定后横向闪避。", "贴近侧面连斩羊角，冲撞临身时迎面弹反。" },
         new[] { "击碎旋转盾星", "击败两只鼓手护卫", "身边绕圈的金色盾星", "冲撞前在目标周围布下五枚彩弹。", "护卫头顶带鼓形标记，每只都能削去半盾。", "站在盾星经过的位置挥锤，留意脚下彩弹。" },

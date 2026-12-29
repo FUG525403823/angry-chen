@@ -89,6 +89,18 @@ struct Hazard {
   float radius = 0;
   int life = 0, delay = 0, damage = 0;
 };
+// One cast belongs to the encounter, even when a worm has four heads.
+// age=0 is idle. The first active tick is 1. The last tick is length().
+struct Signature {
+  int age = 0, wait = 2*kHz, mask = 0, hits = 0, goal = 0;
+  bool fierce = false, broken = false;
+  Vec center{};
+  float yaw = 0, span = 0;
+  std::array<Vec,4> points{};
+  std::array<int,4> gauge{}, struck{};
+  int beat(int id) const { return std::max(0, age-1-kCastTimes[id].lead)/kCastTimes[id].beat; }
+  int time(int id) const { return age-1-kCastTimes[id].lead-beat(id)*kCastTimes[id].beat; }
+};
 struct Run {
   Mode mode = Mode::Ranch;
   Phase phase = Phase::Lobby;
@@ -139,6 +151,12 @@ struct Run {
   std::array<Paths,2> paths{};
   std::vector<Sheep> herd;
   std::vector<Hazard> hazards;
+  Signature cast{};
+  bool watching(int slot, const Sheep& boss) const;
+  void signatureStep();
+  void startSignature(Sheep& boss, int target);
+  void resolveSignature(Sheep& boss);
+  void contest(Sheep& boss);
   int ordinaryKills = 0;
   std::deque<AmmoPack> packs;
   void dropAmmo(const Sheep& sheep);

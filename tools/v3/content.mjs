@@ -6,7 +6,11 @@ import assert from 'node:assert/strict';
 const d = JSON.parse(fs.readFileSync('content/remix.json', 'utf8'));
 const revision = createHash('sha256').update(JSON.stringify(d)).digest('hex').slice(0, 8);
 const nums = ['protocol', 'hz', 'dashTicks', 'dashCooldown', 'dashMeters', 'walk', 'sprint', 'parryTicks', 'parryCooldown', 'staggerTicks'];
+nums.push('gazeTicks', 'bindTicks');
 assert.equal(d.protocol, 4);
+assert.equal(d.gazeTicks, 3*d.hz);
+assert.equal(d.bindTicks, 5*d.hz);
+assert(d.bindTicks<=255);
 assert.equal(d.hz, 50);
 assert.equal(d.weapons.length, 9);
 assert.equal(d.roles.length, 4);
@@ -202,6 +206,27 @@ const home=d.bosses.map(b=>b.home).join(', ');
 cpp+='inline constexpr std::array<int,kBossCount> kBossHome{'+home+'};\n';
 cs+='    public static readonly int[] BossHome = { '+home+' };\n';
 cs+='    public static readonly string[] BossNames = { '+strings(d.bosses.map(b=>b.name))+' };\n';
+const skills=d.bosses.map(b=>b.signature);
+assert.equal(new Set(skills.map(s=>s[0])).size,d.bosses.length);
+for (const [name,cue,guide,color,lead,beat,count] of skills) {
+  assert(name.length<=6 && cue.length<=6 && guide.length>10 && /^[0-9a-f]{6}$/.test(color));
+  assert([lead,beat,count].every(Number.isInteger) && lead>=0 && beat>0 && count>0 && lead+beat*count<65535);
+}
+cpp+='struct CastTime { int lead, beat, count; constexpr int length() const { return lead+beat*count; } };\n';
+cpp+='inline constexpr std::array<CastTime,kBossCount> kCastTimes{{\n';
+cs+='    internal readonly struct CastTime {\n'+
+    '        public readonly int Lead, Beat, Count, Tint;\n'+
+    '        public readonly string Name, Cue, Guide;\n'+
+    '        public int Length => Lead+Beat*Count;\n'+
+    '        public CastTime(string name,string cue,string guide,int tint,int lead,int beat,int count) {\n'+
+    '            Name=name; Cue=cue; Guide=guide; Tint=tint; Lead=lead; Beat=beat; Count=count;\n'+
+    '        }\n    }\n    public static readonly CastTime[] Casts = {\n';
+for(const s of skills) {
+  cpp+='  {'+s.slice(4).join(', ')+'},\n';
+  cs+='        new CastTime('+strings(s.slice(0,3))+', 0x'+s[3]+', '+s.slice(4).join(', ')+'),\n';
+}
+cpp+='}};\n';
+cs+='    };\n';
 cs+='    public static readonly string[][] BossGuides = {\n';
 d.bosses.forEach((b,i)=>{
   assert(d.maps[b.home] && (i>=12 || b.home===i%6));

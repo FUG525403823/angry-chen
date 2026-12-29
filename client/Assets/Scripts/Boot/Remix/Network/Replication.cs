@@ -49,7 +49,7 @@ namespace Ac.Remix
         public string Name;
         public Point At;
         public float Yaw, Pitch, Speed, Height;
-        public int Role, Parry, ParryLock, Stagger, Riposte, Combo, Sustained;
+        public int Role, Parry, ParryLock, Stagger, Riposte, Combo, Sustained, Bound;
         public int Weapon => Data.Loadouts[Role,Gun];
         public FieldKit Kit;
         public Gun Equipped => Kit.Weapon(Role,Gun);
@@ -74,6 +74,7 @@ namespace Ac.Remix
         public readonly int[] Ammo = new int[3], Capacity = new int[3], Reserve = new int[3], Offer = new int[3];
         public void Read(Reader r)
         {
+            Bound=0;
             int f = r.Byte();
             Present = (f & 1) != 0; Online = (f & 2) != 0; Ready = (f & 4) != 0;
             Loaded = (f & 8) != 0; SelfSave = (f & 16) != 0; Aiming = (f & 64) != 0; WantsOut = (f & 128) != 0;
@@ -120,8 +121,42 @@ namespace Ac.Remix
         public Point At;
         public float Radius;
     }
+    internal sealed class Signature
+    {
+        public int Age, Mask, Gauge;
+        public bool Fierce, Broken;
+        public Point Center;
+        public float Yaw, Span, Reverse;
+        public readonly Point[] Points=new Point[4];
+        public int Beat(int id) => Math.Max(0,Age-1-Data.Casts[id].Lead)/Data.Casts[id].Beat;
+        public int Time(int id) => Age-1-Data.Casts[id].Lead-Beat(id)*Data.Casts[id].Beat;
+        public bool Marked(int slot) => (Mask&(1<<slot))!=0;
+        public bool Read(Reader r,int id,Player[] players)
+        {
+            Age=r.U16();
+            if(Age>Data.Casts[id].Length) return false;
+            if(id==0) foreach(var p in players) {
+                p.Bound=r.Byte();
+                if(p.Bound>Data.BindTicks) return false;
+            }
+            if(Age==0) return true;
+            int flags=r.Byte();
+            Mask=flags&15; Fierce=(flags&16)!=0; Broken=(flags&32)!=0;
+            Gauge=r.Byte(); Center=r.Pos(); Yaw=r.Fixed();
+            if(flags>=64 || Gauge>(id==0?Data.GazeTicks:100) ||
+               Math.Abs(Yaw)>180.01f || (Broken && id!=7 && id!=13)) return false;
+            Span=Reverse=0;
+            if(id==3 || id==4) for(int i=0;i<4;++i) Points[i]=r.Pos();
+            else {
+                Span=r.Fixed();
+                if(id==5) Reverse=r.Fixed();
+            }
+            return true;
+        }
+    }
     internal sealed class State
     {
+        public readonly Signature Cast=new Signature();
         public uint Tick, Epoch, Instance, Run, Ack, Frame;
         public Phase Phase;
         public Mode Mode;
@@ -209,6 +244,9 @@ namespace Ac.Remix
             if (Count > Threats.Length) return false;
             for (int i = 0; i < Count; i++)
                 Threats[i] = new Threat { Kind = r.Byte(), At = r.Pos(), Radius = r.Fixed(), Life = r.Byte(), Delay = r.Byte(), Heading = r.Byte()*(360f/256) };
+            Cast.Age=0;
+            if(Phase==Phase.Fight && (Goal==Goal.King || Goal==Goal.Captain) && !Cast.Read(r,BossId,Players))
+                return false;
             return r.Done && Map < Data.Maps.Length && Host < 4 && Team <= 4 && Difficulty < Data.Difficulties.Length &&
                    Phase <= Phase.Opening && Mode <= Mode.Challenge && (Mode!=Mode.Challenge || Map==Data.BossHome[BossId]) && Goal <= Goal.King && Result <= Outcome.Evacuated;
         }

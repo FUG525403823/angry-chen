@@ -91,6 +91,7 @@ void Run::splitWorms() {
       s.links[j].wear=0;
     }
     if(cut<0) { ++index;continue; }
+    if(s.bossId==13 && cast.age) cast.broken=true;
     const int length=static_cast<int>(s.links.size());
     Sheep tail;
     tail.id=nextSheep++;

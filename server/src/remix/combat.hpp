@@ -127,6 +127,7 @@ struct Fighter {
   float yaw = 0, pitch = 0;
   int hp = 100, maxHp = 100, shield = 0;
   int dash = 0, dashLock = 0, immune = 0, rage = 0, fury = 0;
+  int bound = 0;  // Stops locomotion only. Firing and turning still work.
   int air = 0, owner = -1, refundHits = 0;
   bool aimed = false, switched = false;
   float height = 0;

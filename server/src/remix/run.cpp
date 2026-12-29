@@ -51,6 +51,7 @@ void Run::event(Fx kind, int slot, Vec at, Vec dest, int amount, int flags) {
 }
 void Run::change(Phase next, int ticks) {
   phase = next;
+  cast = {};
   ++epoch;
   elapsed = 0;
   timer = ticks;
@@ -59,6 +60,7 @@ void Run::change(Phase next, int ticks) {
     c.held = c.x = c.z = 0;
     c.yaw = c.pitch = 0;
     p.body.clicks.clear();
+    p.body.bound = 0;
     p.choice = p.vote = -1;
     p.ready = p.loaded = p.backToLobby = false;
     p.revive = p.channel = 0;
@@ -368,8 +370,8 @@ void Run::wound(int slot, int damage, Vec source, Vec impulse) {
   p.lastHit = 18;
   f.immune = 25;
   if (!f.hp && p.card(17) && !p.endured) { f.hp = 1; f.immune = 2 * kHz; p.endured = true; }
-  if (!f.hp) f.recoil = {};
-  f.force = f.force + impulse;
+  if (!f.hp) { f.recoil = {}; f.bound=0; cast.gauge[slot]=0; }
+  if(!f.bound) f.force = f.force + impulse;
   event(Fx::Damage, slot, source, f.at, damage - absorbed);
 }
 void Run::rescue(int slot) {
@@ -412,7 +414,7 @@ void Run::playerStep(int slot) {
   if (p.carrying) { controls.held &= ~Automatic; f.clicks.clear(); }
   std::array<Disc,kMaxHerd+8> blockers{};
   const Arena field=movement(slot,blockers);
-  if (f.hp>0) {
+  if (f.hp>0 && !f.bound) {
     Vec separation{};
     for (int i=0;i<4;++i) {
       const auto& mate=players[i];
@@ -446,6 +448,8 @@ void Run::playerStep(int slot) {
     events.back().pattern = shot->pattern;
   }
   for (const auto& h : shot->hits) {
+    if (cast.age && bossId()==7 && !cast.broken && leader() && h.id==leader()->id)
+      cast.hits+=h.amount;
     if (h.weakKill && f.role != 2 && ++p.weakKills % 3 == 0) {
       p.stock(15, 0);
       event(Fx::Pickup, slot, f.at, {}, 0, 4);
@@ -471,6 +475,7 @@ void Run::step() {
       p.revive = p.channel = 0;
       p.wantsOut = false;
       p.body.clicks.clear();
+      cast.gauge[i]=0;
     }
     p.input.idle(now);
   }
@@ -521,6 +526,7 @@ void Run::step() {
       for(auto& p:players) if(p.online && p.body.hp>0) p.body.history.record(now,p.body.at,p.body.height);
       hazardsStep();
       parryStep();
+      if (bossRound()) signatureStep();
       bool alive = false;
       for (auto& p : players)
         if (p.online && (p.body.hp > 0 || (team == 1 && p.selfSave))) alive = true;

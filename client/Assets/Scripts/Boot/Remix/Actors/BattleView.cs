@@ -92,6 +92,11 @@ namespace Ac.Remix
             Prepare(s);
             var p=session.Me;
             var latest=XZ(p.At);
+            if(p.Bound>0) {
+                localDash=0;
+                delta=V.zero;
+                Array.Clear(frameId,0,frameId.Length);
+            }
             if (resetOn!=s.Instance)
             {
                 feet=latest;
@@ -104,7 +109,7 @@ namespace Ac.Remix
             V unconfirmed=delta;
             for(uint i=0;i<frameId.Length;++i) if(frameId[i]>s.Frame) unconfirmed+=frameDelta[i];
             correction=latest+unconfirmed-feet;
-            if (correction.sqrMagnitude>12 || p.Hp==0) { feet=latest; correction=V.zero; }
+            if (correction.sqrMagnitude>12 || p.Hp==0 || p.Bound>0) { feet=latest; correction=V.zero; }
             if (p.Shots>shotsPredicted) { PredictShot(); shotsPredicted=p.Shots; }
             if (p.Cooldown==0 && Clock-shotTime>.32f) shotsPredicted=p.Shots;
         }
@@ -148,6 +153,7 @@ namespace Ac.Remix
             pose.Pitch=Mathf.Clamp(pose.Pitch+Input.GetAxisRaw("Mouse Y")*sens*(Invert?-1:1),-82,82);
             var p=session.Me;
             if (p.Hp<=0) return;
+            if (p.Bound>0) { pose.X=pose.Z=0; localDash=0; }
             if(p.Stagger>0) {
                 pose.X=pose.Z=0; pose.Held=0; localDash=0;
                 return;
@@ -158,7 +164,7 @@ namespace Ac.Remix
             if(sword && Down(Bind.Aim) && !session.State.Carrying && p.ParryLock==0) {
                 Press(Op.Parry);return;
             }
-            if (Down(Bind.Dash) && p.DashLock==0 && localDash<=0)
+            if (Down(Bind.Dash) && p.Bound==0 && p.DashLock==0 && localDash<=0)
             {
                 Press(Op.Dash);
                 dashDir=Quaternion.Euler(0,pose.Yaw,0)*(pose.X==0&&pose.Z==0?V.forward:At(pose.X,0,pose.Z).normalized);
@@ -190,7 +196,7 @@ namespace Ac.Remix
             V start=feet;
             var origin=new Point(feet.x,feet.z);
             contacts.Read(session.State,session.Herd,session.Slot,origin,localDash>0 || p.Dash>0);
-            if(p.Hp<=0 || session.Resuming) { feet=XZ(p.At); correction=V.zero; return; }
+            if(p.Hp<=0 || p.Bound>0 || session.Resuming) { feet=XZ(p.At); correction=V.zero; return; }
             if(p.Hp>0 && p.Stagger==0 && page==Page.Battle && !session.Resuming)
             {
                 float speed=(pose.Held&Held.Aim)!=0?Data.Walk*.68f:(pose.Held&Held.Sprint)!=0?Data.Sprint:Data.Walk;

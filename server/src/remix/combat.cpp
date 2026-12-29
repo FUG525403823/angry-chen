@@ -108,7 +108,7 @@ bool Fighter::press(const Action& a) {
       return true;
     case Op::Reload: return startReload();
     case Op::Dash:
-      if (dashLock > 0) return false;
+      if (dashLock > 0 || bound) return false;
       dashDir = forward(a.yaw);
       if (a.x || a.z) dashDir = (dashDir * static_cast<float>(a.z) +
                                   dashDir.right() * static_cast<float>(a.x)).unit();
@@ -132,9 +132,10 @@ void Fighter::walk(const Controls& c, const Arena& arena, float speedScale) {
   pitch = c.pitch;
   const float speed = (c.held & Aim) ? kWalk * .68f : (c.held & Sprint) ? kSprint : kWalk;
   Vec delta = c.direction() * (speed * tune.speed * speedScale / kHz);
-  if (stagger) delta = {};
+  if (bound) { dash = 0; force = {}; }
+  if (stagger || bound) delta = {};
   else if (dash > 0) delta = dashDir * (static_cast<float>(kDashMeters) / kDashTicks);
-  at = arena.move(at, delta + force * (1.f / kHz), kPlayerRadius);
+  if (!bound) at = arena.move(at, delta + force * (1.f / kHz), kPlayerRadius);
   force = force * (air > 0 ? .95f : .84f);
   reduce(air);
   height = air > 0 ? 1.36f * std::sin(static_cast<float>(air) * (3.14159265f / 48)) : 0.f;
