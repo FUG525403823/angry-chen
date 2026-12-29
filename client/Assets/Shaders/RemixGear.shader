@@ -1,6 +1,10 @@
 Shader "Ac/RemixGear"
 {
-    Properties { _FirstPerson("View model", Float) = 0 }
+    Properties
+    {
+        _FirstPerson("View model", Float) = 0
+        _BaseColor("Tint", Color) = (1, 1, 1, 1)
+    }
     SubShader
     {
         Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry+461" }
@@ -15,7 +19,9 @@ Shader "Ac/RemixGear"
             #pragma fragment GearFrag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "CloseCoverage.hlsl"
             CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor;
                 float _FirstPerson;
             CBUFFER_END
             struct Input { float3 pos : POSITION; half3 normal : NORMAL; half4 color : COLOR; };
@@ -38,6 +44,7 @@ Shader "Ac/RemixGear"
                 return o;
             }
             half4 GearFrag(Vary i) : SV_Target {
+                CloseCoverage(i.clip.xy, _BaseColor.a);
                 half3 c=i.color.rgb;
                 half finish=i.color.a;
                 if(finish<.05h) return half4(c,1);

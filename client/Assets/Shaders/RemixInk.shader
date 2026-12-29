@@ -15,17 +15,7 @@ Shader "Ac/RemixInk"
         CBUFFER_START(UnityPerMaterial)
             half4 _BaseColor;
         CBUFFER_END
-        // All overlapping pieces use the same screen-space mask. A close
-        // boss stays readable without opaque inner geometry filling the view.
-        void CloseCoverage(float2 pixel)
-        {
-            if (_BaseColor.a < 1)
-            {
-                float2 p = floor(pixel);
-                float threshold = frac(52.982 * frac(dot(p, float2(.06711056, .00583715))));
-                clip(_BaseColor.a - threshold);
-            }
-        }
+        #include "CloseCoverage.hlsl"
         ENDHLSL
 
         Pass
@@ -83,7 +73,7 @@ Shader "Ac/RemixInk"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                CloseCoverage(input.positionCS.xy);
+                CloseCoverage(input.positionCS.xy, _BaseColor.a);
                 half3 normalWS = NormalizeNormalPerPixel(input.normalWS);
                 #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
                     float4 shadowCoord = input.screenShadowCoord;
@@ -137,7 +127,7 @@ Shader "Ac/RemixInk"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
             half InkDepth(Varyings input) : SV_TARGET
             {
-                CloseCoverage(input.positionCS.xy);
+                CloseCoverage(input.positionCS.xy, _BaseColor.a);
                 return DepthOnlyFragment(input);
             }
             ENDHLSL

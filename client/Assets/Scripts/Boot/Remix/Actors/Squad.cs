@@ -10,6 +10,9 @@ namespace Ac.Remix
     {
         public readonly Transform Root;
         readonly Transform chest,head,gun,burst,signal,pack,shadow;
+        readonly System.Collections.Generic.List<MeshRenderer> parts=new System.Collections.Generic.List<MeshRenderer>();
+        readonly MaterialPropertyBlock tint=new MaterialPropertyBlock();
+        int coverage=-1;
         readonly Transform[] thigh=new Transform[2], shin=new Transform[2], boot=new Transform[2],
             upper=new Transform[2], lower=new Transform[2], hand=new Transform[2];
         Transform outfit, model, mechanism, magazine, headgear;
@@ -157,6 +160,36 @@ namespace Ac.Remix
             mechanism=GearMesh.Mount(model,weapon,skin,mod,Part.Slide,false,role,kit);
             magazine=GearMesh.Mount(model,weapon,skin,mod,Part.Feed,false,role,kit);
             loader=default; shotAge=1;shotStep=0;
+            parts.Clear();
+            coverage=-1;
+        }
+        // A teammate can cross the sight with their barrel even when their head
+        // is beside the camera. Test the short stretch just ahead of the eye too.
+        float Clearance(V point)
+        {
+            float gap=Mathf.Min(V.Distance(point,head.position)-.41f,V.Distance(point,chest.position)-.43f);
+            if(!model.gameObject.activeSelf) return gap;
+            var grip=gun.position;
+            var barrel=burst.position-grip;
+            float t=Mathf.Clamp01(V.Dot(point-grip,barrel)/Mathf.Max(.001f,barrel.sqrMagnitude));
+            return Mathf.Min(gap,V.Distance(point,grip+t*barrel)-.17f);
+        }
+        public bool ClearSight(Transform camera)
+        {
+            V eye=camera.position;
+            int next=16;
+            if((eye-chest.position).sqrMagnitude<16) {
+                float gap=Mathf.Min(Clearance(eye),Clearance(eye+camera.forward*.72f));
+                next=Mathf.RoundToInt(Mathf.SmoothStep(2,16,(gap-.07f)/.74f));
+            }
+            if(next!=coverage) {
+                coverage=next;
+                if(parts.Count==0) Root.GetComponentsInChildren(true,parts);
+                tint.SetColor("_BaseColor",new Color(1,1,1,coverage/16f));
+                foreach(var part in parts)
+                    if(part && part.transform!=signal) part.SetPropertyBlock(coverage==16?null:tint);
+            }
+            return coverage<=3;
         }
         static void Limb(Transform piece,V a,V b)
         {

@@ -473,6 +473,7 @@ namespace Ac.Remix
                 var other=s.Players[i]; var buddy=allies[i];
                 if(!other.Online || session.Slot==i) {buddy.Hide();continue;}
                 buddy.Pose(other,dt,Clock);
+                if(buddy.ClearSight(view.transform) && Testing && report==null) Capture("ally-contact");
             }
             DrawWarnings(s);
             V caster=XZ(s.Cast.Center);

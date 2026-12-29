@@ -1,6 +1,10 @@
 Shader "Ac/RemixLens"
 {
-    Properties { _FirstPerson("View model", Float) = 0 }
+    Properties
+    {
+        _FirstPerson("View model", Float) = 0
+        _BaseColor("Tint", Color) = (1, 1, 1, 1)
+    }
     SubShader
     {
         Tags { "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" "Queue"="Transparent+20" }
@@ -16,7 +20,9 @@ Shader "Ac/RemixLens"
             #pragma vertex GlassVert
             #pragma fragment GlassFrag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "CloseCoverage.hlsl"
             CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor;
                 float _FirstPerson;
             CBUFFER_END
             struct Vary
@@ -37,6 +43,7 @@ Shader "Ac/RemixLens"
             }
             half4 GlassFrag(Vary i) : SV_Target
             {
+                CloseCoverage(i.clip.xy, _BaseColor.a);
                 float2 p=i.p;
                 float3 eye=normalize(i.eye);
                 float rim=smoothstep(.61,1.14,length(p));
