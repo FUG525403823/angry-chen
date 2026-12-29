@@ -108,7 +108,7 @@ namespace Ac.Remix
             if(partyProof && DriveParty()) return;
             if(shopWalk!=null && ReviewShop()) return;
             if(Arg("-proofBosses")=="1") {
-                for(int i=0;i<12;i++) {
+                for(int i=0;i<Data.BossCount;i++) {
                     if(i<6 && !captured.Contains("scene-"+i)) {
                         PreviewLocation(Mode.Cull,i,Difficulty); Capture("scene-"+i); return;
                     }

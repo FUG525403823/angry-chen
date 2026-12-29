@@ -119,6 +119,7 @@ void Run::returnToLobby() {
 void Run::begin() {
   resetMatch();
   ++runId;
+  rotation=static_cast<int>(((seed>>1)+runId)%24);
   team = people();
   advance();
 }
@@ -135,10 +136,12 @@ void Run::load() {
   constexpr Goal order[] = {Goal::Cull, Goal::Captain, Goal::Hold, Goal::Escort, Goal::Evac, Goal::King};
   if (mode == Mode::Ranch || mode == Mode::Tour) {
     goal = order[stage];
-    map = stage / 2 + ((route >> (stage/2)) & 1) * 3;
+    const int side=(route>>(stage/2))&1;
+    map = stage / 2 + side*3;
+    selectedBoss=mode==Mode::Tour ? routeBoss(side) : -1;
   } else if (mode == Mode::Endless) {
     goal = wave%5==0 ? Goal::Captain : Goal::Cull;
-    selectedBoss=wave%15==10 ? map+6 : -1;
+    selectedBoss=wave%15==0 ? 12+(wave/15-1)%3 : wave%15==10 ? map+6 : -1;
     incident = wave%10==0 ? (wave/10-1)%3+1 : 0;
   } else {
     constexpr Goal goals[] = {Goal::Cull, Goal::Hold, Goal::Escort, Goal::Evac};

@@ -229,6 +229,12 @@ namespace Ac.Remix
         void OnEffect(Effect e)
         {
             audioRig.Emit(e,session.Slot);
+            if(e.Kind==Fx.Split) {
+                var cut=XZ(e.At,.81f);
+                for(int j=0;j<24;j++) Particle(cut,Radius(j*137,4+j%5)+V.up*(j%7),Trail.Spark);
+                Particle(cut+At(-.7f,-.48f,0),At(1.5f,1.6f,0),Trail.Line);
+                Particle(cut+At(0,-.48f,-.7f),At(0,1.6f,1.5f),Trail.Line);
+            }
             if(e.Kind==Fx.Snort) {
                 if(e.Amount==4) LaunchGlob(e);
                 if(e.Amount==2) for(int j=0;j<23;++j)
@@ -404,7 +410,7 @@ namespace Ac.Remix
                     model=q.Count==0 ? new Flock(actors,row.Breed,session.State.BossId) : q.Pop();
                     sheep.Add(row.Id,model);
                 }
-                model.Place(row,dt,Clock,eye:view.transform.position);
+                model.Place(row,dt,Clock,eye:view.transform.position,snap:h);
                 if(row.Breed==Breed.Boss) model.Plates(session.State);
                 if(Testing && report==null && row.Breed==Breed.Boss && model.CloseToCamera)
                     Capture("boss-contact");

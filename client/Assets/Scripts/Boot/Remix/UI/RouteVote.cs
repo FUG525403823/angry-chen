@@ -24,8 +24,8 @@ namespace Ac.Remix
                 Panel(card,-129,1,395,121,Alpha(Dark,.92f),4,0);
                 Label(card,map.Name,-76,13,36,Paper,442,TextAnchor.MiddleLeft,false,2,true);
                 Label(card,LocalTips[id],-7,112,22,Sub,553,TextAnchor.MiddleLeft);
-                Mark(card,Icon.Crown,-265,198,37,fg);
-                Label(card,map.Boss,-132,198,22,fg,190,TextAnchor.MiddleLeft);
+                Mark(card,act==1?Icon.Truck:Icon.Crown,-265,198,37,fg);
+                Label(card,act==1?"据点防守与护送":Data.BossNames[s.RouteBoss[i]],-128,198,22,fg,202,TextAnchor.MiddleLeft);
                 tallies[i]=Label(card,"",76,198,21,Paper);
                 Panel(card,229,198,95,51,fg,12);
                 Digits(card,(i+1).ToString(),229,195,32,Dark,80,TextAnchor.MiddleCenter,0);

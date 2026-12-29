@@ -127,6 +127,7 @@ namespace Ac.Remix
         public Mode Mode;
         public Goal Goal;
         public Outcome Result;
+        public readonly int[] RouteBoss=new int[2];
         public int BossId, Map, Difficulty, Host, Team, Route, Stage, Wave, Time, Elapsed, Played;
         public bool Paused, Contested;
         public int Sector, Barrier, BarrierMax, Exposed, Breaks;
@@ -162,6 +163,10 @@ namespace Ac.Remix
             if(Sector>3) return false;
             BossId=r.Byte();
             if(BossId>=Data.BossCount) return false;
+            if(Phase==Phase.Vote) for(int i=0;i<2;i++) {
+                RouteBoss[i]=r.Byte();
+                if(RouteBoss[i]>=Data.BossCount) return false;
+            }
             for(int i=0;i<Defeated.Length;i++) Defeated[i]=r.U16();
             Breaks=r.U16(); Carrying=r.Byte()!=0; Exposed=r.U16(); Barrier=r.U16();
             BarrierMax=0;

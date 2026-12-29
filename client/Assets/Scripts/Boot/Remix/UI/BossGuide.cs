@@ -25,16 +25,16 @@ namespace Ac.Remix
             int map=g.GuideMap;
             var data=Data.Maps[Data.BossHome[map]];
             int group=map/6;
-            for(int i=0;i<2;i++) {
+            for(int i=0;i<3;i++) {
                 int n=i;
                 bool active=group==i;
-                ActionButton(page,i==0?"羊族":"猪王",-672+i*112,-259,101,52,
+                ActionButton(page,i==0?"羊族":i==1?"猪王":"蚯蚯族",-677+i*112,-259,102,52,
                     active?Sun:Slate,()=>{g.GuideMap=n*6;g.Show(Page.Library);},active,21);
             }
-            for(int i=0;i<6;i++) {
+            for(int i=0;i<6 && group*6+i<Data.BossCount;i++) {
                 int n=group*6+i;
                 bool active=n==map;
-                ActionButton(page,Data.BossNames[n],-298+i*187,-259,175,52,
+                ActionButton(page,Data.BossNames[n],(group==2?-200:-282)+i*(group==2?329:182),-259,group==2?294:169,52,
                     active?Aqua:Slate,()=>{g.GuideMap=n;g.Show(Page.Library);},active,22);
             }
             Panel(page,-401,37,627,493,C(0x212b45),28);
@@ -54,6 +54,14 @@ namespace Ac.Remix
                 "红线消失后，迎面撞上前 0.24 秒内按右键。",text[5]};
             if(map==2 || map==3 || map==8) lines[3]=g.Key(Bind.Use)+" 拾取，"+g.Key(Bind.Shoot)+" 投掷。"+text[4];
             else labels[3]="场地";
+            if(map>=12) {
+                labels[2]="断节"; labels[3]="躲避";
+                lines[2]=text[1]+"。两截各眩晕 1 秒，随后独立追击。";
+                if(map!=13) {
+                    labels[4]="集火";
+                    lines[4]=map==12?"瞄准鼻尖打出暴击，跳扑落地后追击。":"钻地时无法命中，离开红圈再瞄准头部。";
+                }
+            }
             lines[4]=lines[4].Replace("右键",g.Key(Bind.Aim));
             for(int i=0;i<6;i++) {
                 float y=-168+i*82;
@@ -63,7 +71,7 @@ namespace Ac.Remix
                 line.horizontalOverflow=HorizontalWrapMode.Wrap;
                 line.rectTransform.sizeDelta=new Vector2(614,68);
             }
-            Label(page,"攻击本体可削盾。破盾后眩晕 3 秒，全身都是弱点。",-232,351,23,Sun,974,TextAnchor.MiddleLeft);
+            Label(page,map>=12?"全长 24 节，最多分成 4 截。打头可暴击，最后一截倒下才算击败。":"攻击本体可削盾。破盾后眩晕 3 秒，全身都是弱点。",-232,351,23,Sun,974,TextAnchor.MiddleLeft);
             ActionButton(page,"返回",574,352,272,68,Sun,g.CloseLibrary,true);
         }
     }
@@ -85,7 +93,7 @@ namespace Ac.Remix
             stage.position=V.up*620;
             pivot=Child(stage,"Spin");
             actor=new Flock(pivot,Breed.Boss,map);
-            for(int i=0;i<(map==5 || map==11?4:map==3?0:2);i++)
+            for(int i=0;i<(map>=12?0:map==5 || map==11?4:map==3?0:2);i++)
                 points[i]=Put(pivot,RemixGame.PartMesh(map,i),default,false);
             lens=Child(stage,"Guide camera",At(0,.55f,-6)).gameObject.AddComponent<Camera>();
             lens.enabled=false; lens.orthographic=true; lens.transform.LookAt(stage.position);
@@ -133,11 +141,11 @@ namespace Ac.Remix
             if(!lens) return;
             float t=Time.unscaledTime;
             var shape=Data.BossShapes[map];
-            float center=map>=6?2.27f:map==1?2.82f:map==2?2.48f:map==3?2.41f:map==5?2.35f:2.04f;
+            float center=map>=12?1.97f:map>=6?2.27f:map==1?2.82f:map==2?2.48f:map==3?2.41f:map==5?2.35f:2.04f;
             actor.Place(new Sheep {Id=21,Radius=shape.Radius},0,t,true);
-            actor.Root.localPosition=V.down*center;
+            actor.Root.localPosition=map>=12?At(0,-center,1.96f):V.down*center;
             actor.Root.localRotation=Quaternion.identity;
-            pivot.localRotation=Quaternion.Euler(pitch,yaw,0);
+            pivot.localRotation=Quaternion.Euler(pitch+(map>=12?-10:0),yaw,0);
             for(int i=0;i<points.Length;++i) {
                 var p=points[i]; if(!p) continue;
                 float sign=i%2==0?-1:1;

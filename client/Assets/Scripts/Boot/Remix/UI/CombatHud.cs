@@ -20,6 +20,7 @@ namespace Ac.Remix
         readonly Text[] tags=new Text[4];
         readonly Transform[] tagRoots=new Transform[4];
         readonly Meter[] tagBars=new Meter[4];
+        readonly Meter[] heads=new Meter[Data.MaxChains];
         readonly Emblem[] tagIcons=new Emblem[4];
         readonly RectTransform[] reticle=new RectTransform[4];
         GameObject centerDot;
@@ -66,6 +67,10 @@ namespace Ac.Remix
             clock=Digits(page,"",0,-401,32,Paper);
             boss=Label(page,"",0,-345,25,Sun,540,TextAnchor.MiddleCenter,false,2);
             bool bossFight=s.Goal==Goal.King || s.Goal==Goal.Captain;
+            if(bossFight && s.BossId>=12) for(int i=0;i<heads.Length;i++) {
+                heads[i]=Rail(page,0,0,98,7,Aqua);
+                heads[i].gameObject.SetActive(false);
+            }
             progressBar=Rail(page,0,bossFight?-317:-357,bossFight?421:222,bossFight?11:7,bossFight?Coral:Aqua);
             barrierBar=Rail(page,0,-298,421,11,C(0x449aff));
             barrierHelp=Label(page,"",0,-265,21,Aqua,930,TextAnchor.MiddleCenter,false,2);
@@ -203,6 +208,33 @@ namespace Ac.Remix
                 return "冲撞蓄力   "+(danger.Timer/(float)Data.Hz).ToString("0.0")+" 秒";
             return link.Me.ParryLock>0 || link.Me.Dash>0 ? "冲撞来袭" : "冲撞来袭   ·   "+game.Key(Bind.Aim)+" 弹反";
         }
+        void WormBars(Session link,Camera view)
+        {
+            int active=0,visible=0;
+            bool underground=false,stunned=false;
+            for(int i=0;i<link.Herd.Count;i++) {
+                var row=link.Herd.Rows[i];
+                if(!row.Worm || row.Hp<=0) continue;
+                ++active;
+                if(row.Intent==Intent.Burrow) { underground=true; continue; }
+                float lift=row.Intent==Intent.Leap?Mathf.Sin(row.Timer*6*Mathf.Deg2Rad)*2.15f:0;
+                if(row.Intent==Intent.Dizzy) stunned=true;
+                var p=view.WorldToViewportPoint(XZ(row.At,2.58f+lift));
+                if(visible==heads.Length || p.z<1 || p.x<.04f || p.x>.96f || p.y<.1f || p.y>.83f) continue;
+                var bar=heads[visible++];
+                bar.gameObject.SetActive(true);
+                bar.rectTransform.anchoredPosition=new Vector2((p.x-.5f)*Screen.width/Root.lossyScale.x,
+                    (p.y-.5f)*Screen.height/Root.lossyScale.y);
+                bar.color=row.Intent==Intent.Dizzy?Sun:row.Intent==Intent.Rush?Coral:Aqua;
+                bar.Set(row.Hp/(float)row.MaxHp);
+            }
+            while(visible<heads.Length) heads[visible++].gameObject.SetActive(false);
+            if(active==0) return;
+            boss.text=Data.BossNames[link.State.BossId]+"    ·    "+active+" 截";
+            barrierHelp.text=underground?"钻地伏击   ·   远离破土红圈":active==Data.MaxChains?
+                "已分成 4 截   ·   集火击破一颗头":stunned && active>1?"趁眩晕攻击头部":
+                link.State.Elapsed<7*Data.Hz?"打头暴击   /   打断亮环使两截眩晕":"";
+        }
         void RefreshBattle(RemixGame game, Camera view)
         {
             var link=game.Link;
@@ -271,6 +303,7 @@ namespace Ac.Remix
             string ammoHint=game.SupplyHint();
             if(ammoHint.Length!=0) hint=ammoHint;
             ShieldHint(game,view,ref hint);
+            if(isBoss && s.BossId>=12) WormBars(link,view);
             if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 "+game.Key(Bind.Use)+" 自救":"等待救援";
             flash.color=Alpha(Coral,Mathf.Clamp01(p.LastHit/18f)*.22f);
             bool sight=p.Hp>0 && !game.Inspecting;
@@ -343,7 +376,8 @@ namespace Ac.Remix
             {
                 var row=link.Herd.Rows[i];
                 bool charging=row.Intent==Intent.Windup && (row.Flags&64)==0;
-                if(row.Breed==Breed.Boss && ContactBearing(game,row,charging)) {
+                if(row.Intent==Intent.Burrow) continue;
+                if(row.Breed==Breed.Boss && !touching && ContactBearing(game,row,charging)) {
                     touching=true;
                     continue;
                 }

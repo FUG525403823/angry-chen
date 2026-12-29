@@ -103,6 +103,13 @@ struct Run {
   int sector = 0;
   // -1 selects the arena's original sheep. Active overrides never change the arena.
   int selectedBoss = -1;
+  int rotation = 0;
+  int routeBoss(int side) const {
+    const int act=stage/2, arenaId=act+side*3;
+    if(act==0) return arenaId+((rotation&1)==side?6:0);
+    if(act==2) return ((rotation>>1)&1)==side ? 12+(rotation/8)%3 : arenaId+((rotation&4)?6:0);
+    return arenaId;
+  }
   int bossId() const { return selectedBoss < 0 ? map : selectedBoss; }
   std::array<int,kBossCount> defeated{};
   std::array<int,2> canLocks{};

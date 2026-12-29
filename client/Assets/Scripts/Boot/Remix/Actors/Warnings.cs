@@ -32,6 +32,7 @@ namespace Ac.Remix
                 case 12:case 13:case 18:return 0x59f1ff;
                 case 15:return 0xadff52;
                 case 16:return 0xff9c3d;
+                case 19:return 0xff425c;
                 default:return 0xff4133;
             }
         }
@@ -41,6 +42,26 @@ namespace Ac.Remix
             bool hit=(style&1)!=0;
             return Cached("Warning "+style,a=>{
                 int col=Lit(WarningColor(id));
+                if(id==19) {
+                    // Adjacent capsules share a heading. Join them into one
+                    // lane and keep the two edges fixed through the flash.
+                    for(int j=-1;j<=1;j+=2) {
+                        a.Box(At(j*.9f,0,0),At(.072f,.037f,1.87f),col);
+                        a.Beam(At(j*.29f,0,-.35f),At(0,0,.05f),.067f,.024f,Lit(Gold));
+                        if(hit) a.Box(At(.11f*j,.77f,0),At(.18f,.156f,1.96f),col);
+                    }
+                    a.Box(At(0,hit?.78f:.013f,0),At(.09f,.093f,1.98f),Lit(Cream));
+                    return;
+                }
+                if(id==18 && hit) for(int j=0;j<7;j++) {
+                    V corner=Radius(51*j,.58f)+V.up*.63f;
+                    a.Beam(V.up*.23f,corner,.052f,.045f,col);
+                    a.Beam(corner,Radius(j*51+13,.955f),.051f,.051f,Lit(Cream));
+                }
+                if(id==16) for(int j=0;j<10;j++) {
+                    V p=Radius(36*j,.612f);
+                    a.Tube(p,p*(hit?1.24f:1.04f)+V.up*(hit?.81f:.11f),.109f,.02f,0x9f503c,6);
+                }
                 a.Ring(V.zero,1,hit?.095f:.048f,col,40);
                 a.Ring(V.up*.005f,.91f,.043f,Lit(hit?Cream:Gold),24,true);
                 if(hit) {
@@ -80,7 +101,7 @@ namespace Ac.Remix
                 danger[i].gameObject.SetActive(true);
                 danger[i].position=XZ(h.At,.053f);
                 danger[i].localScale=V.one*h.Radius;
-                danger[i].rotation=Quaternion.Euler(0,Clock*85,0);
+                danger[i].rotation=Quaternion.Euler(0,h.Kind==19?h.Heading:Clock*85,0);
                 Incoming(i,h);
             }
         }
@@ -117,7 +138,7 @@ namespace Ac.Remix
         void Incoming(int i,Threat h)
         {
             bool actor=h.Kind==2 || h.Kind==3 || h.Kind==11 || h.Kind==12 || h.Kind==13;
-            if(!actor && (h.Delay==0 || h.Kind==8 || h.Kind==9)) {
+            if(!actor && (h.Delay==0 || h.Kind==8 || h.Kind==9 || h.Kind>=18)) {
                 if(incoming[i]) incoming[i].gameObject.SetActive(false);
                 return;
             }

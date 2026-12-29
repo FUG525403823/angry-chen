@@ -48,7 +48,7 @@ $limit=110
 $expected=@()
 $extra=switch($Case) {
     'Bosses' {
-        $expected=foreach($i in 0..11){"boss-guide-$i";if($i -lt 6){"scene-$i"};foreach($j in 0..2){"boss-$i-$j"}}
+        $expected=foreach($i in 0..14){"boss-guide-$i";if($i -lt 6){"scene-$i"};foreach($j in 0..2){"boss-$i-$j"}}
         @('-proofBosses','1')
     }
     'Inspect' {

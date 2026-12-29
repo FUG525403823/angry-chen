@@ -174,3 +174,25 @@ AC_TEST(remix_full_herd_with_four_chains_fits_two_datagrams_per_seat) {
   std::printf("HERD LOAD 4 seats, 52 actors, 4 chains, 1200 ticks, peak+gateway=%zu p95us=%d p99us=%d worstus=%d\n",
               peak+40,costs[1140],costs[1188],worst);
 }
+
+AC_TEST(remix_early_tour_votes_preview_the_real_boss_and_endless_rotates_all_three) {
+  for(int k=0;k<24;k++) for(int side=0;side<2;side++) {
+    Run r;
+    r.local=true;r.mode=Mode::Tour;r.add("hero");r.begin();
+    r.rotation=k;
+    AC_CHECK((r.routeBoss(0)>=6)!=(r.routeBoss(1)>=6));
+    int early=r.routeBoss(side);
+    r.route=side;r.stage=1;r.load();r.fight();
+    AC_CHECK_EQ(r.leader()->bossId,early);
+    r.stage=4;
+    AC_CHECK((r.routeBoss(0)>=12)!=(r.routeBoss(1)>=12));
+    int last=r.routeBoss(side);
+    r.stage=5;r.route=side<<2;r.load();r.fight();
+    AC_CHECK_EQ(r.leader()->bossId,last);
+  }
+  Run r;r.mode=Mode::Endless;r.add("hero");r.map=4;r.begin();
+  for(int wave=5;wave<=60;wave+=5) {
+    r.wave=wave;r.load();r.fight();
+    AC_CHECK_EQ(r.leader()->bossId,wave%15==5?4:wave%15==10?10:12+(wave/15-1)%3);
+  }
+}

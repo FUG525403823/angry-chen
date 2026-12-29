@@ -12,13 +12,14 @@ namespace Ac.Remix
         readonly MaterialPropertyBlock tint = new MaterialPropertyBlock();
         readonly Breed kind;
         readonly BossRig boss;
+        readonly WormRig worm;
         int lastTone, lastCoverage=16;
         public void Plates(State s) => boss?.Plates(s);
         public void ShowShadow(bool on) => shadow.gameObject.SetActive(on);
         public bool CloseToCamera => lastCoverage<8;
         public int Id { get; private set; }
         public Breed Kind => kind;
-        public V AimPoint => boss!=null ? head.position : Root.position + V.up * (Root.localScale.x * .91f);
+        public V AimPoint => boss!=null || worm!=null ? head.position : Root.position + V.up * (Root.localScale.x * .91f);
         public Flock(Transform parent, Breed breed, int map)
         {
             kind = breed;
@@ -26,7 +27,10 @@ namespace Ac.Remix
             var puppet = Child(Root,"Puppet");
             int wool = kind == Breed.Runner ? 0xffb23e : kind == Breed.Spitter ? 0x95f692 :
                        kind == Breed.Tank ? 0x8db0cf : kind == Breed.Boss ? 0xfaf1cd : 0xfffaf2;
-            if(kind==Breed.Boss) {
+            if(kind==Breed.Boss && map>=12) {
+                worm=new WormRig(puppet,map);
+                body=head=worm.Head;
+            } else if(kind==Breed.Boss) {
                 boss=new BossRig(puppet,map);
                 body=boss.Body;head=boss.Head;
             } else if(kind>=Breed.Copper) {
@@ -132,7 +136,7 @@ namespace Ac.Remix
             if (kind==Breed.Spitter)
                 for(int j=-1;j<=1;j+=2) a.Round(At(.32f*j,.39f,.02f),.143f,0x87249b);
         }
-        public void Place(Sheep s, float dt, float t, bool hero = false, V? eye = null)
+        public void Place(Sheep s, float dt, float t, bool hero = false, V? eye = null, Herd snap=null)
         {
             bool fresh = Id != s.Id || !Root.gameObject.activeSelf;
             Id = s.Id;
@@ -142,7 +146,7 @@ namespace Ac.Remix
             float blend = fresh || hero || (boss!=null && (s.Flags&16)!=0) ? 1 : 1-Mathf.Exp(-dt*32);
             Root.position=V.Lerp(Root.position,target,blend);
             Root.rotation=Quaternion.Slerp(Root.rotation,r,blend);
-            float scale = boss==null?s.Radius/.7f:2*s.Radius/boss.Shape.Radius;
+            float scale = worm!=null?1:boss==null?s.Radius/.7f:2*s.Radius/boss.Shape.Radius;
             Root.localScale=V.one*scale;
             Trait(s.Elite,t);
             bool frozen=(s.Flags&64)!=0;
@@ -150,7 +154,11 @@ namespace Ac.Remix
             float stride=hero?.21f:dazed||frozen?0:wind?.45f:1;
             float cycle=t*(hero?3:wind?39:s.Intent==Intent.Rush?26:13)+s.Id*.31f;
             float kick=Mathf.Sin(cycle)*stride;
-            if(boss!=null) {
+            if(worm!=null) {
+                worm.Drive(s,t,hero,fresh,blend,snap,eye);
+                dizzy.localPosition=V.up*2.56f;
+                if(!hero) ShowShadow(s.Intent!=Intent.Burrow);
+            } else if(boss!=null) {
                 boss.Drive(s,t,hero,wind,dazed,kick);
                 shadow.localScale=At(boss.Shape.Radius*.66f,1,.99f);
                 dizzy.localPosition=V.up*(boss.Shape.FaceY*.5f+1.12f);
