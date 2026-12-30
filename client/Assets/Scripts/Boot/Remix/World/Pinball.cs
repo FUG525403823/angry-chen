@@ -8,14 +8,18 @@ namespace Ac.Remix
     {
         const int NeonPink=0xff2f95, NeonBlue=0x22e5ff;
         readonly Transform[] scoreDigits=new Transform[6];
-        static void Digit(Art a,int digit)
+        static readonly int[] segments={63,6,91,79,102,109,125,7,127,111};
+        static readonly V[] digitParts={At(0,1,0),At(.56f,.5f,0),At(.56f,-.5f,0),
+            At(0,-1,0),At(-.56f,-.5f,0),At(-.56f,.5f,0),V.zero};
+        static void Digit(Art a,int digit,V center=default,float scale=1,float angle=0,int lamp=Gold)
         {
-            int bits=new[]{63,6,91,79,102,109,125,7,127,111}[digit];
+            int bits=segments[digit];
+            var rotate=Quaternion.Euler(0,angle,0);
             for(int i=0;i<7;++i) {
-                var p=new[]{At(0,1,0),At(.56f,.5f,0),At(.56f,-.5f,0),At(0,-1,0),
-                    At(-.56f,-.5f,0),At(-.56f,.5f,0),V.zero}[i];
+                var p=center+rotate*digitParts[i]*scale;
                 bool vertical=i!=0 && i!=3 && i!=6;
-                a.Box(p,vertical?At(.17f,.9f,.1f):At(1.1f,.17f,.1f),(bits&(1<<i))==0?0x38244d:Lit(Gold),.047f);
+                a.Box(p,(vertical?At(.17f,.9f,.1f):At(1.1f,.17f,.1f))*scale,
+                    (bits&(1<<i))==0?0x38244d:Lit(lamp),.047f*scale,0,angle);
             }
         }
         void DisplayScore(int score)
@@ -37,7 +41,7 @@ namespace Ac.Remix
             }
             for(int i=0;i<6;i++) scoreDigits[i]=Put(Root,numbers[0],At(4.25f-1.7f*i,6.8f,edge-.02f),false);
             Put(Root,Cached("Pinball • circuit",a=>{
-                a.Box(V.down*.354f,At(edge*2+3,.7f,edge*2+3),0x131b4c);
+                a.Box(V.down*.354f,At(edge*2+3,.7f,edge*2+3),Finish(Ground.Arcade,0x101538));
                 for(int j=-edge;j<=edge;j+=3)
                 {
                     a.Box(At(j,.002f,0),At(.028f,.009f,edge*2),Lit(0x554086));
@@ -82,9 +86,25 @@ namespace Ac.Remix
                         a.Round(p-rot*V.forward*.38f+V.up*.8f,.143f,Lit(Gold));
                         float h=R(7,29);
                         V building=rot*At(-52+3*i,h/2,R(edge+8,edge+29));
-                        a.Box(building,At(3.18f,h,3.14f),i%2==0?0x1e174a:0x31176b);
-                        for(int n=0;n<h-2;n+=2) a.Box(building+V.up*(n+1-h/2),At(3.23f,.38f,3.17f),
-                            Lit(i%3==0?0x7137a9:0x354aa1));
+                        a.Box(building,At(3.18f,h,3.14f),Finish(Ground.Pane,i%2==0?0x1e174a:0x31176b));
+                        float heading=90*k;
+                        for(int n=0;n<h-2;n+=2) {
+                            V deck=building+V.up*(n+1-h/2);
+                            for(int window=-1;window<=1;window++) {
+                                if((n+3*i+window+k)%4==0) continue;
+                                var pos=deck+rot*At(window*.869f,.798f,-1.607f);
+                                int tint=(i*3+n+window)%7==0?0xa576a3:i%3==0?0x5a398b:0x2b438f;
+                                a.Box(pos,At(.501f,.443f,.039f),Finish(Ground.Neon,tint),0,0,heading);
+                            }
+                        }
+                        if(i%3==0) {
+                            V top=building+V.up*(h*.5f);
+                            a.Box(top,At(1.92f,1.49f,1.93f),0x2d2055);
+                            a.Beam(top,top+V.up*3.21f,.132f,.122f,Blue);
+                            a.Round(top+V.up*3.24f,.137f,Finish(Ground.Neon,NeonPink));
+                        }
+                        for(int n=0;n<h-2;n+=2) a.Box(building+V.up*(n+1-h/2),At(3.23f,.275f,3.19f),
+                            Finish(Ground.Neon,i%3==0?0x7137a9:0x354aa1));
                     }
                 }
                 a.Box(At(0,6.6f,edge+1),At(17,5.48f,1.51f),0x1c132c,.35f);
@@ -100,11 +120,19 @@ namespace Ac.Remix
                     if(b.Art==11)
                     {
                         int light=b.X<0?NeonBlue:NeonPink;
-                        a.Tube(p,p+V.up*.3f,1.81f,1.68f,0x592a78,16);
+                        a.Tube(p,p+V.up*.3f,1.81f,1.68f,Metallic(0x592a78),24);
+                        a.Tube(p+V.up*.149f,p+V.up*.22f,1.824f,1.799f,Finish(Ground.Neon,light),32);
+                        a.Tube(p+V.up*1.151f,p+V.up*1.21f,1.84f,1.85f,Metallic(Violet),32);
                         a.Tube(p+V.up*.29f,p+V.up*1.24f,1.35f,1.35f,0x443961,14);
-                        a.Tube(p+V.up*1.18f,p+V.up*1.55f,1.83f,1.68f,Lit(light),16);
-                        a.Ball(p+V.up*1.51f,At(1.41f,.23f,1.41f),0xf2eafb,14,6);
-                        a.Ring(p+V.up*.033f,2.09f,.11f,Lit(light),26,true);
+                        a.Tube(p+V.up*1.18f,p+V.up*1.55f,1.83f,1.68f,Finish(Ground.Neon,light),32);
+                        a.Ball(p+V.up*1.51f,At(1.41f,.23f,1.41f),Lacquer(0xf2eafb),26,12);
+                        a.Ring(p+V.up*.033f,2.09f,.11f,Lit(light),40,true);
+                        a.Ring(p+V.up*1.697f,1.095f,.101f,Lit(light),36,true);
+                        for(int k=0;k<8;k++) {
+                            var screw=p+Radius(k*45,1.58f);
+                            a.Tube(screw+V.up*1.51f,screw+V.up*1.599f,.089f,.074f,Steel,6);
+                            a.Tube(screw+V.up*1.591f,screw+V.up*1.61f,.04f,.035f,Lit(Cream),8);
+                        }
                         for(int i=0;i<16;i++)
                             a.Tube(p+Radius(i*22.5f,1.39f)+V.up*.34f,p+Radius(i*22.5f,1.39f)+V.up*1.25f,
                                  .071f,.071f,Lit(i%2==0?Gold:light),6);

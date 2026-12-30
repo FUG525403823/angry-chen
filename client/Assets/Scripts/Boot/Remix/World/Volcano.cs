@@ -24,10 +24,10 @@ namespace Ac.Remix
             const int Stone=0x453144,Lava=0xff4721,Orange=0xff972a;
             Put(Root,Cached("Caldera",a=>{
                 a.Box(At(0,-1,0),At(edge*2,1.97f,edge*2),0x66394a);
-                a.Box(At(0,-1.77f,0),At(169,.24f,169),Lit(Lava));
+                a.Box(At(0,-1.77f,0),At(169,.24f,169),Finish(Ground.Lava,Lava));
                 for(int i=-edge/4;i<edge/4;i++) for(int j=-edge/4;j<edge/4;j++) {
                     V p=At(4*i+2,-.199f,4*j+2);
-                    a.Box(p,At(3.96f,.4f,3.96f),(i+j)%2==0?0x633e4c:0x573648,.096f);
+                    a.Box(p,At(3.96f,.4f,3.96f),Finish(Ground.Basalt,(i+j)%2==0?0x633e4c:0x573648),.096f);
                     for(int k=0;k<5;k++) {
                         V v=p+At(R(-1.55f,1.55f),.209f,R(-1.56f,1.56f));
                         a.Tri(v,v+At(.14f,0,.22f),v+At(.37f,0,-.18f),V.up,k%3==0?0x91463e:Stone);
@@ -83,7 +83,16 @@ namespace Ac.Remix
                 {
                     V p=At(b.X,0,b.Z), d=At(b.W*2,b.H,b.D*2);
                     if(b.Art==19) {
-                        a.Tube(p,p+V.up*b.H,b.W,b.W*.71f,Steel,12);
+                        a.Tube(p,p+V.up*b.H,b.W,b.W*.71f,Metallic(Steel),24);
+                        a.Tube(p+V.up*(b.H-.18f),p+V.up*(b.H+.081f),b.W*.82f,b.W*.8f,Metallic(0xb2c3d4),24);
+                        a.Tube(p+V.up*(b.H+.071f),p+V.up*(b.H+.098f),b.W*.614f,b.W*.616f,Ink,24);
+                        for(int k=0;k<12;k++) {
+                            var duct=Radius(30*k,b.W*.864f)+p+V.up*(b.H*.72f);
+                            a.Box(duct,At(.286f,.581f,.187f),Ink,.053f,-7,k*30);
+                            for(int q=-1;q<=1;q++)
+                                a.Box(duct+V.up*q*.141f+Radius(k*30,.087f),At(.21f,.052f,.053f),
+                                    Finish(Ground.Neon,k%3==0?Mint:Orange),0,0,k*30);
+                        }
                         for(int k=0;k<5;k++) {
                             float y=b.H*(.2f+k*.179f),r=b.W*(1.04f-.047f*k);
                             a.Tube(p+V.up*y,p+V.up*(y+.23f),r,r,k==4?Lit(Mint):Cream,12);
@@ -94,16 +103,44 @@ namespace Ac.Remix
                             a.Ball(p+V.up*(b.H+.47f+k*.61f)+v*.32f,At(.65f,.46f,.65f),0x89a6b7,7,4);
                         }
                     } else if(b.Art==6) {
-                        a.Box(p+V.up*b.H*.5f,d,0x332334,.25f);
+                        a.Box(p+V.up*b.H*.5f,d,Finish(Ground.Basalt,0x332334),.25f);
+                        for(int side=0;side<4;side++) {
+                            V axis=Radius(side*90+90,1),normal=Radius(side*90,1);
+                            float span=side%2==0?b.W:b.D,depth=side%2==0?b.D:b.W;
+                            for(int j=0;j<3;j++) {
+                                V origin=p+normal*(depth+.029f)+axis*((j-1)*span*.532f);
+                                float bendPhase=side*7.51f+j*13.76f+b.Z*.71f+b.X*.91f;
+                                V v=origin+V.up*.14f;
+                                for(int k=0;k<6;k++) {
+                                    var next=origin+V.up*(.14f+(b.H-.38f)*(k+1)/6)+
+                                        axis*(.254f*Mathf.Sin(4.67f*k+bendPhase))+V.up*.074f*Mathf.Sin(5*k+bendPhase);
+                                    a.Beam(v,next,.068f,.069f,0x8c3026);
+                                    a.Beam(v+normal*.021f,next+normal*.021f,.039f,.034f,
+                                        Finish(Ground.Neon,k%3==0?Orange:Lava));
+                                    if(k%3==2) a.Beam(v,next*.55f+v*.45f+axis*(j%2==0?.36f:-.41f),.026f,.031f,Lit(Lava));
+                                    v=next;
+                                }
+                                V foot=origin+normal*.071f;
+                                a.Ball(foot,At(.37f,.286f,.326f),Finish(Ground.Basalt,j==0?0x3f2c45:0x593142),6,4,9*j);
+                            }
+                        }
                         for(int i=0;i<9;++i) {
                             var v=p+At(R(-b.W*.78f,b.W*.78f),b.H*.66f,R(-b.D*.81f,b.D*.81f));
                             float r=R(.47f,1.02f);
-                            a.Tube(v,v+V.up*R(.54f,1.85f),r,r*.67f,i%2==0?Stone:0x623849,6);
+                            a.Tube(v,v+V.up*R(.54f,1.85f),r,r*.67f,Finish(Ground.Basalt,i%2==0?Stone:0x623849),6);
                         }
-                        for(int j=1;j<3;j++) a.Box(p+V.up*(b.H*j/3),At(d.x+.017f,.145f,d.z+.022f),Lit(Lava),.03f);
+                        for(int j=1;j<3;j++) a.Box(p+V.up*(b.H*j/3),At(d.x+.017f,.076f,d.z+.022f),Finish(Ground.Neon,Lava),.026f);
                     }
                     else {
-                        a.Box(p+V.up*b.H*.5f,d,0x31445c,.15f);
+                        a.Box(p+V.up*b.H*.5f,d,Metallic(0x31445c),.15f);
+                        for(int j=-1;j<=1;j+=2) for(int k=-1;k<=1;k+=2) {
+                            V v=p+At(j*(b.W-.156f),0,k*(b.D-.124f));
+                            a.Box(v+V.up*b.H*.5f,At(.361f,b.H+.059f,.326f),Steel,.077f);
+                            for(int n=0;n<4;n++) {
+                                float y=n<2?.21f+n*.179f:b.H-.212f-(n-2)*.179f;
+                                a.Box(v+V.up*y,At(.393f,.099f,.36f),Metallic(n%2==0?Gold:Ink),.028f);
+                            }
+                        }
                         for(int j=-1;j<=1;j+=2) {
                             a.Box(p+At(0,b.H*.5f,j*b.D),At(b.W*1.4f,b.H*.53f,.04f),Ink);
                             for(int k=-2;k<=2;k++) {
@@ -123,7 +160,7 @@ namespace Ac.Remix
             }));
             tide=Put(Root,Cached("High tide",a=>{
                 foreach(var tile in map.Fields) {
-                    a.Box(At(tile.X,.039f,tile.Z),At(tile.W*2,.024f,tile.D*2),Lit(Lava));
+                    a.Box(At(tile.X,.039f,tile.Z),At(tile.W*2,.024f,tile.D*2),Finish(Ground.Lava,Lava));
                     for(int i=0;i<20;i++)
                         a.Ball(At(tile.X+R(-tile.W,tile.W),.046f,tile.Z+R(-tile.D,tile.D)),At(.34f,R(.05f,.31f),.21f),Lit(i%2==0?Orange:Gold),6,4);
                 }
@@ -140,12 +177,7 @@ namespace Ac.Remix
                     a.Ball(p,At(.16f,.31f,.15f),Lit(i%2==0?Cream:Mint),6,4);
                 }
             }),default,false);
-            var sparks=Put(Root,Cached("Embers",a=>{
-                for(int i=0;i<560;++i)
-                    a.Box(At(R(-edge,edge),R(-5,20),R(-edge,edge)),At(.051f,.1f,.05f),Lit(i%2==0?Orange:Gold));
-            }),default,false);
             movers.Add(t=>{
-                sparks.localPosition=At(Mathf.Sin(t)*2,Mathf.Sin(t*.46f)*4,Mathf.Cos(t));
                 tide.localPosition=V.up*(.056f+.04f*Mathf.Sin(t*3.23f));
                 steam.localPosition=V.up*(.24f+.22f*Mathf.Sin(t*7));
             });

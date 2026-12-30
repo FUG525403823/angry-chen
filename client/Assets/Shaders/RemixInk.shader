@@ -32,6 +32,7 @@ Shader "Ac/RemixInk"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "RemixSurface.hlsl"
 
             struct Attributes
             {
@@ -60,7 +61,12 @@ Shader "Ac/RemixInk"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-                VertexPositionInputs position = GetVertexPositionInputs(input.positionOS.xyz);
+                float3 local=input.positionOS.xyz;
+                if(round(input.color.a*255)==28) {
+                    float breeze=sin(local.x*1.4+local.z*1.7+_Time.y*2.47);
+                    local.xz+=float2(.126,.042)*local.y*(.4+breeze);
+                }
+                VertexPositionInputs position = GetVertexPositionInputs(local);
                 output.positionCS = position.positionCS;
                 output.positionWS = position.positionWS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
@@ -135,6 +141,8 @@ Shader "Ac/RemixInk"
                     lit+=half3(.118,.039,.013)*warmth*albedo+
                         half3(1,.76,.62)*.107*pow(saturate(dot(viewN,half3(-.41,.63,.655))),23);
                 }
+                if(code>=12 && code<=27)
+                    lit=SurfaceLight(code,input.positionWS,n,eye,albedo,lit);
                 lit+=FlashLighting(input.positionWS,n,albedo,metal?1:0);
                 half3 col=lit;
                 return half4(MixFog(col, input.fogFactor), 1);

@@ -54,12 +54,16 @@ Shader "Ac/RemixFlare"
                 } else if(mode<4.5) {
                     float v=saturate(1-y);
                     alpha=v*v;
-                } else {
+                } else if(mode<5.5) {
                     float u=q.x*.5+.5;
                     float neck=.34+.62*smoothstep(0,.26,u);
                     float width=neck*(1-u*u)+.014;
                     float heat=saturate(1-y/width);
                     alpha=heat*(1.58-.72*heat)*smoothstep(0,.09,u)*(1-smoothstep(.8,1,u));
+                } else {
+                    float2 corner=max(abs(q)-.49,0);
+                    float v=saturate(1-dot(corner,corner)*3.81);
+                    alpha=v*v;
                 }
                 alpha*=i.color.a;
                 // A modest additive component keeps the halo visible at night

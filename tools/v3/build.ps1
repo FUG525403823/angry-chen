@@ -130,6 +130,13 @@ try {
         Get-Content -LiteralPath "$folder/build.log" -Tail 45 -ErrorAction SilentlyContinue | Write-Host
         throw 'Player build failed'
     }
+    # The Windows builder can report success after substituting its error
+    # material. Catch compilation failures before the player is signed.
+    $shaderErrors=@(Select-String -LiteralPath "$folder/build.log" -Pattern '^Shader error in ' -Encoding UTF8)
+    if($shaderErrors.Count) {
+        $shaderErrors | Select-Object -First 8 | ForEach-Object { Write-Host $_.Line }
+        throw "Shader compilation failed. See $folder/build.log"
+    }
     & ./tools/v3/stage.ps1 -Folder $folder -OnlineConfig $OnlineConfig -Server $server -Commit $head -BuildTime $buildTime -Development:$Development -Release:$Release
     $admission=Get-Content -LiteralPath "$repo/tools/codely-admission.json" -Raw -Encoding utf8|ConvertFrom-Json
     $absent=@($admission.packages | Where-Object {!(Test-Path -LiteralPath (Join-Path $repo $_.path))})

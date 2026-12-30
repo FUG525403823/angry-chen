@@ -16,7 +16,7 @@ namespace Ac.Remix
                 a.Box(V.down*.74f,At(edge*2+2,1.44f,edge*2+2),Basin);
                 for(int i=-edge/4;i<edge/4;++i) for(int j=-edge/4;j<edge/4;++j) {
                     V p=At(2+4*i,-.158f,2+4*j);
-                    a.Box(p,At(3.96f,.32f,3.96f),(i+j)%2==0 ? 0x72839d : 0x8094b1,.079f);
+                    a.Box(p,At(3.96f,.32f,3.96f),Finish(Ground.Deck,(i+j)%2==0 ? 0x72839d : 0x8094b1),.079f);
                     for(int n=-1;n<=1;n+=2) {
                         a.Box(p+At(n*1.65f,.167f,0),At(.079f,.012f,2.84f),Alloy);
                         for(int k=-1;k<=1;k+=2)
@@ -39,6 +39,16 @@ namespace Ac.Remix
                     for(int k=-1;k<=1;k+=2)
                         a.Box(At(edge*j,3.6f,k*7),At(1.48f,7.49f,.54f),Pale,.071f);
                     a.Box(At(j*edge,7.6f,0),At(1.66f,.81f,15),Pale,.066f);
+                    var number=At(j*(edge-.212f),3.56f,0);
+                    a.Box(number,At(.227f,3.84f,6.8f),Basin,.073f);
+                    Digit(a,0,number+At(-j*.146f,0,-j*1.11f),1.37f,-90*j,Pale);
+                    Digit(a,j<0?1:2,number+At(-j*.146f,0,j*1.11f),1.37f,-90*j,Pale);
+                    for(int k=-1;k<=1;k+=2) {
+                        a.Box(number+At(0,0,4.43f*k),At(.331f,5.97f,.19f),Finish(Ground.Neon,Cyan));
+                        a.Box(number+At(0,0,5.31f*k),At(.29f,5.96f,.54f),Basin,.037f);
+                        for(int n=0;n<10;n++) a.Box(number+At(-.152f*j,-2.67f+n*.59f,5.31f*k),At(.064f,.245f,.541f),
+                            Gold,0,31);
+                    }
                 }
                 for(int k=0;k<4;++k) {
                     var rot=Quaternion.Euler(0,k*90,0);
@@ -77,23 +87,55 @@ namespace Ac.Remix
                 foreach(var b in Data.Maps[5].Boxes) {
                     V p=At(b.X,0,b.Z);
                     if(b.Art==13) {
-                        a.Box(p+V.up*b.H*.5f,At(b.W*2,b.H,b.D*2),Alloy,.109f);
+                        a.Box(p+V.up*b.H*.5f,At(b.W*2,b.H,b.D*2),Metallic(Alloy),.109f);
+                        for(int s=-1;s<=1;s+=2) {
+                            var panel=p+At(b.W*s,b.H*.5f,0);
+                            a.Box(panel,At(.056f,b.H*.767f,b.D*1.641f),Basin,.021f);
+                            a.Box(panel+V.right*s*.031f,At(.046f,b.H*.691f,b.D*1.561f),Alloy,.018f);
+                            for(int g=-1;g<=1;g+=2) {
+                                var holder=panel+At(.075f*s,0,b.D*.62f*g);
+                                a.Box(holder,At(.091f,b.H*.684f,.133f),Metallic(Pale),.023f);
+                                a.Box(holder+At(s*.047f,.102f,0),At(.055f,.241f,.253f),Ink,.017f);
+                                a.Box(holder+At(s*.079f,.113f,0),At(.034f,.135f,.135f),Metallic(Gold),.009f);
+                            }
+                            for(int k=-2;k<=2;k++) {
+                                V vent=panel+At(s*.052f,k*.115f,0);
+                                a.Box(vent,At(.067f,.052f,b.D*.794f),k==2?Lit(Cyan):Basin,.013f,9);
+                            }
+                        }
                         for(int i=-1;i<=1;i+=2)
                         {
                             a.Box(p+At(0,b.H*.5f,i*b.D),At(b.W*1.76f,b.H*.74f,.055f),Pale,.02f);
                             a.Box(p+At(b.W*.69f*i,b.H*.5f,0),At(.229f,b.H+.083f,b.D*2+.18f),Ink,.04f);
                             a.Box(p+At(0,b.H*.5f,i*(b.D+.06f)),At(.69f,.36f,.077f),Ink);
                             a.Box(p+At(0,b.H*.5f,i*(b.D+.11f)),At(.46f,.097f,.074f),Lit(Cyan));
+                            for(int s=-1;s<=1;s+=2) {
+                                var tab=p+At(s*b.W*.69f,b.H*.5f,i*(b.D+.118f));
+                                a.Box(tab,At(.34f,.441f,.118f),Metallic(0x849cae),.039f);
+                                a.Box(tab+V.forward*i*.065f,At(.227f,.205f,.073f),Basin,.031f);
+                                a.Box(tab+V.forward*i*.117f,At(.273f,.077f,.049f),Metallic(Gold),.016f);
+                                for(int k=0;k<3;k++)
+                                    a.Box(tab+At(-s*b.W*(.219f+k*.074f),b.H*.216f,-i*.077f),
+                                        At(.057f,.176f,.053f),k==0?Basin:Alloy,0,0,0,-17);
+                            }
                         }
                     }
                     else
                     {
                         for(int i=-1;i<=1;i+=2) {
                             V v=p+V.forward*i*.976f;
-                            a.Tube(v,v+V.up*b.H,.979f,.979f,Basin,12);
-                            a.Tube(v+V.up*.49f,v+V.up*(b.H-.49f),1,1,0x208fac,12);
-                            for(int k=0;k<4;k++)
-                                a.Tube(v+V.up*(.57f+k*.61f),v+V.up*(.67f+k*.61f),1.07f,1.07f,Lit(Mint),12);
+                            a.Tube(v,v+V.up*b.H,.979f,.979f,Metallic(Basin),24);
+                            for(int k=0;k<6;k++) {
+                                V rail=Radius(60*k,1.051f);
+                                a.Beam(v+rail+V.up*.142f,v+rail+V.up*(b.H-.094f),.094f,.082f,Metallic(Pale));
+                            }
+                            a.Tube(v+V.up*(b.H-.063f),v+V.up*(b.H+.08f),.892f,.689f,Metallic(Steel),24);
+                            a.Tube(v+V.up*(b.H+.082f),v+V.up*(b.H+.099f),.617f,.61f,Finish(Ground.Neon,Mint),24);
+                            a.Tube(v+V.up*.49f,v+V.up*(b.H-.49f),1,1,Finish(Ground.Pane,0x208fac),24);
+                            for(int k=0;k<4;k++) {
+                                float y=.477f+k*(b.H-.971f)/3;
+                                a.Tube(v+V.up*y,v+V.up*(y+.086f),1.035f,1.035f,Finish(Ground.Neon,Mint),24);
+                            }
                         }
                     }
                 }
@@ -102,28 +144,19 @@ namespace Ac.Remix
                 a.Ball(V.zero,At(1.52f,1.87f,1.52f),Lit(Cyan),18,9);
                 for(int j=0;j<3;j++) {
                     var q=Quaternion.Euler(j*54,0,12+j*21);
-                    for(int k=0;k<32;k++) {
-                        var u=q*Radius(k*11.25f,2.4f+j*.39f);
-                        var v=q*Radius((k+1)*11.25f,2.4f+j*.39f);
-                        a.Beam(u,v,.24f,.22f,k%4==0?Lit(Gold):Pale);
+                    a.Sweep(96,10,t=>q*Radius(t*360,2.4f+j*.39f),t=>.109f,
+                        k=>C(k%12<3?Lit(Gold):Metallic(Pale)),true);
+                    for(int k=0;k<6;k++) {
+                        var led=q*Radius(k*60,2.4f+j*.39f);
+                        a.Round(led,.197f,Metallic(Basin));
+                        a.Round(led*1.044f,.113f,Lit(Cyan));
                     }
                 }
             }),V.up*9);
             movers.Add(t=>core.localRotation=Quaternion.Euler(t*13,t*28,0));
             Put(Root,Cached("Blue planet and orbitals",a=>{
                 V p=At(-15,27,78);
-                a.Round(p,18.9f,Lit(0x2379d8),28);
-                a.Ball(p,At(19.12f,18.85f,19.06f),Lit(0x2887f3),28,17);
-                for(int i=0;i<24;++i)
-                {
-                    var n=At(R(-1,1),R(-1,1),R(-1,0)).normalized;
-                    a.Ball(p+n*18.04f,At(R(1,4),R(1,3),R(1,3)),Lit(i%3==0?0x8ee0db:0x49b492),8,5);
-                }
-                for(int i=0;i<77;++i)
-                {
-                    V normal=At(R(-1,1),R(-1,1),R(-1,0)).normalized;
-                    a.Ball(p+normal*19.1f,At(R(.5f,2.8f),R(.2f,.64f),R(.35f,.89f)),Lit(0xc2e6fd),7,4,-14);
-                }
+                a.Round(p,19.18f,Finish(Ground.Planet,0x195bcd),80);
                 for(int i=0;i<80;++i) {
                     V v=Radius(i*4.5f,R(75,92))+V.up*R(-8,27);
                     a.Ball(v,At(R(.7f,3.6f),R(.7f,2.3f),R(.7f,2.6f)),i%2==0?0x555578:0x3b365c,6,4);

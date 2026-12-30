@@ -13,7 +13,7 @@ namespace Ac.Remix
             {
                 V p=foot+Radius(i*22.5f,r);
                 V q=foot+Radius((i+1)*22.5f,r);
-                int c=i%2==0 ? Pink:Cream;
+                int c=Fabric(i%2==0 ? Pink:Cream);
                 a.Quad(p,q,q+V.up*h,p+V.up*h,p-foot,c);
                 a.Tri(p+V.up*h,q+V.up*h,foot+V.up*(h+r*1.28f),p-foot+V.up,c);
                 a.Round(p+V.up*h,.13f,Lit(Gold),6);
@@ -31,7 +31,7 @@ namespace Ac.Remix
                 for(int i=-edge;i<edge;++i)
                     for(int j=0;j<edge/4;++j)
                         a.Box(At(i+.5f,-.045f,-edge+4+8*j+(i%2)*1.3f),At(.974f,.09f,7.93f),
-                            (i+j)%3==0 ? 0x604375:0x704b81);
+                            Finish(Ground.Boardwalk,(i+j)%3==0 ? 0x604375:0x704b81));
                 for(int j=0;j<4;++j) {
                     var rot=Quaternion.Euler(0,j*90,0);
                     for(int i=0;i<=2*edge/3;++i) {
@@ -56,7 +56,7 @@ namespace Ac.Remix
                     for(int j=0;j<6;++j) {
                         var end=p+At(R(-5,5),R(12,19),R(-3,3));
                         a.Beam(p+V.up*9,end,.03f,.03f,Cream);
-                        a.Ball(end,At(.85f,1.1f,.85f),j%3==0?Pink:j%3==1?Gold:Mint);
+                        a.Ball(end,At(.85f,1.1f,.85f),Lacquer(j%3==0?Pink:j%3==1?Gold:Mint),14,8);
                     }
                 }
                 // Concentric paving around the wheel and striped ticket lanes.
@@ -92,10 +92,29 @@ namespace Ac.Remix
                     } else if(b.Art==4) {
                         V dim=At(2*b.W,b.H,2*b.D);
                         a.Box(p+V.up*b.H*.5f,dim,0x273361,.1f);
+                        for(int s=-1;s<=1;s+=2) {
+                            V fascia=p+At(s*(b.W+.03f),b.H*.44f,0);
+                            a.Box(fascia,At(.14f,b.H*.68f,b.D*1.76f),Lacquer(Pink),.051f);
+                            a.Box(fascia+V.right*s*.071f,At(.081f,b.H*.617f,b.D*1.627f),Violet,.034f);
+                            for(int n=0;n<4;n++) {
+                                float r=.69f-.143f*n;
+                                V center=fascia+V.right*s*(.105f+n*.06f);
+                                a.Tube(center,center+V.right*s*.078f,r,r,n%2==0?Cream:Lacquer(Red),24);
+                            }
+                            for(int k=-1;k<=1;k+=2)
+                                a.Tube(p+At(s*b.W,.01f,k*b.D),p+At(s*b.W,b.H,k*b.D),.083f,.069f,Metallic(Gold));
+                        }
                         for(int j=-1;j<=1;j+=2) {
                             a.Box(p+At(0,1,j*b.D),At(dim.x+.4f,.18f,.64f),Gold);
                             for(int k=-2;k<=2;k++) {
-                                a.Round(p+At(k*b.W*.34f,1.3f,j*(b.D+.07f)),.24f,k%2==0?Pink:Mint);
+                                var prize=p+At(k*b.W*.34f,1.34f,j*(b.D+.07f));
+                                int dye=k%2==0?Pink:Mint;
+                                a.Round(prize,.24f,Woolly(dye),10);
+                                for(int s=-1;s<=1;s+=2) {
+                                    a.Round(prize+At(.17f*s,.147f,0),.099f,Woolly(dye));
+                                    a.Round(prize+At(.095f*s,.031f,.219f*j),.032f,Ink,7);
+                                }
+                                a.Ball(prize+At(0,-.059f,.221f*j),At(.082f,.052f,.049f),Cream);
                                 a.Round(p+At(k*b.W*.36f,.57f,j*(b.D+.02f)),.099f,Lit(Gold));
                             }
                         }
@@ -105,10 +124,20 @@ namespace Ac.Remix
                         }
                         a.Star(p+At(0,b.H+.6f,-b.D-.36f),.76f,Lit(Gold));
                     } else {
-                        a.Box(p+V.up*(b.H/2),At(2*b.W,b.H,2*b.D),Pink,.16f);
+                        a.Box(p+V.up*(b.H/2),At(2*b.W,b.H,2*b.D),Lacquer(Pink),.16f);
                         a.Box(p+V.up*(b.H/2),At(.42f,b.H+.03f,2*b.D+.04f),Gold);
                         a.Box(p+V.up*(b.H/2),At(2*b.W+.04f,b.H+.05f,.42f),Gold);
                         a.Box(p+V.up*(b.H-.12f),At(2*b.W+.1f,.26f,2*b.D+.1f),0xff80b0,.07f);
+                        var ribbon=p+V.up*(b.H+.075f);
+                        for(int j=-1;j<=1;j+=2) {
+                            V Loop(float t) {
+                                float arc=t*Mathf.PI*2;
+                                return ribbon+At(.324f*j*(1-Mathf.Cos(arc)),.17f*Mathf.Sin(arc)+.163f*(1-Mathf.Cos(arc)),0);
+                            }
+                            a.Sweep(24,7,Loop,t=>.083f,k=>C(Metallic(Gold)),true);
+                            a.Beam(ribbon,ribbon+At(j*.507f,.007f,.491f),.221f,.04f,Metallic(Gold));
+                        }
+                        a.Round(ribbon,.194f,Lacquer(0xff7436));
                     }
                 }
                 // Elevated coaster track on the eastern skyline.
@@ -134,12 +163,37 @@ namespace Ac.Remix
                     a.Round(u*9.4f,.18f,Lit(Cream));
                     if(i%4==0) {
                         a.Beam(V.zero,u*10,.15f,.15f,Ink);
-                        a.Box(u*10,At(2,1.77f,1.7f),i%8==0?Red:Violet,.23f);
-                        a.Box(u*10,At(1.46f,.68f,1.81f),Lit(Gold));
+                        a.Tube(u*10-V.forward*1.01f,u*10+V.forward*1.01f,.112f,.112f,Metallic(Gold));
+                        a.Beam(u*8.6f,Quaternion.Euler(0,0,(i+2)*7.5f)*V.up*10,.076f,.096f,Blue);
+                        a.Beam(u*8.6f,Quaternion.Euler(0,0,(i-2)*7.5f)*V.up*10,.076f,.096f,Blue);
                     }
                 }
             }),hub);
-            movers.Add(t=>wheel.localRotation=Quaternion.Euler(0,0,t*6));
+            var cabins=new Transform[12];
+            for(int i=0;i<cabins.Length;i++) {
+                int paint=i%3==0?Red:i%3==1?Violet:0x137f99;
+                V peg=Quaternion.Euler(0,0,30*i)*V.up*10;
+                cabins[i]=Put(wheel,Cached("Gondola "+paint,a=>{
+                    a.Box(V.down*.57f,At(1.98f,.36f,1.71f),Lacquer(paint),.116f);
+                    a.Box(V.down*1.79f,At(1.86f,.72f,1.55f),Lacquer(paint),.167f);
+                    a.Box(V.down*1.49f,At(1.95f,.103f,1.65f),Metallic(Gold),.043f);
+                    a.Box(V.down*1.087f,At(1.68f,.814f,1.46f),Finish(Ground.Pane,0xffb858),.068f);
+                    for(int j=-1;j<=1;j+=2) {
+                        a.Beam(At(0,0,j*.91f),At(0,-.53f,j*.76f),.138f,.127f,Blue);
+                        a.Box(At(0,-1.067f,j*.74f),At(.073f,.804f,.071f),Blue);
+                        for(int s=-1;s<=1;s+=2)
+                            a.Box(At(s*.854f,-1.067f,j*.731f),At(.118f,.847f,.124f),Blue,.024f);
+                        a.Round(At(j*.65f,-1.796f,-.783f),.076f,Lit(Cream));
+                    }
+                }),peg);
+            }
+            // The axle moves around the rim, cabins hang below each axle.
+            movers.Add(t=>{
+                float turn=t*6;
+                wheel.localRotation=Quaternion.Euler(0,0,turn);
+                for(int i=0;i<cabins.Length;i++)
+                    cabins[i].localRotation=Quaternion.Euler(0,0,-turn+1.42f*Mathf.Sin(t*2.1f+i*.51f));
+            });
             var spin=Put(Root,Cached("Merry go round",a=>{
                 for(int j=-1;j<=1;j+=2)
                 {
@@ -158,10 +212,24 @@ namespace Ac.Remix
                 {
                     V p=At(i*Data.TrainHalf*.9f,.69f,0);
                     a.Box(p,At(1.9f,.93f,1.6f),i==0?0x23a2e8:Red,.15f);
-                    a.Box(p+V.up*.53f,At(1.94f,.23f,1.7f),Gold,.064f);
+                    a.Box(p+V.up*.53f,At(1.94f,.23f,1.7f),Metallic(Gold),.064f);
+                    if(i<=0) {
+                        a.Box(p+V.up*1.074f,At(1.56f,.931f,1.37f),Lacquer(i==0?Blue:Violet),.081f);
+                        a.Box(p+V.up*1.53f,At(1.919f,.174f,1.648f),Red,.061f);
+                        for(int s=-1;s<=1;s+=2) for(int pane=-1;pane<=1;pane+=2)
+                            a.Box(p+At(.355f*pane,1.056f,s*.694f),At(.54f,.586f,.073f),Finish(Ground.Pane,0xffb84f),.032f);
+                    }
                     for(int j=-1;j<=1;j+=2)
-                        for(int k=-1;k<=1;k+=2)
-                            a.Tube(p+At(j*.57f,-.32f,k*.72f),p+At(j*.57f,-.32f,k*.88f),.34f,.34f,Ink);
+                        for(int k=-1;k<=1;k+=2) {
+                            var hubPoint=p+At(j*.57f,-.32f,k*.72f);
+                            V axle=V.forward*k;
+                            a.Tube(hubPoint,hubPoint+axle*.16f,.34f,.34f,Ink,18);
+                            a.Tube(hubPoint+axle*.152f,hubPoint+axle*.195f,.251f,.238f,Metallic(Gold),18);
+                            a.Tube(hubPoint+axle*.195f,hubPoint+axle*.232f,.131f,.121f,Steel,12);
+                            a.Tube(hubPoint+axle*.231f,hubPoint+axle*.254f,.066f,.059f,Cream,8);
+                        }
+                    for(int k=-1;k<=1;k+=2)
+                        a.Beam(p+At(-.591f,-.32f,.956f*k),p+At(.591f,-.32f,.956f*k),.039f,.081f,Metallic(0xcf5332));
                 }
                 a.Tube(At(2,1,0),At(2,1.88f,0),.25f,.41f,Blue);
                 a.Round(At(2.86f,.87f,0),.37f,Lit(Cream));

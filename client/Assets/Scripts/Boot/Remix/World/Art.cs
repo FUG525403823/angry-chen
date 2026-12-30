@@ -14,7 +14,12 @@ namespace Ac.Remix
         public const int Mint = 0x44f2c0, Steel = 0x3f5373, Brown = 0x783d38;
         // Geometry is fully opaque. The spare alpha byte selects the material
         // response. Tags 2–6 also encode the separate first-person finishes.
+        // Scene finishes are passed through unchanged to RemixSurface.hlsl.
+        public enum Ground { Grass=12, Dirt, Straw, Timber, Boardwalk, Basalt, Lava,
+                             Tile, Frost, Arcade, Deck, Pane, Planet, Cloud, Neon, Bark, BladeGrass }
+        public static int Finish(Ground style,int color) => (color&0xffffff) | ((int)style<<24);
         static byte FinishCode(int tag) {
+            if(tag>=(int)Ground.Grass && tag<=(int)Ground.BladeGrass) return (byte)tag;
             switch(tag) {
                 case 0: return 255;
                 case 1: return 0;
@@ -157,6 +162,13 @@ namespace Ac.Remix
             if (cache.TryGetValue(name,out var mesh) && mesh) return mesh;
             var a = new Art(); draw(a);
             return cache[name] = a.Finish(name);
+        }
+        public static Mesh CachedMesh(string name,Func<Mesh> build)
+        {
+            if(cache.TryGetValue(name,out var mesh) && mesh) return mesh;
+            mesh=build();
+            mesh.name=name;
+            return cache[name]=mesh;
         }
         public static void ClearCache()
         {

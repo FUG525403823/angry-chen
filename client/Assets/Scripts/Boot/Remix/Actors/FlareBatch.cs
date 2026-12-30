@@ -9,7 +9,7 @@ namespace Ac.Remix
     // mesh. Indices and UVs are bounded and no GameObject is spawned per hit.
     internal sealed class FlareBatch
     {
-        public enum Shape { Edge, Glow, Haze, Ring, Strip, Plume }
+        public enum Shape { Edge, Glow, Haze, Ring, Strip, Plume, Shade }
         readonly Mesh mesh;
         readonly MeshRenderer renderer;
         readonly List<V> points;

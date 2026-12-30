@@ -62,13 +62,33 @@ namespace Ac.Remix
                     int id=index*16+i/3+tier;
                     V item=layer+At(j*.891f,.36f,i*.535f-4.53f);
                     if((index+2*i+tier)%17==0) continue;
-                    a.Box(item,At(.774f,.49f,.466f),Package(id));
-                    a.Box(item+At(.394f*j,.036f,0),At(.019f,.124f,.328f),Cream);
+                    if(id%5==2) {
+                        item+=V.right*(.143f*j);
+                        a.Tube(item-V.up*.263f,item+V.up*.175f,.216f,.201f,Lacquer(Package(id+1)),8);
+                        a.Tube(item-V.up*.145f,item+V.up*.088f,.219f,.213f,Package(id),8);
+                        a.Tube(item+V.up*.176f,item+V.up*.252f,.124f,.101f,Cream,8);
+                    } else {
+                        a.Box(item,At(.774f,.49f,.466f),Package(id));
+                        a.Box(item+At(.394f*j,.036f,0),At(.019f,.124f,.328f),Cream);
+                        a.Box(item+At(.395f*j,-.092f,.046f),At(.015f,.032f,.201f),Package(id+3));
+                    }
+                    if(i%3==1)
+                        a.Box(layer+At(j*(b.W+.021f),-.016f,i*.535f-4.53f),At(.037f,.127f,.316f),Cream);
                 }
             }
             for(int i=-1;i<=1;i+=2) a.Tube(foot+At(0,3,i*1.04f),foot+At(0,5.25f,i*1.04f),.033f,.033f,Ink,6);
-            a.Box(foot+V.up*5.54f,At(.34f,1.133f,4.22f),Cherry,.059f);
-            for(int k=0;k<5;k++) a.Box(foot+At(0,5.54f,(k-2)*.69f),At(.36f,.82f,.243f),Lit(Cream),0,23);
+            int stripe=index%3==0?0x0093b2:index%3==1?0xe85828:0xae3264;
+            V header=foot+V.up*5.54f;
+            a.Box(header,At(.34f,1.309f,4.22f),Lacquer(stripe),.069f);
+            a.Box(header,At(.369f,1.11f,3.995f),Aisle,.043f);
+            for(int s=-1;s<=1;s+=2) {
+                float turn=-90*s;
+                V origin=header+V.right*s*.205f;
+                Digit(a,(index+1)/10,origin-V.forward*s*.287f,.39f,turn,Cream);
+                Digit(a,(index+1)%10,origin+V.forward*s*.287f,.39f,turn,Cream);
+                for(int k=-1;k<=1;k+=2) for(int n=0;n<3;n++)
+                    a.Box(origin+V.forward*(k*(1.04f+n*.32f)),At(.051f,.771f,.135f),Lit(n==2?Gold:stripe),0,-17*k,0);
+            }
         }
         void Market()
         {
@@ -78,7 +98,7 @@ namespace Ac.Remix
                 a.Box(V.down*.181f,At(edge*2+3,.34f,edge*2+3),Aisle);
                 for(int i=-edge/2;i<edge/2;i++) for(int j=-edge/2;j<edge/2;j++)
                     a.Box(At(i*2+1,-.077f,j*2+1),At(1.977f,.15f,1.977f),
-                        (i+j)%2==0 ? 0x99b5d2:0xc0d8de);
+                        Finish(Ground.Tile,(i+j)%2==0 ? 0x91aecb:0xb7cfdc));
                 for(int j=-1;j<=1;j+=2) {
                     a.Box(At(Data.CartLane*j,.003f,0),At(2.68f,.01f,edge*2),0x3c587d);
                     for(int m=-1;m<=1;m+=2)
@@ -90,7 +110,7 @@ namespace Ac.Remix
                 }
                 foreach(var zone in map.Fields) {
                     V p=At(zone.X,.019f,zone.Z);
-                    a.Box(p,At(2*zone.W,.019f,2*zone.D),0x52cefb);
+                    a.Box(p,At(2*zone.W,.019f,2*zone.D),Finish(Ground.Frost,0x52cefb));
                     for(int k=0;k<3;k++) a.Box(p+V.up*.021f,At(.15f,.014f,4.73f),Lit(Cream),0,0,k*60);
                     for(int k=-1;k<=1;k+=2) a.Box(p+V.right*(zone.W*k),At(.087f,.043f,2*zone.D),Lit(Mint));
                 }
@@ -115,11 +135,27 @@ namespace Ac.Remix
                     for(int j=0;j<edge/2;j++) {
                         V wall=rot*At(2-edge+j*4,3.15f,edge+.48f);
                         a.Box(wall,At(3.97f,6.32f,.56f),Aisle,0,0,k*90);
-                        a.Box(wall+rot*V.back*.34f,At(3.59f,5,.14f),j%3==0?0x2c3664:0x122347,0,0,k*90);
+                        a.Box(wall+rot*V.back*.34f,At(3.59f,5,.14f),Finish(Ground.Pane,j%3==0?0x2c3664:0x122347),0,0,k*90);
                         a.Box(wall+V.up*3,At(4,.444f,1),Lit(k%2==0?Pink:AquaColor),0,0,k*90);
                         a.Box(wall-V.up*2.46f,At(4,.271f,1),Lit(Gold),0,0,k*90);
                         for(int m=0;m<4;m++)
                             a.Box(wall+rot*At(-1+m*.6f,.2f,-.497f),At(.28f,4.37f,.04f),0x334478,0,0,k*90);
+                    }
+                }
+                for(int k=0;k<4;k++) {
+                    var rot=Quaternion.Euler(0,k*90,0);
+                    for(int i=-2;i<=2;i++) {
+                        if(k==0 && Mathf.Abs(i)==1) continue;
+                        var p=rot*At(i*18,4.26f,edge-.111f);
+                        int color=(k+i+4)%3==0?0x078b9f:(k+i)%2==0?0xbd3869:0x704b9c;
+                        a.Box(p,At(8.23f,2.63f,.174f),Lacquer(color),.065f,0,k*90);
+                        a.Box(p-rot*V.forward*.091f,At(7.95f,2.36f,.041f),Aisle,0,0,k*90);
+                        Digit(a,k+1,p+rot*At(-.64f,0,-.168f),.807f,k*90,Cream);
+                        Digit(a,i+3,p+rot*At(.64f,0,-.168f),.807f,k*90,Cream);
+                        for(int j=-1;j<=1;j+=2) for(int side=-1;side<=1;side+=2) {
+                            V tip=p+rot*At(j*3.46f,0,-.147f);
+                            a.Beam(tip,tip+rot*At(-j*.691f,.617f*side,0),.126f,.103f,Lit(Gold));
+                        }
                     }
                 }
                 for(int i=-9;i<=9;i++) {
@@ -140,7 +176,12 @@ namespace Ac.Remix
                         for(int j=-5;j<=5;j++) a.Box(p+At(0,1.28f,j*.56f),At(b.W*1.62f,.032f,.054f),Aisle);
                         var screen=p+At(-.46f,1.57f,1.68f);
                         a.Box(screen,At(1.22f,.7f,.46f),Aisle,.05f);
-                        a.Box(screen+V.back*.24f,At(1,.46f,.048f),Lit(Mint));
+                        a.Box(screen+V.back*.24f,At(1,.46f,.048f),Finish(Ground.Pane,0x0e3046));
+                        Digit(a,2,screen+At(-.211f,0,-.277f),.139f,0,Mint);
+                        Digit(a,8,screen+At(.018f,0,-.277f),.139f,0,Mint);
+                        Digit(a,6,screen+At(.249f,0,-.277f),.139f,0,Mint);
+                        for(int k=0;k<4;k++)
+                            a.Box(screen+At(k*.164f-.24f,-.373f,-.344f),At(.138f,.05f,.183f),k==3?Red:Cream,.012f);
                         a.Box(p+V.up*5.7f,At(3.11f,.94f,.19f),Aisle,.08f);
                         a.Star(p+At(0,5.7f,-.14f),.4f,Lit(Gold));
                     } else if(b.Art==21) {
@@ -155,7 +196,7 @@ namespace Ac.Remix
                         a.Box(p+V.up*.7f,At(2*b.W,1.37f,b.D*2),0x006c8d,.16f);
                         a.Box(p+V.up*1.37f,At(2*b.W+.12f,.19f,b.D*2+.14f),Lit(Mint));
                         for(int k=0;k<6;++k)
-                            a.Box(p+At((k-2.5f)*b.W/3f,1.49f,0),At(b.W*.29f,.138f,b.D*1.81f),0x295481,.044f);
+                            a.Box(p+At((k-2.5f)*b.W/3f,1.49f,0),At(b.W*.29f,.138f,b.D*1.81f),Finish(Ground.Pane,0x295481),.044f);
                     } else {
                         a.Box(p+V.up*.54f,At(2*b.W,1.08f,b.D*2),Cherry,.081f);
                         a.Box(p+V.up,At(2*b.W+.06f,.19f,b.D*2+.03f),Cream);
