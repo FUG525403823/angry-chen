@@ -26,6 +26,15 @@ namespace Ac.Remix
             line.verticalOverflow=VerticalWrapMode.Truncate;
             line.resizeTextForBestFit=true;line.resizeTextMinSize=14;line.resizeTextMaxSize=size;
         }
+        readonly Button[] draftButtons=new Button[4];
+        public bool ClickDraft(int index)
+        {
+            if(index<0 || index>=draftButtons.Length) return false;
+            var button=draftButtons[index];
+            if(!button || !button.isActiveAndEnabled || !button.interactable) return false;
+            button.onClick.Invoke();
+            return true;
+        }
         void Draft(RemixGame game)
         {
             var s=game.Link.State;
@@ -51,9 +60,10 @@ namespace Ac.Remix
                 float w=opening?350:438;
                 float x=(i-(count-1)*.5f)*(w+26);
                 var card=Rect(page,"Build "+i,x,20,w,480);
-                var face=ActionButton(card,"",0,0,w,480,C(0x263353),()=>{
+                draftButtons[i]=ActionButton(card,"",0,0,w,480,C(0x263353),()=>{
                     if(game.Link.Me.Choice<0) game.Press(Op.Pick,pick);
-                }).transform;
+                });
+                var face=draftButtons[i].transform;
                 Panel(face,3,-158,w-3,159,Alpha(accent,.19f),9,.23f);
                 Panel(face,6,-236,w,7,accent,3);
                 Mark(face,Icon.Spark,0,-152,173,Alpha(accent,.12f));
@@ -95,9 +105,17 @@ namespace Ac.Remix
                 chosen[i]=Panel(face,0,229,w-14,8,accent,5);
             }
             if(opening) {
-                Label(page,"主系累计 1 / 3 / 5 张卡可进阶，首个集齐 2 张卡的其他流派解锁副系能力。",0,322,21,Paper,1470);
-                Label(page,me.Role==2?"宿三的弹反反击、第三段斩击和重锤中心命中也能触发猎杀本能。":
-                    s.Mode>Mode.Tour && s.Mode!=Mode.Endless?"本场完成一半目标时，自动激活主系第一档强化。":"选择后可在战斗界面左下角查看能力状态。",0,373,19,Sub,1470);
+                bool brief=s.Mode>Mode.Tour && s.Mode!=Mode.Endless;
+                string rules=brief?"本场目标完成一半时，主系自动进阶一次。":
+                    "主系集齐 1 / 3 / 5 张卡可进阶，首个集齐 2 张卡的其他流派解锁副系能力。";
+                Label(page,rules,0,303,20,Paper,1470);
+                var skill=Data.Skills[me.Role];
+                string bonus=skill[2]+"  +"+Data.StyleBonus+" 能量  ·  每 "+Data.StyleTicks/Data.Hz+" 秒一次";
+                Color color=C(Accents[me.Role]);
+                Panel(page,0,365,1250,61,Alpha(color,.11f),11);
+                Mark(page,SkillMarks[me.Role],-572,365,40,color);
+                Label(page,game.Key(Bind.Rage)+"   "+skill[0],-407,365,22,color,264,TextAnchor.MiddleLeft);
+                Label(page,"每秒回复 "+Data.EnergyPerSecond+" 能量    /    "+bonus,117,365,19,Paper,950);
             } else {
                 int owned=Career.Count((int)me.Cards);
                 string held="";

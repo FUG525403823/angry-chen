@@ -38,6 +38,8 @@ namespace Ac.Remix
             proofStart=Clock;
             SetupPartyProof();
             reviewStrikes=Arg("-proofStrikes")=="1";
+            reviewSkill=Arg("-proofSkill")=="1";
+            preferTactic=Arg("-proofTactic")=="1";
             if(int.TryParse(Arg("-proofSchool"),out int school) && school>=0 && school<4) {
                 proofSchool=school;
                 if(!audioRig.CheckImpactClips()) { Debug.LogError("[proof] impact clips"); Application.Quit(4); }
@@ -370,8 +372,10 @@ namespace Ac.Remix
             {
                 bool opening=s.Phase==Phase.Opening;
                 Capture(opening?"opening":"draft-"+s.Stage);
-                if(s.Elapsed>56 && session.Me.Choice<0)
-                    Press(Op.Pick,opening?(partyProof?session.Slot:proofSchool>=0?proofSchool:Data.Recommended[session.Me.Role]):0);
+                if(s.Elapsed>56 && session.Me.Choice<0) {
+                    if(!opening && s.Mode==Mode.Endless && !partyProof) TestDraft(s);
+                    else Press(Op.Pick,opening?(partyProof?session.Slot:proofSchool>=0?proofSchool:Data.Recommended[session.Me.Role]):0);
+                }
                 return;
             }
             if (page==Page.End)
@@ -392,6 +396,8 @@ namespace Ac.Remix
                 return;
             }
             if (page!=Page.Battle) return;
+            if(reviewSkill) { ReviewSkill(s);return; }
+            if(s.Mode==Mode.Endless && !partyProof) CheckDraft(s);
             if(s.Mode==Mode.Challenge) ObserveChallenge(s);
             if(s.Mode==Mode.Challenge && Arg("-proofSignature")=="1") { StudyCast(s);return; }
             if(Arg("-proofPause")=="1" && s.Elapsed>134 && captured.Add("freeze")) {
@@ -704,8 +710,9 @@ namespace Ac.Remix
                 if(Clock<nextAction) return;
                 nextAction=Clock+.065f;
                 if(p.Hp<70 && p.ToolLock==0) Press(Op.Tool);
-                if(p.Rage==100) Press(Op.Rage);
-                if(aim && gap<=p.Equipped.Range && p.Cooldown<=2) Press(Op.Fire);
+                if(CanUseSkill(p)) Press(Op.Rage);
+                float reach=reviewSkill && p.Gun==2?1.5f:reviewSkill && p.Fury>0?Data.SlashMeters:p.Equipped.Range;
+                if(aim && gap<=reach && p.Cooldown<=2) Press(Op.Fire);
                 return;
             }
             if(aim && p.Automatic) pose.Held|=Held.Automatic;
@@ -713,9 +720,15 @@ namespace Ac.Remix
             if (Clock<nextAction) return;
             nextAction=Clock+.12f;
             if(p.Hp<72 && p.ToolLock==0) Press(Op.Tool);
-            if(p.Rage==100) Press(Op.Rage);
+            if(CanUseSkill(p)) Press(Op.Rage);
             if(p.DashLock==0 && victim.Intent==Intent.Windup && victim.Timer<13) Press(Op.Dash);
             int preferred=p.Ammo[1]+p.Reserve[1]>0?1:p.Ammo[2]+p.Reserve[2]>0?2:0;
+            if(reviewSkill && p.Role==0 && p.Hits>0) {
+                if(p.Gun==1 && (session.State.StyleLock==0 || p.Fury>0) && p.Shots!=relayShot) {
+                    relayShot=p.Shots;preferred=2;
+                } else if(p.Gun==2 && p.Shots==relayShot && p.Ammo[2]>0) preferred=2;
+                else if(p.Gun==2) relayShot=p.Shots;
+            }
             if(p.Gun!=preferred) {Press(Op.Switch,preferred);return;}
             if(!p.Automatic && aim && p.Cooldown<=4 && p.Ammo[p.Gun]>0) Press(Op.Fire);
             if(p.Ammo[p.Gun]==0 && p.Reload==0) Press(Op.Reload);

@@ -135,7 +135,7 @@ namespace Ac.Remix
             reloadIcon=Mark(page,Icon.Reload,525,359,39,Sun);
             float shift=p.Kit.Gadget==0?0:-41;
             dash=new Ability(page,Icon.Dash,shift-87,Aqua,55);
-            rage=new Ability(page,Icon.Rage,shift,Sun,72);
+            SkillHud(g,p,shift);
             tool=new Ability(page,p.Tool==0?Icon.Med:p.Tool==1?Icon.Snow:Icon.Crate,shift+87,Aqua,55);
             gadget=null;
             if(p.Kit.Gadget!=0) {
@@ -267,8 +267,7 @@ namespace Ac.Remix
             hpBar.Set((float)p.Hp/p.MaxHp,Mathf.Clamp(Mathf.RoundToInt(p.MaxHp/10f),5,16));
             shieldRoot.SetActive(p.Shield>0);
             if(p.Shield>0) shields.text=p.Shield.ToString();
-            float furySecs=((p.Cards & (1u<<5))!=0?11:8)+(p.Tactic==3?2:0);
-            rage.Set(p.Fury>0?p.Fury/(Data.Hz*furySecs):p.Rage*.01f,p.Fury,p.Fury>0);
+            RefreshSkill(s,p);
             int moveLock=Math.Max(p.Bound,p.DashLock);
             dash.Set(p.Bound>0?0:1-moveLock/(float)Math.Max(1,p.DashCooldown),moveLock);
             float maxTool=Data.Hz*(p.Contract==5?27:18)*((p.Relics&32)!=0?.75f:1f);

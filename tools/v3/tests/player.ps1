@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Bosses','Challenge','Signature','Inspect','Arsenal','Strikes','Volley','Powers','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
+    [ValidateSet('Bosses','Challenge','Signature','Inspect','Arsenal','Strikes','Volley','Powers','Skills','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,14)][int]$Boss=12,
     [ValidateRange(0,3)][int]$Role=0,
@@ -15,6 +15,7 @@ param(
     [ValidateRange(1,99)][int]$Waves=1,
     [string]$Career='',
     [switch]$RecoverBackup,
+    [switch]$PreferTactic,
     [switch]$ReleaseCheck,
     [switch]$Silent
 )
@@ -69,6 +70,10 @@ $extra=switch($Case) {
         if($Role -eq 2){ throw 'Volley requires a role with an automatic weapon' }
         $expected=@('loaded','volley','half','low','empty','refilled')
         @('-proofMode','2','-proofVolley','1')
+    }
+    'Skills' {
+        $expected=@('opening','energy','style','ready','skill','skill-late','follow')
+        @('-proofMode','2','-proofSkill','1')
     }
     'Powers' {
         $expected=@('opening','core','utility','incoming')
@@ -152,6 +157,10 @@ $width,$height=if($Case -in 'Clip','Inspect'){1280,720}elseif($Case -eq 'Display
 $options=@('-screen-fullscreen','0','-screen-width',$width,'-screen-height',$height,'-force-d3d11',
     '-logFile',('"'+$log+'"'),'-remixProof',('"'+$target+'"'),'-proofMap',$Map,
     '-proofDifficulty',$Difficulty) + @($extra)
+if($PreferTactic){
+    if($Case -ne 'Endless' -or $Waves -lt 7){throw 'Use -PreferTactic with Endless and at least 7 waves'}
+    $options+=@('-proofTactic','1')
+}
 if($ReleaseCheck){
     if($Case -ne 'Menus'){throw '-ReleaseCheck requires -Case Menus'}
     $options+=@('-proofCheck','1')
@@ -220,6 +229,13 @@ try {
     }
     if($Case -eq 'Showroom' -and @($lines -match 'bench action, drag, zoom and reset gun=').Count -ne 3) {
         throw 'Incomplete weapon controls'
+    }
+    if($Case -eq 'Skills' -and !($lines -match "skill verified role=$Role pulses=")){throw 'Missing skill expiry'}
+    if($Case -eq 'Endless'){
+        for($i=2;$i -le $Waves+1;$i++){
+            if(!($lines -match "draft verified wave=$i ")){throw "Missing draft $i"}
+        }
+        if($PreferTactic -and !($lines -match 'draft verified wave=8 cards=6 tactic=[0-5]$')){throw 'Missing single wave tactic'}
     }
     if($Case -eq 'Signature' -and !($lines -match "signature complete id=$Boss ")) {throw 'Missing cast'}
     if($Case -eq 'Challenge') {
