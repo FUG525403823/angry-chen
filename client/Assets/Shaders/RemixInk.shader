@@ -47,6 +47,7 @@ Shader "Ac/RemixInk"
                 half3 normalWS : TEXCOORD1;
                 half4 color : COLOR;
                 half fogFactor : TEXCOORD2;
+                float3 local : TEXCOORD4;
                 #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
                     float4 screenShadowCoord : TEXCOORD3;
                 #endif
@@ -63,6 +64,7 @@ Shader "Ac/RemixInk"
                 output.positionCS = position.positionCS;
                 output.positionWS = position.positionWS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.local = input.positionOS.xyz;
                 output.color = input.color;
                 output.fogFactor = ComputeFogFactor(position.positionCS.z);
                 #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
@@ -75,6 +77,8 @@ Shader "Ac/RemixInk"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 CloseCoverage(input.positionCS.xy, _BaseColor.a);
+                half3 albedo=input.color.rgb*_BaseColor.rgb;
+                if(input.color.a<.01) return half4(MixFog(albedo,input.fogFactor),1);
                 half3 normalWS = NormalizeNormalPerPixel(input.normalWS);
                 #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
                     float4 shadowCoord = input.screenShadowCoord;
@@ -82,17 +86,57 @@ Shader "Ac/RemixInk"
                     float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 #endif
                 Light mainLight = GetMainLight(shadowCoord, input.positionWS, half4(1, 1, 1, 1));
-                half diffuse = saturate(dot(normalWS, mainLight.direction));
-                half sun = mainLight.shadowAttenuation * mainLight.distanceAttenuation;
-                half band = smoothstep(.08, .20, diffuse) * .23 + smoothstep(.55,.85,diffuse) * .12;
-                half3 lighting = max(half3(.28,.28,.34), SampleSH(normalWS)) +
-                    mainLight.color * (.06 + band) * sun;
-                half3 albedo = input.color.rgb * _BaseColor.rgb;
-                half3 eye = GetWorldSpaceNormalizeViewDir(input.positionWS);
-                half rim = pow(saturate(1-dot(normalWS, eye)), 4) * saturate(normalWS.y + .45);
-                half3 lit = albedo * lighting + rim * .12 * mainLight.color;
-                lit += FlashLighting(input.positionWS,normalWS,albedo,0);
-                half3 col = lerp(albedo, lit, input.color.a);
+                half3 n=normalWS;
+                half3 eye=GetWorldSpaceNormalizeViewDir(input.positionWS);
+                half ndl=dot(n,mainLight.direction);
+                half sun=mainLight.shadowAttenuation*mainLight.distanceAttenuation;
+                half hemi=saturate(n.y*.53+.47);
+                half band=smoothstep(-.16,.27,ndl)*.155+smoothstep(.38,.9,ndl)*.108;
+                half3 key=mainLight.color*sun;
+                half3 floorTint=lerp(half3(.77,.76,.87),half3(1.02,1.025,1.05),hemi);
+                half3 lighting=max(half3(.31,.31,.38),SampleSH(n))*floorTint+
+                    key*(.037+.128*saturate(ndl+.04)+band);
+                half grazing=saturate(1-dot(n,eye));
+                half rim=grazing*grazing*grazing*saturate(n.y+.56);
+                half code=round(input.color.a*255);
+                bool fur=code==212, metal=code==173, cloth=code==145, glaze=code==104, skin=code==84;
+                half3 viewN=mul((float3x3)UNITY_MATRIX_V,n);
+                half3 lit=albedo*lighting;
+                half3 stud=half3(.64,.81,1)*saturate(viewN.y*.81-viewN.x*.45+.24);
+                lit+=rim*(mainLight.color*.071+.062*stud);
+                // Grazing fibres and grazing metals catch different colours.
+                // Object-space detail follows a moving or recoiling puppet.
+                if(fur || cloth) {
+                    float3 p=input.local*(fur?73:165);
+                    half visible=1-smoothstep(.47,2.72,length(fwidth(p)));
+                    half fleece=sin(p.x+sin(p.z))*cos(p.y-sin(p.z*1.94));
+                    half weave=sin(p.y+p.x+p.z)*cos(p.y-p.x-p.z);
+                    lit+=albedo*visible*(fur?fleece*.036:weave*.069);
+                    lit+=albedo*half3(1,.89,.76)*(fur?.185:.074)*grazing*grazing;
+                    lit+=stud*rim*(fur?.072:.037);
+                }
+                if(metal || glaze) {
+                    half3 refl=mul((float3x3)UNITY_MATRIX_V,reflect(-eye,n));
+                    half sky=smoothstep(.02,.57,refl.y);
+                    half strip=1-smoothstep(.012,.13,abs(refl.y-refl.x*.19-.37));
+                    half3 reflected=lerp(half3(.082,.061,.083),half3(.57,.73,.95),sky);
+                    half light=pow(saturate(dot(refl,half3(-.501,.652,.568))),glaze?58:28);
+                    half kick=pow(saturate(dot(refl,half3(.814,-.238,.53))),20);
+                    lit*=metal?.91:.976;
+                    lit+=reflected*(metal?.231:.065)*(.52+.48*albedo);
+                    lit+=half3(.88,.95,1)*(strip*(metal?.14:.045)+light*(metal?.52:.34));
+                    lit+=half3(.99,.73,.39)*kick*(metal?.36:.079)+stud*rim*(metal?.30:.155);
+                    // Keep edges visible on a sunlit silver or gold plate.
+                    half3 peak=max(lit-.81,0);
+                    lit=min(lit,.81)+peak/(1+peak*4.1);
+                }
+                if(skin) {
+                    half warmth=smoothstep(-.64,.09,ndl)*(1-smoothstep(.13,.75,ndl));
+                    lit+=half3(.118,.039,.013)*warmth*albedo+
+                        half3(1,.76,.62)*.107*pow(saturate(dot(viewN,half3(-.41,.63,.655))),23);
+                }
+                lit+=FlashLighting(input.positionWS,n,albedo,metal?1:0);
+                half3 col=lit;
                 return half4(MixFog(col, input.fogFactor), 1);
             }
             ENDHLSL

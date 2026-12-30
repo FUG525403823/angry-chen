@@ -18,6 +18,46 @@ namespace Ac.Remix
         readonly int[] indices;
         static Material light;
 
+        static Material Light {
+            get {
+                if(!light) {
+                    var shader=Resources.Load<Shader>("RemixFlare");
+                    if(shader && shader.isSupported) light=new Material(shader) {name="Combat light"};
+                    else Debug.LogError("Combat light shader unavailable");
+                }
+                return light;
+            }
+        }
+
+        // Shared, feathered contact patches stay on the ground through the
+        // walk cycle and soften against both grass and bright arena floors.
+        public static Transform Contact(Transform root,string name,float width,float length)
+        {
+            Mesh patch=Cached(name,a=>{
+                V x=V.right*width,z=V.forward*length;
+                a.Quad(-x-z,x-z,x+z,-x+z,V.up,0x130e2a);
+                x*=.66f;z*=.68f;
+                a.Quad(-x-z,x-z,x+z,-x+z,V.up,0x110f24);
+            });
+            if(!patch.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0)) {
+                var coords=new List<Vector4>(8);
+                var colors=patch.colors32;
+                var vertices=patch.vertices;
+                for(int i=0;i<8;i++) {
+                    var point=vertices[i];
+                    coords.Add(new Vector4(Mathf.Sign(point.x),Mathf.Sign(point.z),(float)Shape.Haze,0));
+                    colors[i].a=i<4?(byte)101:(byte)72;
+                }
+                patch.SetUVs(0,coords);
+                patch.colors32=colors;
+            }
+            var at=Put(root,patch,V.up*.024f,false);
+            var mr=at.GetComponent<MeshRenderer>();
+            mr.sharedMaterial=Light;
+            mr.sortingOrder=-100;
+            return at;
+        }
+
         public FlareBatch(Transform parent,string name,int limit,int order=-10)
         {
             int capacity=4*limit;
@@ -33,12 +73,7 @@ namespace Ac.Remix
             mesh=new Mesh {name=name};
             mesh.MarkDynamic();
             renderer=Put(parent,mesh,default,false).GetComponent<MeshRenderer>();
-            if(!light) {
-                var shader=Resources.Load<Shader>("RemixFlare");
-                if(shader && shader.isSupported) light=new Material(shader) {name="Combat light"};
-                else Debug.LogError("Combat light shader unavailable");
-            }
-            renderer.sharedMaterial=light;
+            renderer.sharedMaterial=Light;
             renderer.sortingOrder=order;
             Hide();
         }

@@ -30,7 +30,7 @@ namespace Ac.Remix
         public static Mesh Armor(int suit,int piece) => Cached("Uniform joint "+suit+"-"+piece,a=>{
             float r=piece==0?.149f:.121f;
             float end=piece==1?.081f:piece==2?.1f:.118f;
-            a.Tube(V.zero,V.forward,r,end,Fabric[suit],12);
+            a.Tube(V.zero,V.forward,r,end,Art.Fabric(Fabric[suit]),14);
             a.Round(V.zero,r,piece==0?Trim[suit]:Seal,10);
             int segments=suit==2?3:1;
             for(int j=0;j<segments;j++) {
@@ -50,7 +50,7 @@ namespace Ac.Remix
 
         public static Mesh Jacket(int suit,int role) => Cached("Uniform "+suit+"-"+role,a=>{
             float width=role==1?.65f:.55f;
-            int cloth=Fabric[suit], trim=Trim[suit], light=Lit(Light[suit]);
+            int cloth=Art.Fabric(Fabric[suit]), trim=Metallic(Trim[suit]), light=Lit(Light[suit]);
             a.Box(V.zero,At(width,.594f,.436f),cloth,.086f);
             a.Tube(V.up*.204f,V.up*.318f,width*.59f,width*.53f,suit==1?Cream:Seal,16);
             a.Box(At(0,-.236f,0),At(width+.041f,.101f,.478f),Seal,.021f);
@@ -186,7 +186,7 @@ namespace Ac.Remix
 
         public static Mesh Headpiece(int suit,int role) => Cached("Headpiece "+suit+"-"+role,a=>{
             float w=role==1?.412f:role==0?.385f:.342f;
-            int cloth=Fabric[suit], trim=Trim[suit], light=Lit(Light[suit]);
+            int cloth=Art.Fabric(Fabric[suit]), trim=Metallic(Trim[suit]), light=Lit(Light[suit]);
             if(suit==4) {
                 a.Tube(V.up*.191f,V.up*.265f,w+.05f,w+.029f,cloth,18);
                 a.Beam(At(-.336f,.208f,.357f),At(.336f,.208f,.357f),.089f,.126f,cloth,.017f);

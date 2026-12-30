@@ -18,8 +18,9 @@ namespace Ac.Remix
             readonly Transform[] shutters=new Transform[2],jets=new Transform[2];
             readonly V[] anchor=new V[4];
             readonly V face;
-            const int Brass=0xe58c25,Cherry=0xda2941,Blue=0x315379,Cyan=0x3cdeff,
-                      Pink=0xff4688,Violet=0x5a369a,Coal=0x30243b,Ember=0xff490b,Alloy=0x97abc8;
+            const int Cyan=0x3cdeff,Pink=0xff4688,Violet=0x5a369a,Coal=0x30243b,Ember=0xff490b;
+            static readonly int Brass=Metallic(0xe58c25),Alloy=Metallic(0x97abc8),
+                Cherry=Lacquer(0xda2941),Blue=Lacquer(0x315379);
             Mesh Part(string name,System.Action<Art> draw) => Cached("Boss "+map+" / "+name,draw);
             public BossRig(Transform parent,int id)
             {

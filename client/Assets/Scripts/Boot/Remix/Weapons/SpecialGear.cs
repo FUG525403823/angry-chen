@@ -63,7 +63,7 @@ namespace Ac.Remix
             Lathe(7,end-70,end-20,27,27,Dark);
             for(int i=0;i<3;i++) Rib(26,7,end-55+i*11,5,26,5,Void,6);
             Lathe(7,end-26,end-16,28,28,mod==1?Heat:paint);
-            a.Barrel(P(0,7,end-16),.026f,.012f,.016f,C(Edge),C(Void));
+            a.Barrel(P(0,7,end-16),.026f,.012f,.016f,C(Edge),C(Void),24);
             if(heavy) {
                 Box(0,38,30,90,9,193,Void,3);
                 for(int i=-1;i<=1;i++) {
@@ -140,7 +140,7 @@ namespace Ac.Remix
                     Lathe(9,354,364,26,26,Brass,x);
                     Lathe(9,124,130,24,24,Steel,x);
                     Lathe(9,123,124,21,21,Void,x);
-                    a.Barrel(P(x,9,363),.025f,.017f,.016f,C(Edge),C(Void));
+                    a.Barrel(P(x,9,363),.025f,.017f,.016f,C(Edge),C(Void),24);
                 }
                 Box(0,40,321,12,16,15,Heat,2);
                 Box(0,-27,146,69,21,44,Steel,3);

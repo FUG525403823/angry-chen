@@ -12,20 +12,18 @@ namespace Ac.Remix
             {
                 for(int i=0;i<14;i++) {
                     var v=Radius(i*360/14f,1);
-                    a.Ball(At(v.x*x,y+(i%2)*.027f,v.z*z),At(r,r*1.1f,r),color,7,5);
+                    a.Ball(At(v.x*x,y+(i%2)*.027f,v.z*z),At(r,r*1.1f,r),Woolly(color),10,6);
                 }
             }
             static void Band(Art a,V center,float r,float thickness,int color,int n=24)
             {
-                for(int i=0;i<n;i++)
-                    a.Beam(center+Radius(i*360f/n,r),center+Radius((i+1)*360f/n,r),
-                        thickness,thickness,color);
+                a.Sweep(n*2,8,t=>center+Radius(t*360,r),t=>thickness*.57f,k=>C(color),true);
             }
             void Torso(Art a)
             {
                 switch(map) {
                     case 0: // broad, layered leather breastplate and a high saddle
-                        a.Ball(V.zero,At(.73f,.58f,.91f),Cream,14,8);
+                        a.Ball(V.zero,At(.73f,.58f,.91f),Woolly(Cream),18,11);
                         FleeceRim(a,.59f,.71f,.09f,.23f,Cream);
                         a.Ball(At(0,-.13f,.33f),At(.78f,.54f,.55f),0x832b27,14,8);
                         for(int i=0;i<3;i++) {
@@ -46,12 +44,12 @@ namespace Ac.Remix
                         a.Round(At(0,.09f,-.99f),.218f,Cream);
                         break;
                     case 1: // upright ringmaster with a folded, scalloped cape
-                        a.Ball(V.zero,At(.47f,.75f,.52f),Violet,13,9);
+                        a.Ball(V.zero,At(.47f,.75f,.52f),Fabric(Violet),16,10);
                         a.Ball(At(0,.02f,.204f),At(.396f,.61f,.37f),Cream);
                         a.Tube(At(0,-.61f,0),At(0,.19f,0),.69f,.39f,Pink,14);
                         for(int i=0;i<18;i++) {
                             var u=Radius(i*20,.83f);var v=Radius(i*20+20,.83f);
-                            int c=i%2==0?Violet:Cherry;
+                            int c=Fabric(i%2==0?Violet:Cherry);
                             var collar=At(0,.38f,0);
                             a.Quad(collar+u*.51f,collar+v*.51f,v+V.up*.11f,u+V.up*.11f,u+V.up,c);
                             a.Ball(u+V.up*.115f,At(.155f,.14f,.16f),i%2==0?Cream:Gold,7,5);
@@ -88,7 +86,7 @@ namespace Ac.Remix
                         a.Tube(At(0,.34f,-.68f),At(.04f,1.36f,-.95f),.39f,.059f,Coal,6);
                         break;
                     case 3: // low cargo chassis, a loaded wire basket and overhanging belly
-                        a.Ball(At(0,.05f,.12f),At(.85f,.61f,.76f),Cream,14,8);
+                        a.Ball(At(0,.05f,.12f),At(.85f,.61f,.76f),Woolly(Cream),18,11);
                         FleeceRim(a,.62f,.56f,.21f,.25f,Cream);
                         a.Box(At(0,-.42f,-.025f),At(1.65f,.26f,1.9f),Blue,.084f);
                         a.Box(At(0,-.29f,.02f),At(1.68f,.13f,1.89f),Cherry,.054f);
@@ -108,8 +106,8 @@ namespace Ac.Remix
                         for(int i=-3;i<=3;i++) a.Beam(At(.18f*i,-.24f,-.97f),At(.21f*i,.98f,-1.17f),.033f,.027f,Alloy);
                         break;
                     case 4:
-                        a.Round(V.zero,.766f,0x242650,20);
-                        a.Ball(V.up*.018f,At(.742f,.774f,.742f),0x5750b4,20,12);
+                        a.Round(V.zero,.766f,Lacquer(0x242650),28);
+                        a.Ball(V.up*.018f,At(.742f,.774f,.742f),Metallic(0x5750b4),28,16);
                         for(int i=-2;i<=2;i++) {
                             float y=i*.224f, r=Mathf.Sqrt(.612f-y*y);
                             Band(a,V.up*y,r,.046f,i==0?Lit(Pink):Alloy);
@@ -144,10 +142,7 @@ namespace Ac.Remix
                     return;
                 }
                 if(map==4) {
-                    for(int i=0;i<36;i++) {
-                        V Coil(float t) => Radius(t*40,.113f)+V.down*(t*.0134f);
-                        a.Beam(Coil(i),Coil(i+1),.047f,.047f,i%9<3?Lit(Cyan):Alloy);
-                    }
+                    a.Sweep(72,8,t=>Radius(t*1440,.113f)+V.down*(t*.4824f),t=>.026f,k=>C(k%18<6?Lit(Cyan):Alloy));
                     a.Tube(V.down*.442f,V.down*.55f,.195f,.224f,Violet,10);
                     a.Tube(V.down*.53f,V.down*.57f,.224f,.22f,Lit(Pink),10);
                     return;
@@ -165,6 +160,8 @@ namespace Ac.Remix
                 a.Box(end+V.forward*.039f,At(2.17f*r,.188f,2.51f*r),dark,.047f);
                 a.Box(end+At(0,.085f,.021f),At(2.25f*r,.067f,2.56f*r),accent,.022f);
                 if(bulky) a.Box(end+At(0,-.026f,r*1.23f),At(.032f,.134f,.16f),Coal);
+                for(int j=-1;j<=1;j+=2)
+                    a.Round(end+At(j*r*.648f,.087f,r*1.275f),.021f,bulky?Brass:Alloy);
             }
             static void Caster(Art a)
             {

@@ -24,8 +24,8 @@ namespace Ac.Remix
         // Used by piglets and kings, with different brows and separate regalia.
         public static void Face(Art a,int n,bool king)
         {
-            int skin=Flesh[n],metal=Metal[n],edge=Edge[n],dark=Dark[n];
-            a.Ball(V.zero,At(.525f,.45f,.491f),skin,14,9);
+            int skin=SkinTone(Flesh[n]),metal=Metallic(Metal[n]),edge=Metallic(Edge[n]),dark=Lacquer(Dark[n]);
+            a.Ball(V.zero,At(.525f,.45f,.491f),skin,22,13);
             a.Ball(At(0,-.122f,.287f),At(.462f,.287f,.227f),0xffb290,12,7);
             a.Ball(At(0,-.193f,.416f),At(.233f,.12f,.109f),0x65213a);
             a.Ball(At(0,-.246f,.467f),At(.146f,.054f,.064f),0xff577c);
@@ -40,25 +40,26 @@ namespace Ac.Remix
                 var root=At(j*.286f,-.252f,.37f);
                 var bend=root+At(j*.122f,.074f,.143f);
                 var end=bend+At(j*.052f,king?.214f:n==0?.23f:.146f,-.027f);
-                a.Tube(root,bend,.087f,.057f,Cream,8);
-                a.Tube(bend,end,.058f,.006f,king?edge:Cream,8);
-                a.Ball(At(j*.225f,.074f,.383f),At(.151f,.151f,.099f),Ink,10,6);
-                a.Ball(At(j*.215f,.068f,.404f),At(.129f,.122f,.096f),Lit(Cream),9,6);
-                a.Ball(At(j*.185f,.048f,.49f),At(.069f,.083f,.025f),king?Lit(Red):Ink);
-                a.Round(At(j*.175f-.019f,.076f,.515f),.019f,Lit(0xffffff),6);
+                var control=bend+(bend-(root+end)*.5f)*.68f;
+                a.Sweep(14,12,t=>V.Lerp(V.Lerp(root,control,t),V.Lerp(control,end,t),t),
+                    t=>.005f+.085f*(1-t*t*.52f-t*.48f),
+                    k=>C(k<2?dark:k==2?edge:king && k>10?edge:0xffefd1));
                 a.Box(At(j*.205f,.184f,.417f),At(.4f,.097f,.146f),Ink,.023f,0,0,j*(king?27:21));
             }
             // Raised disk and bevel around the muzzle, oval nostrils.
-            a.Ball(At(0,-.097f,.503f),At(.288f,.191f,.16f),0xc64859,14,8);
-            a.Ball(At(0,-.086f,.553f),At(.27f,.176f,.146f),0xff8992,14,8);
+            a.Ball(At(0,-.097f,.503f),At(.288f,.191f,.16f),SkinTone(0xc64859),22,12);
+            a.Ball(At(0,-.086f,.553f),At(.27f,.176f,.146f),SkinTone(0xff8992),22,12);
             for(int j=-1;j<=1;j+=2) {
-                a.Ball(At(j*.103f,-.09f,.683f),At(.052f,.081f,.025f),0x681e3e,8,5,-j*12);
+                a.Ball(At(j*.103f,-.09f,.683f),At(.052f,.081f,.025f),0x681e3e,12,7,-j*12);
                 a.Ball(At(j*.092f,-.071f,.695f),At(.031f,.05f,.02f),Ink,7,5);
             }
             if(n==2 || king) {
-                for(int i=0;i<10;i++) {
-                    V Link(int k) {float ang=k*Mathf.PI/5; return At(.12f*Mathf.Cos(ang),-.26f+.12f*Mathf.Sin(ang),.667f);}
-                    a.Tube(Link(i),Link(i+1),.029f,.029f,i<6?Gold:Lit(0xffdc64),6);
+                a.Sweep(36,10,t=>At(.12f*Mathf.Cos(t*2*Mathf.PI),-.26f+.12f*Mathf.Sin(t*2*Mathf.PI),.667f),
+                    t=>.028f,k=>C(Metallic(k>20 && k<29?0xffda63:Gold)),true);
+                for(int j=-1;j<=1;j+=2) {
+                    var mount=At(j*.085f,-.174f,.667f);
+                    a.Round(mount,.041f,Metallic(0xbb6e28),12);
+                    a.Round(mount+V.forward*.02f,.026f,Metallic(0xffe598),10);
                 }
             }
             if(king) return;
@@ -83,11 +84,22 @@ namespace Ac.Remix
             if(n==5) a.Tube(At(0,.37f,.186f),At(0,.83f,.473f),.148f,.009f,edge);
         }
 
+        public static void Eyes(Art a,bool king)
+        {
+            for(int j=-1;j<=1;j+=2) {
+                a.Ball(At(j*.225f,.074f,.383f),At(.151f,.151f,.099f),Ink,10,6);
+                a.Ball(At(j*.215f,.068f,.404f),At(.129f,.122f,.096f),Lit(Cream),9,6);
+                a.Ball(At(j*.185f,.048f,.49f),At(.069f,.083f,.025f),king?Lit(Red):Lacquer(Ink),12,7);
+                if(king) a.Ball(At(j*.181f,.048f,.511f),At(.024f,.052f,.012f),Lacquer(Ink));
+                a.Round(At(j*.175f-.019f,.076f,.515f),.019f,Lit(0xffffff),6);
+            }
+        }
+
         public static void Torso(Art a,int n)
         {
-            int metal=Metal[n], edge=Edge[n], dark=Dark[n];
+            int metal=Metallic(Metal[n]), edge=Metallic(Edge[n]), dark=Lacquer(Dark[n]);
             float breadth=n==1?.479f:n==3?.658f:.555f;
-            a.Ball(V.zero,At(breadth,.5f,.76f),Flesh[n],12,7);
+            a.Ball(V.zero,At(breadth,.5f,.76f),SkinTone(Flesh[n]),12,7);
             a.Ball(At(0,-.196f,.004f),At(breadth*.85f,.355f,.681f),0xffb589,11,6);
             a.Ball(At(0,.136f,-.088f),At(breadth+.024f,.433f,.68f),dark,12,6);
             a.Ball(At(0,.187f,-.109f),At(breadth+.02f,.412f,.659f),metal,12,6);
@@ -95,11 +107,12 @@ namespace Ac.Remix
                 a.Box(At(j*breadth*.91f,.099f,-.133f),At(.084f,.355f,.16f),dark,.032f,0,0,-j*6);
                 a.Round(At(j*breadth,.058f,-.152f),.061f,edge);
             }
-            V Tail(int i) {
+            V Tail(float i) {
                 float t=i*.55f+.96f;
                 return At(.114f*Mathf.Sin(t),.139f-.117f*Mathf.Cos(t),-.707f-i*.019f);
             }
-            for(int i=0;i<15;i++) a.Tube(Tail(i),Tail(i+1),.04f,.038f,0xff8293,6);
+            a.Sweep(28,8,t=>Tail(t*15),t=>.044f-.023f*t*t,k=>C(SkinTone(0xff8293)));
+            a.Round(Tail(15),.021f,SkinTone(0xff8293));
             if(n==1) for(int j=-1;j<=1;j+=2) {
                 a.Tube(At(j*.436f,.184f,.12f),At(j*.682f,.411f,-.918f),.141f,0,edge,6);
                 a.Tube(At(j*.436f,.15f,.098f),At(j*.658f,.175f,-.725f),.105f,0,Lit(0x62f4ff),6);

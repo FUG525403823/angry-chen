@@ -10,30 +10,31 @@ namespace Ac.Remix
         {
             void Mask(Art a)
             {
-                Face(a,Breed.Boss,map==2?0x674052:map==5?Alloy:Cream);
+                Face(a,Breed.Boss,map==2?Woolly(0x674052):map==5?Alloy:Woolly(Cream));
                 for(int j=-1;j<=1;j+=2) {
                     var temple=At(.338f*j,.291f,.04f);
                     switch(map) {
                         case 0:
                             // A forward spiral reads as a ram even in a head-on silhouette.
-                            V Curl(int k) {
+                            V Curl(float k) {
                                 float theta=(-42+19*k)*Mathf.Deg2Rad,r=.54f-.0205f*k;
                                 return At(j*(.79f-r*Mathf.Cos(theta)),.115f+r*Mathf.Sin(theta),-.016f+.021f*k);
                             }
-                            for(int k=0;k<19;k++)
-                                a.Tube(Curl(k),Curl(k+1),.181f-.0074f*k,.175f-.0074f*k,
-                                    k%4==0?0xd9781b:k%2==1?Gold:0xffdb74,9);
+                            a.Sweep(57,14,t=>Curl(t*19),t=>(.181f-.14f*t)*(1+.034f*Mathf.Cos(38*Mathf.PI*t)),
+                                k=>C(Metallic(k%12<2?0xd9781b:k%3==0?0xffd665:Gold)));
                             a.Box(At(.35f*j,.27f,.2f),At(.24f,.32f,.35f),0xb02825,.058f,0,0,j*18);
                             break;
                         case 1:
                             for(int k=0;k<6;k++) {
                                 float d=(k*26-52)*Mathf.Deg2Rad;
                                 var p=At(j*.5f*Mathf.Cos(d),.17f+.54f*Mathf.Sin(d),.032f);
-                                a.Round(p,.23f,k%3==0?0xff4783:k%3==1?0x28c9c7:Gold,8);
+                                a.Round(p,.23f,Woolly(k%3==0?0xff4783:k%3==1?0x28c9c7:Gold),12);
                             }
                             a.Tube(temple,temple+At(.29f*j,.32f,0),.14f,.089f,Brass,8);
                             a.Tube(temple+At(.29f*j,.32f,0),temple+At(.48f*j,.22f,.17f),.097f,.014f,Gold,8);
                             a.Star(At(j*.4f,-.096f,.344f),.077f,Lit(Cyan));
+                            a.Round(temple+At(.48f*j,.22f,.17f),.072f,Metallic(Gold));
+                            a.Box(temple+At(.48f*j,.2f,.237f),At(.01f,.039f,.013f),Brown);
                             break;
                         case 2:
                             var bend=At(.88f*j,.54f,.09f);
@@ -42,17 +43,22 @@ namespace Ac.Remix
                             a.Tube(bend+V.up*.08f,At(j*1.02f,1.17f,-.25f),.209f,0,0x21182f,5);
                             a.Tube(At(.45f*j,.191f,.02f),At(1.09f*j,.03f,-.27f),.172f,0,Coal,5);
                             a.Box(At(j*.369f,-.17f,.26f),At(.179f,.41f,.32f),0x51314b,.042f,0,0,j*19);
+                            for(int k=-1;k<=1;k++) a.Box(At(j*(.369f-.028f*k),-.17f+.086f*k,.421f),
+                                At(.102f,.025f,.014f),Lit(k==0?Gold:Ember),.004f,0,0,j*29);
                             a.Tube(At(j*.19f,.3f,.17f),At(j*.32f,.7f,-.13f),.197f,.02f,Coal,5);
                             break;
                         case 3:
                             a.Tube(temple,At(.655f*j,.37f,.138f),.151f,.103f,Gold,9);
                             a.Tube(At(.655f*j,.37f,.138f),At(.78f*j,.22f,.13f),.103f,.027f,Brass,9);
-                            a.Ball(At(j*.35f,-.172f,.29f),At(.136f,.127f,.089f),0xff9374);
+                            a.Ball(At(j*.35f,-.172f,.29f),At(.136f,.127f,.089f),SkinTone(0xff9374));
+                            for(int k=-1;k<=1;k++) a.Box(At(j*(.35f+k*.045f),-.17f,.376f),
+                                At(.013f,.052f,.011f),0xd44234,.003f,0,0,-22);
                             break;
                         case 4:
                             a.Tube(temple,At(j*.68f,.46f,.01f),.16f,.12f,Violet);
                             a.Tube(At(j*.68f,.46f,.01f),At(j*.88f,.32f,.147f),.132f,.019f,Lit(Cyan));
-                            a.Round(At(j*.53f,.09f,.216f),.16f,Ink);
+                            a.Round(At(j*.53f,.09f,.216f),.16f,Metallic(Ink),16);
+                            a.Tube(At(j*.53f,.09f,.271f),At(j*.53f,.09f,.32f),.18f,.173f,Lit(Cyan),24);
                             a.Star(At(j*.53f,.09f,.388f),.13f,Lit(Pink));
                             break;
                         case 5:
@@ -60,13 +66,18 @@ namespace Ac.Remix
                             a.Beam(temple,At(.74f*j,.575f,-.14f),.145f,.151f,Alloy);
                             a.Beam(At(.74f*j,.575f,-.14f),At(j*.61f,.98f,-.49f),.107f,.1f,Cream);
                             a.Beam(At(.74f*j,.59f,-.091f),At(j*.69f,.77f,-.227f),.117f,.119f,Lit(Cyan));
-                            a.Tube(At(.56f*j,.21f,.02f),At(.56f*j,.21f,.24f),.117f,.107f,Steel);
+                            a.Tube(At(.56f*j,.21f,.02f),At(.56f*j,.21f,.24f),.117f,.107f,Metallic(Steel),16);
+                            a.Tube(At(.56f*j,.21f,.239f),At(.56f*j,.21f,.261f),.072f,.063f,Lit(Cyan),16);
                             break;
                     }
                 }
                 if(map==0) {
-                    a.Ball(At(0,.406f,.036f),At(.509f,.285f,.456f),Cherry,12,7);
-                    a.Box(At(0,.42f,.24f),At(.99f,.121f,.586f),Gold,.05f);
+                    a.Ball(At(0,.406f,.036f),At(.509f,.285f,.456f),Cherry,24,12);
+                    for(int k=-3;k<=3;k++) {
+                        if(k==0) continue;
+                        a.Round(At(k*.135f,.425f,.536f),.027f,Brass);
+                    }
+                    a.Box(At(0,.42f,.24f),At(.99f,.121f,.586f),Metallic(Gold),.05f);
                     a.Box(At(0,.565f,.04f),At(.155f,.334f,.7f),Brass,.061f);
                     a.Star(At(0,.494f,.548f),.172f,Lit(Gold));
                 } else if(map==1) {

@@ -9,9 +9,9 @@ namespace Ac.Remix
         sealed partial class BossRig
         {
             int AlloyId => map==6?1:map==7?2:map==8?5:map==9?4:map==10?6:3;
-            int Plate => Boar.Metal[AlloyId];
-            int Polish => Boar.Edge[AlloyId];
-            int Base => Boar.Dark[AlloyId];
+            int Plate => Metallic(Boar.Metal[AlloyId]);
+            int Polish => Metallic(Boar.Edge[AlloyId]);
+            int Base => Metallic(Boar.Dark[AlloyId]);
             int Core => Lit(map==6?0xb1ffff:map==7?0xff4d2f:map==8?0xff9c18:
                             map==9?0xf275ff:map==10?0x93ffe2:0x5df6ff);
             void Greave(Art a)
@@ -42,11 +42,15 @@ namespace Ac.Remix
                         var rivet=p+At(j*width*1.062f*size,.02f,0);
                         a.Round(rivet,.094f,Base);
                         a.Round(rivet+V.right*j*.049f,.068f,Polish);
+                        V axle=rivet+V.right*j*.107f;
+                        a.Tube(axle,axle+V.right*j*.017f,.036f,.036f,Base,6);
+                        a.Tube(axle+V.right*j*.015f,axle+V.right*j*.026f,.018f,.019f,Core,8);
                         a.Box(rivet+At(-j*.076f,.246f,0),At(.06f,.214f,.13f),Core,.018f,0,0,j*32);
                     }
                 }
+                SternPlate(a,depth);
                 if(map==7) {
-                    a.Ball(At(0,-.128f,.138f),At(.843f,.812f,.768f),Gold,14,9);
+                    a.Ball(At(0,-.128f,.138f),At(.843f,.812f,.768f),Metallic(Gold),20,12);
                     a.Ring(V.down*.355f,.798f,.075f,Base,30);
                     for(int k=0;k<16;k++) a.Round(Radius(k*22.5f,.815f)-V.up*.37f,.055f,Lit(Cream));
                 }
@@ -67,6 +71,26 @@ namespace Ac.Remix
                            .187f,.21f,Base,.029f);
                 }
             }
+            // The heraldic seal has a raised rim, distinct keeper screws
+            // and three louvres. Its bracket enters the last overlapping plate.
+            void SternPlate(Art a,float depth)
+            {
+                V p=At(0,.115f,-Mathf.Max(depth,.997f));
+                a.Tube(p+V.forward*.21f,p+V.back*.023f,.384f,.319f,Base,8);
+                a.Tube(p+V.back*.02f,p+V.back*.065f,.315f,.292f,Polish,8);
+                a.Tube(p+V.back*.063f,p+V.back*.079f,.255f,.25f,Base,8);
+                a.Tube(p+V.back*.077f,p+V.back*.087f,.196f,.19f,Plate,16);
+                a.Star(p+V.back*.09f,.158f,Core,map==7?5:map==9?6:4);
+                for(int i=0;i<4;i++) {
+                    var q=p+Quaternion.AngleAxis(i*90+45,V.forward)*V.up*.272f;
+                    a.Tube(q+V.back*.059f,q+V.back*.077f,.019f,.018f,Base,6);
+                }
+                a.Box(p+At(0,-.363f,.202f),At(.361f,.294f,.374f),Base,.055f,-21);
+                for(int k=0;k<3;k++)
+                    a.Box(p+At(0,-.349f-k*.066f,.047f*(k+1)),At(.456f-.061f*k,.043f,.196f),
+                        k==0?Polish:Base,.012f,-21);
+            }
+
             void KingMask(Art a)
             {
                 Boar.Face(a,AlloyId,true);
@@ -80,12 +104,14 @@ namespace Ac.Remix
                 }
                 a.Star(At(0,.367f,.443f),.126f,Core,4);
                 if(map==7) {
-                    a.Tube(V.up*.44f,V.up*.68f,.358f,.433f,Gold,12);
+                    a.Tube(V.up*.44f,V.up*.68f,.358f,.433f,Metallic(Gold),24);
                     a.Ring(V.up*.529f,.427f,.046f,Polish);
                     for(int k=0;k<8;k++) {
                         V q=Radius(k*45,.408f)+V.up*.658f;
                         a.Tube(q,q+V.up*(k%2==0?.324f:.21f),.143f,0,Gold,5);
                         a.Round(q+V.up*(k%2==0?.339f:.237f),.049f,Core);
+                        var gem=Radius(k*45,.416f)+V.up*.593f;
+                        a.Box(gem,At(.081f,.081f,.041f),Lacquer(k%2==0?0xe42332:0xff9731),.012f,0,k*45,45);
                     }
                 } else if(map==10) {
                     for(int j=-1;j<=1;j+=2) for(int k=0;k<3;k++) {
@@ -100,13 +126,10 @@ namespace Ac.Remix
             void Regalia(Art a,int j)
             {
                 if(map==6) {
-                    var p=At(-j*.266f,-.233f,-.28f);
-                    for(int i=0;i<7;i++) {
-                        float u=(i+1)/7f;
-                        var q=At(j*(.413f*Mathf.Sin(u*2.5f)-.22f),-.23f+.75f*u*u,-.26f+.42f*Mathf.Sin(u*3));
-                        a.Tube(p,q,.193f-i*.023f,.17f-i*.023f,i<2?Base:i==4?Core:Polish);
-                        p=q;
-                    }
+                    V Tusk(float u) => At(j*(.413f*Mathf.Sin(u*2.5f)-.266f+.046f*u),
+                        -.233f+.75f*u*u,-.28f+.42f*Mathf.Sin(u*3));
+                    a.Sweep(42,16,Tusk,t=>.014f+.179f*(1-t),
+                        k=>C(k<9?Base:k==10 || k==12?Plate:k==23 || k==24?Core:Polish));
                 } else if(map==7) {
                     a.Tube(V.back*.13f,V.forward*.13f,.264f,.264f,Gold,10);
                     a.Tube(V.forward*.13f,V.forward*.239f,.217f,.127f,Cherry,7);
@@ -129,6 +152,10 @@ namespace Ac.Remix
                     a.Tube(V.forward*.108f,V.forward*.157f,.363f,.361f,Polish,6);
                     a.Tube(V.forward*.157f,V.forward*.238f,.316f,.119f,Plate,6);
                     a.Star(V.forward*.241f,.151f,Core,4);
+                    for(int k=0;k<6;k++) {
+                        var slot=Quaternion.AngleAxis(k*60,V.forward)*V.up*.317f;
+                        a.Tube(slot+V.forward*.132f,slot+V.forward*.18f,.022f,.018f,Base,8);
+                    }
                 } else {
                     a.Box(V.zero,At(.56f,.504f,.641f),Base,.105f);
                     a.Box(V.up*.076f,At(.59f,.435f,.605f),Plate,.089f);
@@ -150,8 +177,10 @@ namespace Ac.Remix
                         V p=Radius(i*45,r);
                         if(map==7) {
                             var u=p.normalized;
-                            a.Tube(p-u*.048f,p+u*.048f,.161f,.161f,Gold,11);
-                            a.Tube(p+u*.048f,p+u*.057f,.119f,.119f,Polish,11);
+                            a.Tube(p-u*.048f,p+u*.048f,.161f,.161f,Metallic(Gold),24);
+                            a.Tube(p+u*.048f,p+u*.057f,.119f,.119f,Polish,24);
+                            a.Tube(p+u*.056f,p+u*.062f,.09f,.09f,Brass,16);
+                            a.Box(p+u*.065f,At(.078f,.078f,.011f),Ink,.003f,0,i*45);
                         } else a.Round(p,i%2==0?.12f:.063f,i%2==0?Core:Polish);
                     }
                 } else if(map==8) {

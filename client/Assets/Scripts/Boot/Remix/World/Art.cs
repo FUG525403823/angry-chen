@@ -12,16 +12,42 @@ namespace Ac.Remix
     {
         public const int Ink = 0x182037, Cream = 0xfff3cf, Red = 0xf74640, Gold = 0xffbb24;
         public const int Mint = 0x44f2c0, Steel = 0x3f5373, Brown = 0x783d38;
+        // Geometry is fully opaque. The spare alpha byte selects the material
+        // response. Tags 2–6 also encode the separate first-person finishes.
+        static byte FinishCode(int tag) {
+            switch(tag) {
+                case 0: return 255;
+                case 1: return 0;
+                case 2: return 192;
+                case 3: return 120;
+                case 5: return 224;
+                case 6: return 236;
+                case 7: return 212;
+                case 8: return 173;
+                case 9: return 145;
+                case 10: return 104;
+                case 11: return 84;
+                default: return 60;
+            }
+        }
         public static Color32 C(int color) => new Color32((byte)(color >> 16), (byte)(color >> 8),
-            (byte)color, (byte)(color >> 24 == 0 ? 255 : color >> 24 == 1 ? 0 : color >> 24 == 2 ? 192 : color >> 24 == 3 ? 120 :
-                color >> 24 == 5 ? 224 : color >> 24 == 6 ? 236 : 60));
-        public static int Lit(int color) => color | 0x1000000;
+            (byte)color,FinishCode(color >> 24));
+        public static int Lit(int color) => (color&0xffffff) | 0x1000000;
+        public static int Woolly(int color) => (color&0xffffff) | 0x7000000;
+        public static int Metallic(int color) => (color&0xffffff) | 0x8000000;
+        public static int Fabric(int color) => (color&0xffffff) | 0x9000000;
+        public static int Lacquer(int color) => (color&0xffffff) | 0xa000000;
+        public static int SkinTone(int color) => (color&0xffffff) | 0xb000000;
         public static V XZ(Point p, float y = 0) => new V(p.X, y, p.Z);
         public static V Radius(float angle, float radius) => Quaternion.Euler(0, angle, 0) * V.forward * radius;
         public static V At(float x, float y, float z) => new V(x,y,z);
         public void Box(V p, V dimensions, int color, float bevel = 0, float rx = 0, float ry = 0, float rz = 0)
         {
-            BeveledBox(p, dimensions * .5f, bevel, C(color), Quaternion.Euler(rx, ry, rz));
+            V half=dimensions*.5f;
+            var rotation=Quaternion.Euler(rx,ry,rz);
+            float narrow=Mathf.Min(dimensions.x,Mathf.Min(dimensions.y,dimensions.z));
+            if(bevel>=.004f && bevel>=narrow*.11f) FilletBox(p,half,bevel,C(color),rotation);
+            else BeveledBox(p,half,bevel,C(color),rotation);
         }
         public void Beam(V from, V to, float width, float height, int color, float bevel = 0)
         {
@@ -41,6 +67,13 @@ namespace Ac.Remix
         public void Ball(V p, V radii, int color, int sides = 9, int rings = 6, float tilt = 0)
         {
             var rot = Quaternion.Euler(0,0,tilt);
+            // Preserve faceted rocks and shards. Round the silhouettes of
+            // heads and eyes while sharing vertices on their curved sides.
+            if(sides>=7) {
+                int around=sides<=8?10:sides<=10?12:sides<=14?16:sides;
+                Ellipsoid(p,radii,rot,C(color),around,Mathf.Max(rings,around/2));
+                return;
+            }
             V Offset(int i, int j)
             {
                 float a = i * Mathf.PI * 2 / sides, h = j * Mathf.PI / rings - Mathf.PI / 2;
@@ -59,6 +92,10 @@ namespace Ac.Remix
         public void Round(V p, float r, int color, int sides = 8) => Ball(p,V.one*r,color,sides,5);
         public void Tube(V a, V b, float ra, float rb, int color, int sides = 10)
         {
+            if(sides>=9) {
+                Frustum(a,b,ra,rb,C(color),sides<=10?12:sides);
+                return;
+            }
             V axis = (b-a).normalized;
             V u = V.Cross(axis, Mathf.Abs(axis.y) > .95f ? V.right : V.up).normalized;
             V v = V.Cross(axis,u);

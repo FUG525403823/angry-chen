@@ -110,6 +110,7 @@ namespace Ac.Remix
             if(kind==13) {
                 // A mirror image has the boar silhouette, but no crown marker.
                 Boar.Face(a,6,true);
+                Boar.Eyes(a,true);
                 a.Ball(At(0,-.05f,-.58f),At(.69f,.61f,.84f),0x6385ee);
                 for(int k=0;k<3;k++) a.Ring(At(0,k*.19f-.23f,-.4f),.75f-k*.07f,.027f,Lit(Mint),20,true);
             } else if(kind==11) {

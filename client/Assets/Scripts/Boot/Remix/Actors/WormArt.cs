@@ -28,7 +28,9 @@ namespace Ac.Remix
             bool alt=(style&1)!=0, tail=style==2;
             int skin=id==12?(alt?0xfa7554:0xff9561):id==13?(alt?Steel:0x3b7295):alt?Violet:0x793889;
             int edge=id==12?0xba2648:id==13?Ink:Plum;
-            int sides=id==13?10:14;
+            skin=id==12?SkinTone(skin):id==13?Metallic(skin):Lacquer(skin);
+            edge=id==13?Metallic(edge):Lacquer(edge);
+            int sides=id==13?16:18;
             a.Ball(V.zero,At(.702f,.706f,.812f),skin,sides,8);
             a.Tube(V.back*.27f,V.back*.13f,.677f,.735f,edge,sides);
             a.Tube(V.back*.131f,V.forward*.043f,.731f,.74f,cut?light:edge,sides);
@@ -48,7 +50,7 @@ namespace Ac.Remix
                 for(int k=0;k<8;k++) {
                     float angle=k*45f+22.5f;
                     a.Box(Dial(angle,.662f,.286f),At(.457f,.129f,.334f),
-                        k%4==0?Gold:alt?0x8db8d2:0x567892,.037f,0,0,angle);
+                        Metallic(k%4==0?Gold:alt?0x8db8d2:0x567892),.037f,0,0,angle);
                     a.Box(Dial(angle,.733f,.26f),At(.111f,.028f,.086f),Ink,0,0,0,angle);
                 }
                 a.Tube(At(0,0,-.425f),At(0,0,-.32f),.605f,.69f,0x1b3550,10);
@@ -88,12 +90,12 @@ namespace Ac.Remix
         }
         static void Comic(Art a)
         {
-            a.Ball(V.zero,At(.89f,.883f,.856f),Peach,18,12);
-            a.Ball(At(0,-.19f,.456f),At(.73f,.562f,.502f),Butter,15,10);
+            a.Ball(V.zero,At(.89f,.883f,.856f),SkinTone(Peach),26,14);
+            a.Ball(At(0,-.19f,.456f),At(.73f,.562f,.502f),SkinTone(Butter),22,13);
             a.Ball(At(0,-.371f,.824f),At(.451f,.243f,.141f),0x6a2134,15,9);
             a.Ball(At(0,-.491f,.895f),At(.288f,.098f,.076f),Coral);
-            a.Tube(At(0,.449f,0),At(0,.645f,0),.805f,.694f,0xdc1833,18);
-            a.Tube(At(0,.47f,0),At(0,.524f,0),.81f,.786f,Cream,18);
+            a.Tube(At(0,.449f,0),At(0,.645f,0),.805f,.694f,Fabric(0xdc1833),28);
+            a.Tube(At(0,.47f,0),At(0,.524f,0),.81f,.786f,Fabric(Cream),28);
             for(int j=-1;j<=1;j+=2) {
                 a.Box(At(j*.122f,-.296f,.96f),At(.212f,.166f,.077f),Cream,.028f,0,0,j*5);
                 a.Ball(At(j*.342f,.239f,.63f),At(.367f,.405f,.263f),Ink,13,9,j*14);
@@ -102,11 +104,12 @@ namespace Ac.Remix
                 a.Round(At(j*.219f-.035f,.273f,.947f),.043f,Lit(0xffffff));
                 a.Box(At(j*.342f,.509f,.841f),At(.743f,.152f,.185f),0x522037,.043f,0,0,j*19);
                 a.Ball(At(j*.561f,-.081f,.77f),At(.139f,.068f,.049f),Coral,9,6);
-                a.Tube(At(.218f*j,.637f,-.124f),At(.447f*j,1.055f,-.277f),.084f,.051f,0x8c2736,7);
+                a.Sweep(14,10,t=>At(j*(.218f+.23f*t*t),.637f+.418f*t,-.124f-.153f*t),t=>.084f-.033f*t,
+                    k=>C(Lacquer(k==11?Gold:0x8c2736)));
                 a.Round(At(.46f*j,1.098f,-.284f),.157f,Gold);
                 a.Ball(At(j*.78f,-.231f,0),At(.26f,.216f,.34f),Coral);
             }
-            a.Ball(At(0,-.053f,.979f),At(.286f,.217f,.219f),0xff5c18,14,9);
+            a.Ball(At(0,-.053f,.979f),At(.286f,.217f,.219f),Lacquer(0xff5c18),20,12);
             a.Ball(At(-.069f,.029f,1.16f),At(.086f,.044f,.028f),Lit(0xffd590));
             a.Round(At(.653f,.518f,-.227f),.172f,Red);
             a.Tube(At(.647f,.52f,-.224f),At(1.266f,.64f,-.664f),.093f,.17f,Red,6);
@@ -118,7 +121,7 @@ namespace Ac.Remix
             a.Tube(At(.218f*side,-.167f,.35f),At(.218f*side,-.15f,.57f),.276f,.27f,Cream);
             var p=At(.207f*side,-.023f,.797f);
             a.Ball(p,At(.341f,.371f,.39f),0xc71f38,12,9);
-            a.Ball(p+At(0,.084f,.077f),At(.344f,.317f,.354f),Red,13,9);
+            a.Ball(p+At(0,.084f,.077f),At(.344f,.317f,.354f),Lacquer(Red),18,12);
             a.Ball(p+At(-side*.23f,-.131f,.156f),At(.164f,.184f,.241f),0xe5223f);
             a.Ball(p+At(0,.289f,.287f),At(.133f,.056f,.061f),0xffaaa2);
             a.Star(p+V.forward*.443f,.147f,Lit(Cream));
@@ -128,7 +131,12 @@ namespace Ac.Remix
             a.Tube(V.back*.51f,V.forward*.369f,.76f,.914f,Ink,12);
             a.Tube(V.back*.57f,V.back*.38f,.835f,.876f,0x2185b7,12);
             a.Tube(V.back*.276f,V.back*.165f,.868f,.89f,Lit(Cyan),12);
-            a.Tube(V.forward*.317f,V.forward*.56f,.974f,.873f,0x89adcb,12);
+            a.Tube(V.forward*.317f,V.forward*.56f,.974f,.873f,Metallic(0x89adcb),24);
+            for(int i=0;i<12;i++) {
+                float angle=i*30;
+                a.Tube(Dial(angle,.82f,.548f),Dial(angle,.82f,.598f),.044f,.038f,Steel,6);
+                a.Tube(Dial(angle,.82f,.595f),Dial(angle,.82f,.602f),.019f,.016f,Lit(Cyan),8);
+            }
             a.Tube(V.forward*.569f,V.forward*.62f,.782f,.739f,Ink,12);
             for(int j=-1;j<=1;j+=2) {
                 a.Box(At(j*.336f,.423f,.644f),At(.597f,.144f,.074f),Lit(Cyan),.027f,0,0,21*j);
@@ -145,20 +153,17 @@ namespace Ac.Remix
         }
         public static void Drill(Art a)
         {
-            a.Tube(V.zero,V.forward*1.16f,.511f,.012f,0xb7dfec,12);
+            a.Tube(V.zero,V.forward*1.16f,.511f,.012f,Metallic(0xb7dfec),28);
             for(int k=0;k<2;k++) {
-                V AtTurn(int j) => Dial(k*180+j*26,.516f-j*.0219f,j*.049f);
-                for(int j=0;j<23;j++) {
-                    float r=.07f-j*.0024f;
-                    a.Tube(AtTurn(j),AtTurn(j+1),r,r-.0024f,k==0?Steel:0xffaa19,6);
-                }
+                a.Sweep(56,10,t=>Dial(k*180+t*598,.516f-t*.504f,t*1.127f),
+                    t=>.07f-t*.0552f,i=>C(Metallic(k==0?Steel:0xffaa19)));
             }
         }
         static void Maw(Art a)
         {
-            a.Ball(V.zero,At(1,.936f,.873f),Violet,16,11);
-            a.Tube(V.forward*.299f,V.forward*.636f,.928f,.819f,0xb43d81,16);
-            a.Tube(V.forward*.617f,V.forward*.684f,.745f,.695f,Plum,16);
+            a.Ball(V.zero,At(1,.936f,.873f),Lacquer(Violet),28,15);
+            a.Tube(V.forward*.299f,V.forward*.636f,.928f,.819f,Lacquer(0xb43d81),32);
+            a.Tube(V.forward*.617f,V.forward*.684f,.745f,.695f,Lacquer(Plum),32);
             for(int k=0;k<8;k++) {
                 V p=Dial(k*45+22.5f,.774f,-.157f);
                 a.Tube(p,p*1.57f+V.back*.535f,.247f,.029f,0xc357ba,8);
@@ -171,7 +176,8 @@ namespace Ac.Remix
                 a.Ball(p+V.forward*.212f,At(.039f,.121f,.04f),Ink,9,6,k*35);
             }
             for(int i=0;i<18;i++) {
-                a.Tube(Dial(i*20,.656f,.689f),Dial(i*20+8,.451f,.871f),.104f,.005f,Cream,6);
+                a.Sweep(8,9,t=>Dial(i*20+8*t,.656f-.205f*t*t,.689f+.182f*t),t=>.104f-.099f*t,
+                    k=>C(k<2?0xe98a77:Cream));
                 a.Tube(Dial(i*20,.346f,.711f),Dial(i*20-15,.231f,.821f),.049f,.003f,0xff6a71,6);
             }
             a.Round(V.forward*.751f,.148f,Lit(Venom));
@@ -180,8 +186,8 @@ namespace Ac.Remix
         {
             var bend=At(.313f*j,-.409f,.473f);
             a.Tube(V.zero,bend,.18f,.227f,0xc051a4,8);
-            a.Tube(bend,bend+At(-.132f*j,.1f,.469f),.227f,.176f,0xf48fbe,9);
-            a.Tube(bend+At(-.132f*j,.1f,.469f),At(-.259f*j,-.104f,1.053f),.177f,.017f,0xf5ffc4,9);
+            a.Sweep(18,12,t=>bend+At(-.572f*j*t*t,.305f*t,.58f*(1-(1-t)*(1-t))),t=>.227f-.21f*t*t,
+                k=>C(k>=10?0xf5ffc4:Lacquer(0xf48fbe)));
             a.Round(At(.227f*j,-.29f,.528f),.102f,Lit(Venom));
         }
     }

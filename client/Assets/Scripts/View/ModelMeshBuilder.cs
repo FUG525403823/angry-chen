@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Ac.View
 {
     // Startup-only construction. Face-local vertices keep panels, bevels and barrel facets crisp.
-    public class ModelMeshBuilder
+    public partial class ModelMeshBuilder
     {
         private readonly List<Vector3> _vertices = new List<Vector3>(1024);
         private readonly List<Vector3> _normals = new List<Vector3>(1024);
@@ -54,10 +54,9 @@ namespace Ac.View
                 normal, color, Vector3.zero, Quaternion.identity);
         }
 
-        // Eight-sided barrel, with a rim, inside wall and recessed dark bore disk.
-        public void Barrel(Vector3 center, float radius, float bore, float length, Color32 metal, Color32 dark)
+        // A rim, inside wall and recessed dark bore disk.
+        public void Barrel(Vector3 center, float radius, float bore, float length, Color32 metal, Color32 dark, int sides = 8)
         {
-            const int sides = 8;
             var back = center.z - length * .5f; var front = center.z + length * .5f;
             var recess = front - Mathf.Min(.022f, length * .65f);
             for (var i = 0; i < sides; i++)

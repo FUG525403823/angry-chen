@@ -30,16 +30,26 @@ namespace Ac.Remix
         readonly int seat;
         readonly Mesh defaultHead,defaultPack,defaultSleeve,defaultBracer,defaultShin;
         static readonly int[] TeamColors={0x348efd,0x19bd91,0xff9a18,0xeb4f4f};
-        const int Cloth=0x222b40, DarkRubber=0x10192e, Trim=0x607593, Hair=0x3b2130, Skin=0xfbb17c;
+        const int DarkRubber=0x10192e, Hair=0x3b2130;
+        static readonly int Cloth=Fabric(0x222b40),Trim=Metallic(0x607593),Skin=SkinTone(0xfbb17c);
         public Squad(Transform parent,int slot)
         {
             seat=slot;
             Root=Child(parent,"Squad "+slot);
             chest=Child(Root,"Jacket");
             head=Put(chest,Cached("Chen • head",a=>{
-                a.Ball(At(0,.026f,.016f),At(.301f,.321f,.295f),Skin,14,9);
+                a.Ball(At(0,.026f,.016f),At(.301f,.321f,.295f),Skin,24,13);
                 a.Ball(At(0,.129f,-.068f),At(.348f,.278f,.311f),Hair,13,9);
-                a.Ball(At(0,.231f,0),At(.363f,.211f,.351f),Cloth,14,8);
+                a.Ball(At(0,.231f,0),At(.363f,.211f,.351f),Cloth,24,13);
+                a.Round(At(0,.434f,0),.034f,Trim);
+                for(int k=0;k<6;k++) {
+                    V Seam(float t) {
+                        float arc=t*1.47f;
+                        V ring=Radius(k*60+30,Mathf.Cos(arc));
+                        return At(.365f*ring.x,.231f+.212f*Mathf.Sin(arc),.353f*ring.z);
+                    }
+                    a.Sweep(10,5,Seam,t=>.004f,i=>C(0x394769));
+                }
                 a.Box(At(0,.205f,.224f),At(.655f,.077f,.348f),Ink,.032f,-6);
                 a.Box(At(0,.218f,.318f),At(.596f,.037f,.215f),Trim,.017f,-6);
                 a.Box(At(0,.291f,.303f),At(.217f,.109f,.055f),Ink,.022f);
@@ -50,7 +60,7 @@ namespace Ac.Remix
                 for(int i=-1;i<=1;i+=2) {
                     V p=At(i*.159f,.033f,.276f);
                     a.Box(p,At(.296f,.178f,.099f),DarkRubber,.032f,0,15*i,9*i);
-                    a.Box(p+At(i*.01f,0,.033f),At(.249f,.136f,.068f),0x183859,.023f,0,15*i,9*i);
+                    a.Box(p+At(i*.01f,0,.033f),At(.249f,.136f,.068f),Lacquer(0x183859),.023f,0,15*i,9*i);
                     a.Box(p+At(-i*.031f,.032f,.078f),At(.145f,.021f,.01f),Lit(Mint),.002f,0,15*i,9*i);
                     a.Box(At(i*.159f,.146f,.287f),At(.259f,.045f,.058f),Hair,.01f,0,16*i,12*i);
                     a.Tube(At(.274f*i,.015f,-.019f),At(.371f*i,.015f,-.019f),.122f,.102f,DarkRubber,12);
@@ -82,7 +92,7 @@ namespace Ac.Remix
             gun.localScale=V.one*1.47f;
             burst=Child(gun,"Muzzle");
             plume=new MuzzleBloom(burst);
-            shadow=Put(Root,Cached("Ranger shadow",a=>a.Ball(V.zero,At(.516f,.016f,.422f),0x303753,12,4)),V.up*.028f,false);
+            shadow=FlareBatch.Contact(Root,"Ranger shadow",.78f,.69f);
             signal=Put(Root,Cached("Rescue sign",a=>{
                 a.Box(V.zero,At(.33f,.11f,.11f),Lit(Mint),.023f);
                 a.Box(V.zero,At(.11f,.33f,.11f),Lit(Mint),.023f);
@@ -101,6 +111,10 @@ namespace Ac.Remix
                     a.Box(At(0,.011f,.038f),At(.235f,.195f,.331f),Cloth,.047f);
                     a.Box(At(0,-.086f,.035f),At(.243f,.057f,.341f),DarkRubber,.015f);
                     a.Box(At(0,.017f,.131f),At(.221f,.14f,.168f),Steel,.033f);
+                    for(int j=-1;j<=1;j++) {
+                        a.Box(At(0,-.115f,.046f+j*.101f),At(.221f,.015f,.051f),0x2d3848,.004f);
+                        a.Box(At(0,.097f,.031f+j*.037f),At(.154f,.019f,.021f),Trim,.005f);
+                    }
                     a.Box(At(0,.058f,-.109f),At(.163f,.054f,.037f),Gold,.008f);
                 }));
                 upper[i]=Put(chest,Cached("Sleeve",a=>{
@@ -134,8 +148,8 @@ namespace Ac.Remix
                 int dye=skin==0?(role==0?TeamColors[seat]:role==1?0x995032:role==2?0x8f2540:0x684395):GearMesh.Paint[skin];
                 outfit=Put(chest,suit!=0?Uniform.Jacket(suit,role):Cached("Jacket "+dye+"-"+role,a=>{
                     if(role>0) { Coat(a,role,dye);return; }
-                    a.Box(V.zero,At(.535f,.602f,.408f),dye,.081f);
-                    a.Tube(V.up*.214f,V.up*.329f,.29f,.261f,Red,12);
+                    a.Box(V.zero,At(.535f,.602f,.408f),Fabric(dye),.081f);
+                    a.Tube(V.up*.214f,V.up*.329f,.29f,.261f,Fabric(Red),18);
                     a.Box(At(0,.071f,.187f),At(.426f,.334f,.114f),Cloth,.041f);
                     for(int s=-1;s<=1;s+=2) {
                         a.Box(At(s*.194f,.104f,.173f),At(.066f,.301f,.12f),Trim,.025f,0,0,-s*14);
@@ -185,7 +199,7 @@ namespace Ac.Remix
                 if(parts.Count==0) Root.GetComponentsInChildren(true,parts);
                 tint.SetColor("_BaseColor",new Color(1,1,1,coverage/16f));
                 foreach(var part in parts)
-                    if(part && part.transform!=signal) part.SetPropertyBlock(coverage==16?null:tint);
+                    if(part && part.transform!=signal && part.transform!=shadow) part.SetPropertyBlock(coverage==16?null:tint);
             }
             return coverage<=3;
         }

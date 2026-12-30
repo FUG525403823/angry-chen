@@ -68,7 +68,7 @@ namespace Ac.Remix
             Lathe(7,421,438,19,32,Quiet); Lathe(7,438,end-6,32,32,Dark);
             for(int i=0;i<3;i++) Rib(31,7,452+i*13,3,21,7,Void,15);
             Lathe(7,435,442,33,33,mod==1?Heat:coat);
-            a.Barrel(P(0,7,end-4),.032f,.016f,.021f,C(Edge),C(Void));
+            a.Barrel(P(0,7,end-4),.032f,.016f,.021f,C(Edge),C(Void),24);
         }
 
         void Comet(int mod)
@@ -87,14 +87,14 @@ namespace Ac.Remix
             Box(0,62,35,17,10,38,Brass,2);
             for(int i=0;i<3;i++) Box(0,67,24+i*10,13,2,3,Steel);
             Lathe(31,172,185,18,19,Dark);
-            a.Barrel(P(0,31,185),.019f,.012f,.012f,C(Edge),C(Void));
+            a.Barrel(P(0,31,185),.019f,.012f,.012f,C(Edge),C(Void),24);
             if(mod==1) {
                 Lathe(31,185,214,24,24,Steel);
                 Lathe(31,198,204,25,25,coat);
                 Rib(24,31,190,4,14,6,Void,-12);
                 Rib(24,31,209,4,14,6,Void,-12);
                 Box(0,54,200,13,4,21,Brass,1);
-                a.Barrel(P(0,31,216),.024f,.014f,.013f,C(Quiet),C(Void));
+                a.Barrel(P(0,31,216),.024f,.014f,.013f,C(Quiet),C(Void),24);
             }
         }
 
@@ -137,7 +137,7 @@ namespace Ac.Remix
                 Lathe(9,401,416,26,26,coat,x);
                 Lathe(9,420,end-6,23,24,Quiet,x);
                 for(int j=0;j<4;j++) Lathe(9,436+12*j,441+12*j,25,25,mod==2?Brass:Dark,x);
-                a.Barrel(P(x,9,end-5),.025f,.020f,.023f,C(Edge),C(Void));
+                a.Barrel(P(x,9,end-5),.025f,.020f,.023f,C(Edge),C(Void),24);
             }
             Lathe(-30,110,mod==3?338:374,18,18,Dark);
             if(mod==3) {
