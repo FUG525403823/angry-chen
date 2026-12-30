@@ -156,8 +156,9 @@ try {
         Write-Host "Desktop installation verified: $target"
     } elseif(!$Release) {
         # A standalone preview is explicitly retained, never the editor project.
+        & ./tools/v3/preview.ps1 -Folder $folder -Compiler "$roslyn/csc.exe"
         $null=New-Item -ItemType Directory -Path $output
-        foreach($entry in 'player','manifest.json','操作与联机说明.txt'){
+        foreach($entry in 'player','manifest.json','操作与联机说明.txt','启动对战预览.exe'){
             Move-Item -LiteralPath (Join-Path $folder $entry) -Destination $output
         }
         Write-Host "Standalone preview: $output"

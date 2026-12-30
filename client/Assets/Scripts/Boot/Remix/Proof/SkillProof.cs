@@ -34,16 +34,27 @@ namespace Ac.Remix
                 Debug.Log("[proof] charged role="+p.Role+" tick="+s.Elapsed+" shots="+p.Shots);
             }
             if(p.Rage==100 && p.Fury==0) Capture("ready");
-            if(p.Fury>0) skillActive=true;
+            if(p.Fury>0) {
+                skillActive=true;
+                if(p.Rage!=0) {
+                    Debug.LogError("[proof] energy gained during skill "+p.Role+" energy="+p.Rage);
+                    Application.Quit(4);return;
+                }
+            }
             if(castAt>0 && Clock-castAt>.086f) Capture("skill");
             if(castAt>0 && Clock-castAt>.24f) Capture("skill-late");
             if(firstPulse>0 && Clock-firstPulse>.09f) Capture("follow");
             if(skillActive && p.Fury==0) {
-                if(castAt<0 || skillPulses==0 || !captured.Contains("style") || p.Rage>5) {
-                    Debug.LogError("[proof] incomplete role skill "+p.Role);
+                // A qualifying shot on the same server tick as expiry can
+                // earn the next style award. Require its replicated cooldown.
+                int bonus=s.StyleLock>=Data.StyleTicks-3 ? Data.StyleBonus:0;
+                if(castAt<0 || skillPulses==0 || !captured.Contains("style") || p.Rage!=bonus) {
+                    Debug.LogError("[proof] incomplete role skill "+p.Role+" cast="+castAt+" pulses="+skillPulses+
+                        " lock="+s.StyleLock+" energy="+p.Rage);
                     Application.Quit(4);return;
                 }
-                Debug.Log("[proof] skill verified role="+p.Role+" pulses="+skillPulses+" end="+s.Elapsed);
+                Debug.Log("[proof] skill verified role="+p.Role+" pulses="+skillPulses+" end="+s.Elapsed+
+                    " lock="+s.StyleLock+" energy="+p.Rage);
                 Application.Quit();return;
             }
             if(p.Role==2) {

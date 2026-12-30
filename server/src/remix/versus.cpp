@@ -195,7 +195,13 @@ void Versus::step() {
     if(!balanced() || !timer) {reselect();return;}
     for(const auto& p:players) if(p.present && (!p.online || !p.loaded)) return;
     change(Phase::Fight,kHz*kPvMatchSeconds);
-    for(auto& p:players) if(p.present) p.born=now;
+    for(auto& p:players) if(p.present) {
+      // Loading acknowledgements carry a neutral pose. Preserve the spawn
+      // heading until an input from this fight (and this life) arrives.
+      p.born=now;
+      auto& controls=p.input.controls;
+      controls.yaw=p.body.yaw;controls.pitch=0;controls.seen=now;
+    }
   } else if(phase==Phase::Fight) {
     battle();
     if(score[0]!=score[1] && (extra || !timer || std::max(score[0],score[1])>=target()))

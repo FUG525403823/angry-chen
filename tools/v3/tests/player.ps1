@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Bosses','Challenge','Signature','Inspect','Arsenal','Strikes','Volley','Powers','Skills','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
+    [ValidateSet('Bosses','Challenge','Signature','Inspect','Arsenal','Strikes','Volley','Powers','Skills','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup','Movement')][string]$Case='Field',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,14)][int]$Boss=12,
     [ValidateRange(0,3)][int]$Role=0,
@@ -143,6 +143,7 @@ $extra=switch($Case) {
         $expected=@('result')
         @('-proofMode','6','-proofWaves',$Waves)
     }
+    'Movement' { @('-proofMode','2','-proofMotion','1') }
     'Field' {
         $expected=@('battle-0',"field-$Map")
         @('-proofMode','2','-proofShort','1')
@@ -219,6 +220,7 @@ try {
             (Get-FileHash -LiteralPath "$profile.bak").Hash -ne $known)) {throw 'Backup was lost'}
         Write-Output "Career roundtrip OK. Recovery=$RecoverBackup ($known)"
     }
+    if($Case -eq 'Movement' -and !($lines -match "\[motion\] PASS map=$Map ")){throw 'Missing movement validation'}
     if($Case -eq 'Menus' -and !($lines -match 'rebind swap .* gain cap verified')) {throw 'Configuration checks'}
     if($Case -eq 'Display'){
         $entry=($lines -match '^\[remix\] display startup=800x450 desktop=(\d+x\d+)$')|Select-Object -First 1

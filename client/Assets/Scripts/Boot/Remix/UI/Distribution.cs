@@ -12,13 +12,15 @@ namespace Ac.Remix
     internal static class Feedback
     {
         public static readonly string[] Topics={"游戏错误","武器平衡","角色建议","Boss 难度","联机问题","其他建议"};
-        public static string Details(int map,int role,int difficulty) =>
+        public static string Details(int map,int role,int difficulty,int sideSize=0) =>
+            sideSize>0 ? "游戏版本  "+Edition.Version+"    ·    对战  "+sideSize+"v"+sideSize+
+                "    ·    地图  "+Data.Courts[map*2].Name+"    ·    角色  "+Data.Roles[role][0] :
             "游戏版本  "+Edition.Version+"    ·    地图  "+Data.Maps[map].Name+
             "    ·    角色  "+Data.Roles[role][0]+"    ·    难度  "+Data.Difficulties[difficulty];
-        public static string Draft(int topic,int map,int role,int difficulty)
+        public static string Draft(int topic,int map,int role,int difficulty,int sideSize=0)
         {
             var category=Topics[topic];
-            var body=Details(map,role,difficulty)+"\n\n### "+category+"\n请描述遇到的情况或建议。\n\n"+
+            var body=Details(map,role,difficulty,sideSize)+"\n\n### "+category+"\n请描述遇到的情况或建议。\n\n"+
                 "### 复现步骤或期望体验\n\n\n提交前请移除昵称、房码、IP、个人路径及完整日志。";
             return Edition.Repository+"/issues/new?title="+Uri.EscapeDataString("["+category+"] ")+
                 "&body="+Uri.EscapeDataString(body);
@@ -31,9 +33,9 @@ namespace Ac.Remix
     {
         Page feedbackFrom;
         public int Topic;
-        int feedbackMap,feedbackRole,feedbackDifficulty;
-        public string IssueDetails => Feedback.Details(feedbackMap,feedbackRole,feedbackDifficulty);
-        public string IssueDraft => Feedback.Draft(Topic,feedbackMap,feedbackRole,feedbackDifficulty);
+        int feedbackMap,feedbackRole,feedbackDifficulty,feedbackSize;
+        public string IssueDetails => Feedback.Details(feedbackMap,feedbackRole,feedbackDifficulty,feedbackSize);
+        public string IssueDraft => Feedback.Draft(Topic,feedbackMap,feedbackRole,feedbackDifficulty,feedbackSize);
         public void OpenFeedback()
         {
             feedbackFrom=page;
@@ -41,6 +43,7 @@ namespace Ac.Remix
             feedbackMap=state?.Map??HomeMap;
             feedbackRole=session?.Me.Role??Record.role;
             feedbackDifficulty=state?.Difficulty??Difficulty;
+            feedbackSize=state!=null && state.PvP?state.SideSize:0;
             Topic=0;
             Show(Page.Feedback);
         }

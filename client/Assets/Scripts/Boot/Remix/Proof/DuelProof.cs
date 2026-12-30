@@ -35,12 +35,15 @@ namespace Ac.Remix
                 DuelFail("loopback port required");return;
             }
             duelProof=true;
-            Online=false;Address="127.0.0.1:"+port;
+            string endpoint="127.0.0.1:"+port;
+            if(Arg("-acserver")!=null && (Online || Address!=endpoint)) {DuelFail("direct endpoint");return;}
+            Online=false;Address=endpoint;
             int.TryParse(Arg("-proofRoom"),out partyRoom);
             int.TryParse(Arg("-proofSeat"),out requestSeat);
             int.TryParse(Arg("-proofSize"),out partySize);
             dropPlanned=Arg("-proofDrop")=="1";
             duelTiming=Arg("-proofTiming")=="1";
+            travelProof=Arg("-proofTravel")=="1";
             duelImages=Arg("-proofImages")=="1" && !duelTiming;
             if(partySize<2 || partySize>8 || requestSeat<0 || requestSeat>=partySize || Map>1) {
                 DuelFail("invalid duel");return;
@@ -126,6 +129,7 @@ namespace Ac.Remix
                 if(session.Slot==s.Host && duelImages && !captured.Contains("room")) {DuelFrame("room");return;}
                 ui.ReadyForProof();return;
             }
+            if(travelProof) {Traverse(s);return;}
             if(page==Page.End) {
                 proofBoard=false;
                 if(captured.Add("end"+s.Instance)) {
@@ -154,6 +158,8 @@ namespace Ac.Remix
                    me.Kit.Suit!=Record.KitFor(desiredRole).Suit || me.Skin!=Record.PreviewSkin(desiredRole)) {
                     DuelFail("loadout");return;
                 }
+                string details=Feedback.Details(s.Map,me.Role,0,s.SideSize);
+                if(!details.Contains(s.Court.Name) || details.Contains("难度")) {DuelFail("feedback topic");return;}
                 Debug.Log("[duel] fight run="+runStart+" size="+s.SideSize+" hp="+me.Hp+" area="+s.Court.Name);
             }
             if(duelTiming) {DuelFrames(s);return;}

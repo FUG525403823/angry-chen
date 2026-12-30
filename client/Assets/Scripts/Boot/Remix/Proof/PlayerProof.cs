@@ -399,6 +399,7 @@ namespace Ac.Remix
                 return;
             }
             if (page!=Page.Battle) return;
+            if(Arg("-proofMotion")=="1") {CheckMovement(s);return;}
             if(reviewSkill) { ReviewSkill(s);return; }
             if(s.Mode==Mode.Endless && !partyProof) CheckDraft(s);
             if(s.Mode==Mode.Challenge) ObserveChallenge(s);

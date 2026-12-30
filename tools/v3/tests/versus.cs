@@ -168,6 +168,27 @@ internal static class VersusTrial
         Press(Op.Loaded);
         All("fight",g=>g.State.Phase==Phase.Fight);
     }
+    static void Denied(IPEndPoint endpoint,Mode mode,int code,string reason,bool oldContent=false) {
+        using(var relay=oldContent?new UdpClient(new IPEndPoint(IPAddress.Loopback,0)):null)
+        using(var other=new Session(oldContent?(IPEndPoint)relay.Client.LocalEndPoint:endpoint,"验证",code,mode,0,1,Now)) {
+            Wait(reason,()=>other.Error!=null,3,()=>{
+                other.Poll(Now);
+                Check(!other.Connected,"unexpected admission");
+                other.Send(Now,default);
+                while(relay!=null && relay.Available>0) {
+                    IPEndPoint via=null;
+                    var bytes=relay.Receive(ref via);
+                    // Mutate only the content ID both ways. A rejection must
+                    // reach the correct handshake even across content versions.
+                    Array.Copy(BitConverter.GetBytes(0x90509500u),0,bytes,4,4);
+                    relay.Send(bytes,bytes.Length,via.Port==endpoint.Port?
+                        new IPEndPoint(IPAddress.Loopback,other.LocalPort):endpoint);
+                }
+            });
+            Check(other.Error.Contains(reason),"expected "+reason+", got "+other.Error);
+            Console.WriteLine("PVP denied PASS "+other.Error);
+        }
+    }
     static void Main(string[] args) {
         if(args[0]=="--lineup") {
             try {Lineup(int.Parse(args[1]),int.Parse(args[2]));}
@@ -198,6 +219,11 @@ internal static class VersusTrial
                 Check(g.Slot==i,"seat");
             }
             All("roster",g=>g.State.CountSide(1)==n/2 && g.State.CountSide(0)==n/2);
+            if(secure==null) {
+                Denied(endpoint,Mode.Versus,0,"请更新游戏",true);
+                Denied(endpoint,Mode.Endless,team[0].Code,"房间类型不符");
+                if(n==8) Denied(endpoint,Mode.Versus,team[0].Code,"房间已满");
+            }
             team[0].Press(Op.PickCourt,default,map);
             All("map",g=>g.State.Map==map && !g.Me.Ready);
             team[0].Press(Op.Side,default,1);
@@ -213,6 +239,7 @@ internal static class VersusTrial
             }
             All("loadouts",g=>!g.Pending && g.Me.Role==g.Slot/2 && g.Me.Kit.Suit==6 && g.Me.Kit.Upgrades==0);
             Match();
+            if(secure==null) Denied(endpoint,Mode.Versus,team[0].Code,"已经开战");
             if(full) FinishByFire();
             else Stress();
             if(full) {

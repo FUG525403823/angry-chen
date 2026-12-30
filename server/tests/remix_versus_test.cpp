@@ -97,6 +97,28 @@ AC_TEST(remix_versus_both_maps_all_sizes_time_target_draw_and_replay) {
     AC_CHECK(r.phase==Phase::Result && r.winner==(size%2==0?1:2));
   }
 }
+AC_TEST(remix_versus_spawn_heading_survives_loading_controls) {
+  for(int map:{0,1}) for(int size:{2,4,6,8}) {
+    Versus r; r.map=map;
+    for(int i=0;i<size;i++) AC_CHECK(r.add("spawn")==i);
+    for(int i=0;i<size;i++) command(r,i,Op::Ready,1);
+    moveTime(r);
+    AC_CHECK(r.phase==Phase::Loading);
+    std::array<float,8> headings{};
+    for(int i=0;i<size;i++) {
+      const auto& f=r.players[i].body;
+      headings[i]=f.yaw;
+      r.players[i].input.controls.yaw=0;
+      command(r,i,Op::Loaded);
+    }
+    moveTime(r,4);
+    for(int i=0;i<size;i++) {
+      const auto& f=r.players[i].body;
+      AC_CHECK(std::abs(f.yaw-headings[i])<.01f);
+      AC_CHECK(r.arena().trace(f.at,forward(f.yaw),12.f,kStandEye,0,kPlayerRadius)>3.f);
+    }
+  }
+}
 AC_TEST(remix_versus_mutual_real_fire_and_life_epoch) {
   auto r=versus();
   place(r,0,{0,-12});place(r,1,{0,-6},180);

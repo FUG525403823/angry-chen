@@ -5,10 +5,12 @@ param(
     [ValidateSet(2,4,6,8)][int]$Players=8,
     [ValidateRange(0,1)][int]$Map=0,
     [switch]$Timing,
+    [switch]$Traversal,
     [switch]$Images,
     [switch]$Reconnect
 )
 $ErrorActionPreference='Stop'
+if($Traversal -and ($Players -ne 2 -or $Reconnect -or $Timing)){throw 'Traversal requires two clients'}
 if($Timing -and ($Players -ne 8 -or $Images -or $Reconnect)){throw 'Timing requires 8 seats without screenshots or outages'}
 $folder=(Resolve-Path -LiteralPath $Player).Path
 $exe=Join-Path $folder '陈sir Vs 羊问界.exe'
@@ -45,9 +47,10 @@ try {
         $height=[int]($width*9/16)
         $options=@('-screen-fullscreen','0','-screen-width',$width,'-screen-height',$height,
             '-force-d3d11','-logFile',('"'+$path+'\player.log"'),'-remixProof',('"'+$path+'"'),
-            '-proofParty',$port,'-proofRoom',$code,'-proofSeat',$i,'-proofMap',$Map,
+            '-acserver',"127.0.0.1:$port",'-proofParty',$port,'-proofRoom',$code,'-proofSeat',$i,'-proofMap',$Map,
             '-proofSize',$Players,'-proofMute',1,'-proofDuel',1)
         if($Images -and $i -eq 0){$options+=@('-proofImages',1)}
+        if($Traversal){$options+=@('-proofTravel',1)}
         if($Timing){$options+=@('-proofTiming',1)}
         if($Reconnect -and $i -eq ($Players-1)){$options+=@('-proofDrop',1)}
         $p=Start-Process -FilePath $exe -ArgumentList $options -WindowStyle Hidden -WorkingDirectory $folder -PassThru
@@ -80,6 +83,7 @@ try {
     for($i=0;$i -lt $renders;$i++) {
         $lines=Get-Content -LiteralPath "$root/seat-$i/player.log" -Encoding UTF8
         if(!($lines -match '\[duel\] PASS') -or $lines -match 'Exception:|Shader error|Failed to create|IndexOutOfRange'){throw "Bad player log $i"}
+        if($Traversal){$lines|Where-Object {$_ -match '\[motion\]|PASS traversal'};continue}
         if($Timing){Get-Content "$root/seat-$i/timing.txt";continue}
         $scores=@($lines|ForEach-Object {if($_ -match '\[duel\] result (\d+-\d+ mvp=\d+ run=\d+)'){ $Matches[1] }})
         if($scores.Count -ne 2){throw "Missing match $i"}
