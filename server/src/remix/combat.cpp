@@ -320,6 +320,8 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
   const float coneRadius = std::tan(cone() * kRad);
   Shot report{weaponId(gun), origin, origin + axis * weapon.range, {}};
   report.relay=relay;
+  report.seen=a.seen;
+  report.eye=eye;
   report.pattern.step = recoil.next;
   // Work in the sight plane, so a wide fan remains horizontal when looking
   // uphill. Simultaneous pellets share a roll, never a separate trigger.
@@ -347,6 +349,10 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
     const float slope = std::clamp((up + flat * dy) / std::max(.0001f, horizontal), -11.43f, 11.43f);
     float stop = arena.trace(origin, dir, weapon.range, eye, slope);
     if (slope < 0) stop = std::min(stop, -eye / slope);
+    if(competitive) {
+      report.rays[i]={dir,slope,stop};
+      continue;
+    }
     float after = -.001f;
     Sheep* pierced=nullptr;
     std::array<int,kMaxChains> hitChains{};

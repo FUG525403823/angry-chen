@@ -8,7 +8,7 @@
 
 namespace ac::remix {
 
-enum class Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless, Challenge };
+enum class Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless, Challenge, Versus };
 enum class Goal { Cull, Captain, Hold, Escort, Evac, King };
 enum class Phase { Lobby, Loading, Fight, Draft, Vote, Result, Opening };
 enum class Result { None, Victory, Defeat, Time, Lost, Evacuated };

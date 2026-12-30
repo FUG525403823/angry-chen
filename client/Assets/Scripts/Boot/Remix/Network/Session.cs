@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Ac.Remix
 {
-    internal sealed class Session : IDisposable
+    internal sealed partial class Session : IDisposable
     {
         Socket socket;
         readonly OnlineServer server;
@@ -31,16 +31,16 @@ namespace Ac.Remix
         double nextHello, nextSend, started, lastState, renewAfter;
         bool attached, received, disposed, needsSocket;
         uint lastEffect;
-        State pending = new State();
+        State pending;
         Herd otherHerd = new Herd();
-        public State State { get; private set; } = new State();
+        public State State { get; private set; }
         public Herd Herd { get; private set; } = new Herd();
         public Player Me => State.Players[Slot];
         public int Slot { get; private set; }
         public int Code { get; private set; }
         public uint Frame => input.Frame;
         public bool Pending => input.Pending != 0;
-        public int SelectedGun => input.SelectedGun(Me.Gun,State.Epoch);
+        public int SelectedGun => input.SelectedGun(Me.Gun,State.InputEpoch(Slot));
         public bool Connected => received;
         public bool Resuming { get; private set; }
         public string Error { get; private set; }
@@ -51,6 +51,8 @@ namespace Ac.Remix
         public Session(IPEndPoint target, string nickname, int code, Mode mode, int map, int difficulty, double now,
             OnlineServer server=null,int boss=0)
         {
+            State=new State(mode==Mode.Versus);
+            pending=new State(mode==Mode.Versus);
             this.server=server;
             this.mode = mode; this.map = mode==Mode.Challenge?boss:map; this.difficulty = difficulty; request = code;
             name = DisplayName(nickname);
@@ -122,12 +124,12 @@ namespace Ac.Remix
             // point thousands of ticks into the future of a newly created room.
             // Stamp once at capture, then retransmit that immutable edge.
             if (State.Phase != Phase.Fight) pose = default;
-            pose.Phase = State.Epoch;
+            pose.Phase = State.InputEpoch(Slot);
             pose.Seen = Seen;
             nextSend = 0;
             return input.Press(kind, pose, value);
         }
-        public uint Seen => Herd.Tick != 0 && State.Phase == Phase.Fight ? Herd.Tick : State.Tick;
+        public uint Seen => State.PvP && State.Phase==Phase.Fight ? RenderedTick : Herd.Tick != 0 && State.Phase == Phase.Fight ? Herd.Tick : State.Tick;
         public void Send(double now, Sample pose)
         {
             if (disposed || needsSocket || Error != null || (channel!=null && !channel.Ready)) return;
@@ -151,7 +153,7 @@ namespace Ac.Remix
             if (!received || now < nextSend) return;
             nextSend = now + (State.Phase == Phase.Fight ? .019 : .09);
             if (State.Phase != Phase.Fight) pose = default;
-            pose.Seen = Seen; pose.Phase = State.Epoch;
+            pose.Seen = Seen; pose.Phase = State.InputEpoch(Slot);
             input.Write(output, token, pose);
             Flush();
         }
@@ -168,6 +170,7 @@ namespace Ac.Remix
         }
         public void Poll(double now)
         {
+            drawTime=now;
             if (disposed || Error != null) return;
             if(attached && now-lastState>30) {Error="已超过 30 秒重连保留时间";return;}
             if(attached && now-lastState>1.25) ResumeConnection(now);
@@ -219,7 +222,7 @@ namespace Ac.Remix
                 int code = r.Byte();
                 if(!r.Done) return;
                 string[] reasons = { "无法连接", "版本不同，请更新游戏", "昵称或配置无效",
-                    "房间不存在，请核对房码", "这桌已经开战", "房间已满", "重连保留时间已过", "服务器房间已满" };
+                    "房间不存在，请核对房码", "这桌已经开战", "房间已满", "重连保留时间已过", "服务器房间已满", "房间类型不符，请切换合作或对战入口" };
                 Error = reasons[code < reasons.Length ? code : 0];
                 return;
             }
@@ -228,7 +231,7 @@ namespace Ac.Remix
                 ulong next = r.Token();
                 int code = r.U16(), slot = r.Byte();
                 uint ack = r.U32(), frame = r.U32();
-                if (!r.Done || slot > 3 || next == 0 || code < 1000 || code > 9999 || (attached && next != token)) return;
+                if (!r.Done || slot >= State.Players.Length || next == 0 || code < 1000 || code > 9999 || (attached && next != token)) return;
                 if(attached && (slot!=Slot || code!=Code) || request!=0 && code!=request) return;
                 if(!attached) lastState=now;
                 token = next; Slot = slot; Code = code;
@@ -239,10 +242,18 @@ namespace Ac.Remix
             }
             if (!attached || key != token) return;
             uint tick = r.U32(), epoch = r.U32(), instance = r.U32();
-            if (kind == Packet.State)
+            if(mode==Mode.Versus && kind==Packet.Roster) {
+                if(readRoster.Read(r) && readRoster.Revision>roster.Revision) {
+                    var swap=roster;roster=readRoster;readRoster=swap;
+                }
+                return;
+            }
+            if (kind == (mode==Mode.Versus?Packet.Versus:Packet.State))
             {
                 if ((received && tick <= State.Tick) || epoch < State.Epoch || instance < State.Instance) return;
-                if (!pending.Read(r, tick, epoch, instance) || !pending.Players[Slot].Present) return;
+                bool valid=mode==Mode.Versus?pending.ReadVersus(r,tick,epoch,instance,roster,Slot):pending.Read(r,tick,epoch,instance);
+                if(!valid || !pending.Players[Slot].Present) return;
+                if(mode==Mode.Versus) CapturePrevious(pending);
                 var pattern=Data.Patterns[pending.Players[Slot].Weapon];
                 if(pending.NextKick>=(pattern.Kicks?.Length??1)) return;
                 if (State.Instance != instance || epoch != State.Epoch) { Herd.Clear(); otherHerd.Clear(); }
@@ -253,7 +264,7 @@ namespace Ac.Remix
                 return;
             }
             if (!received || epoch != State.Epoch || instance != State.Instance || State.Phase != Phase.Fight) return;
-            if (kind == Packet.Herd && tick > Herd.Tick && otherHerd.Read(r, tick, State.BossId))
+            if (mode!=Mode.Versus && kind == Packet.Herd && tick > Herd.Tick && otherHerd.Read(r, tick, State.BossId))
             {
                 var temp = Herd; Herd = otherHerd; otherHerd = temp;
             }
@@ -266,6 +277,7 @@ namespace Ac.Remix
                     ref var e = ref effects[i];
                     e.Id=r.U32(); e.Kind=(Fx)r.Byte(); e.Slot=r.Byte(); e.Amount=(int)r.U32();
                     e.Flags=r.Byte(); e.At=r.Pos(); e.Dest=r.Pos(); e.Count=0;
+                    e.Height=mode==Mode.Versus && e.Kind==Fx.Hit?r.Fixed():0;
                     if(e.Kind!=Fx.Shot) continue;
                     e.Height=r.U16()/32f;
                     e.Count=r.Byte();
@@ -280,7 +292,7 @@ namespace Ac.Remix
                 for (int i = 0; i < count; i++)
                 {
                     var e = effects[i];
-                    if (e.Id <= lastEffect || e.Slot >= 4 || e.Kind > Fx.Split) continue;
+                    if (e.Id <= lastEffect || e.Slot >= State.Players.Length || e.Kind > Fx.Split) continue;
                     lastEffect = e.Id;
                     Effect?.Invoke(e);
                 }

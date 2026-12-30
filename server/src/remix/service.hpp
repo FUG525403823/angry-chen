@@ -1,6 +1,7 @@
 #pragma once
 #include "net/udp_socket.hpp"
-#include "remix/run.hpp"
+#include "remix/versus.hpp"
+#include <memory>
 #include <map>
 #include <random>
 
@@ -8,12 +9,20 @@ namespace ac::remix {
 struct Peer {
   net::Endpoint address{};
   Token token = 0, nonce = 0;
+  Tick roster=0;
 };
 struct Table {
   Run run;
-  std::array<Peer,4> peers{};
+  std::unique_ptr<Versus> match;
+  std::array<Peer,kSeats> peers{};
+  int limit() const {return match?kSeats:4;}
+  Member& member(int index) {return match?static_cast<Member&>(match->players[index]):run.players[index];}
+  Tick tick() const {return match?match->now:run.now;}
+  int people() const {return match?match->people():run.people();}
+  Phase phase() const {return match?match->phase:run.phase;}
+  Tick inputEpoch(int slot) const {return match?match->inputEpoch(slot):run.epoch;}
 };
-enum class Reject { Version = 1, Invalid, Missing, Playing, Full, Expired, Busy };
+enum class Reject { Version = 1, Invalid, Missing, Playing, Full, Expired, Busy, WrongRoom };
 struct Service {
   net::UdpSocket socket;
   std::map<int, Table> rooms;

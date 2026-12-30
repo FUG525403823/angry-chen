@@ -62,6 +62,9 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
   comboTime = blade ? 40 : 0;
   const bool counter = riposte > 0;
   const bool finale = combo == 3;
+  report.seen=a.seen;
+  report.eye=chest;
+  report.counter=counter;
   report.cleave=active(2) && (counter || finale || !blade);
   float power = followup * tune.damage * tune.gunDamage[gun] *
                 (counter ? 1.6f : finale ? 1.55f : combo == 2 ? 1.2f : 1.f);

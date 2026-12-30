@@ -2,7 +2,8 @@
 
 namespace ac::remix {
 namespace {
-Writer header(Packet type, const Run& r, Token key) {
+template<class Game>
+Writer header(Packet type, const Game& r, Token key) {
   Writer w(type);
   w.token(key);
   w.u32(r.now);
@@ -153,7 +154,8 @@ Writer herdPacket(const Run& r, Token key, int page) {
   }
   return w;
 }
-Writer eventPacket(const Run& r, Token key) {
+template<class Game>
+Writer effects(const Game& r, Token key, bool versus) {
   auto w = header(Packet::Effects, r, key);
   auto start = r.events.size();
   // Keep whole shots and the newest events. Leave space for the 40 byte
@@ -162,6 +164,7 @@ Writer eventPacket(const Run& r, Token key) {
   while (start && r.events.size() - start < 46 && r.events[start-1].tick + 14 >= r.now) {
     const auto& e = r.events[start-1];
     bytes += 19;
+    if(versus && e.kind==Fx::Hit) bytes+=2;
     if (e.kind == Fx::Shot) bytes += 3 + 7 * static_cast<std::size_t>(e.pattern.count);
     if (bytes > kMaxDatagram - 40) break;
     --start;
@@ -174,6 +177,7 @@ Writer eventPacket(const Run& r, Token key) {
     // original impulse for teammate animations, even if snapshots skip a shot.
     w.u8(e.kind == Fx::Shot ? e.flags | (e.pattern.step << 1) : e.flags);
     w.pos(e.at); w.pos(e.dest);
+    if(versus && e.kind==Fx::Hit) w.fixed(e.pattern.height);
     if (e.kind == Fx::Shot) {
       auto height = [&](float y) { w.u16(static_cast<int>(std::lround(y * 32.f))); };
       height(e.pattern.height);
@@ -183,6 +187,57 @@ Writer eventPacket(const Run& r, Token key) {
         w.pos(extra.at); height(extra.height); w.u8(extra.solid);
       }
     }
+  }
+  return w;
+}
+Writer eventPacket(const Run& r, Token key) {return effects(r,key,false);}
+Writer eventPacket(const Versus& r, Token key) {return effects(r,key,true);}
+
+Writer rosterPacket(const Versus& game,Token key) {
+  auto w=header(Packet::Roster,game,key);
+  w.u32(game.revision);
+  for(const auto& p:game.players) {
+    w.str(p.name);w.u8(p.role);w.u8(p.side);w.u8(p.skin);w.u8(p.kit);
+  }
+  return w;
+}
+Writer versusPacket(const Versus& r,Token key,int slot) {
+  auto w=header(Packet::Versus,r,key);
+  const auto& self=r.players[slot];
+  w.u32(r.revision);w.u32(r.runId);w.u32(self.input.ack);w.u32(self.input.controls.frame);
+  w.u8(static_cast<int>(r.phase));w.u8(r.map);w.u8(r.host);w.u8(r.size);
+  w.u32(r.timer);w.u32(r.elapsed);
+  w.u8(r.score[0]);w.u8(r.score[1]);w.u8(r.winner+1);w.u8(int(r.extra)|(int(r.forfeit)<<1));
+  const auto& ping=r.pings[self.side];
+  w.u8(ping.life);w.u8(ping.owner);w.pos(ping.at);w.fixed(ping.y);
+  for(const auto& p:r.players) {
+    const auto& f=p.body;
+    w.u8(int(p.present)|(p.online<<1)|(p.ready<<2)|(p.loaded<<3)|(p.departed<<4)|
+         (p.backToLobby<<5)|(f.aimed<<6));
+    if(!p.present && !p.departed) continue;
+    w.u8(p.swap+1);w.u16(p.pingMs);w.u8(p.life);w.u8(p.respawn);
+    w.pos(f.at);w.fixed(f.height);w.fixed(f.yaw);w.fixed(f.pitch);
+    w.u8(int(f.grounded)|(int(f.crouched)<<1)|(int(f.tucked)<<2)|(f.landing<<3));
+    w.fixed(f.vertical);
+    w.u8(f.hp);w.u8(f.maxHp);w.u8(f.shield);w.u8(f.immune);
+    w.u8(f.gun);w.u8(f.rage);w.u16(f.fury);w.u8(f.reload);w.u8(f.cooldown);
+    w.u8(f.dash);w.u8(f.dashLock);w.u8(f.parry);w.u8(f.parryLock);w.u8(f.stagger);
+    w.u8(f.riposte);w.u8(f.combo);w.u8(f.sustained);w.u8(p.lastHit);
+    w.u16(f.shots);w.u16(f.hits);w.u8(f.kills);w.u8(p.assists);w.u8(p.deaths);w.u32(f.damage);
+    w.u8(p.best);w.u8(p.streak);
+    const int visible=p.side==self.side?0:p.marked;
+    w.u8(visible);
+    if(visible) {w.pos(p.contact);w.fixed(p.contactY);}
+  }
+  const auto& f=self.body;
+  w.u8(self.killer+1);w.u8(self.cause);w.u16(self.taken);w.u16(self.dealt);
+  w.u8(f.styleLock);w.u8(self.shieldClock);
+  for(int i=0;i<3;++i) {w.u8(f.ammo[i]);w.u16(f.reserve[i]);}
+  w.fixed(f.recoil.yaw);w.fixed(f.recoil.pitch);w.fixed(f.cone());w.u8(f.recoil.next);w.fixed(f.cone(true));
+  w.u8(static_cast<int>(r.feed.size()));
+  for(const auto& frag:r.feed) {
+    w.u32(frag.serial);w.u32(frag.tick);w.u8(frag.attacker);w.u8(frag.victim);
+    w.u8(frag.weapon);w.u8(frag.assists);w.u8(frag.streak);w.u8(frag.head);
   }
   return w;
 }

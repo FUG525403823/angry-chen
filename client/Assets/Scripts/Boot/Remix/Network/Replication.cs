@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Ac.Remix
 {
-    internal enum Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless, Challenge }
+    internal enum Mode { Ranch, Tour, Cull, Hold, Escort, Evac, Endless, Challenge, Versus }
     internal enum Goal { Cull, Captain, Hold, Escort, Evac, King }
     internal enum Phase { Lobby, Loading, Fight, Draft, Vote, Result, Opening }
     internal enum Outcome { None, Victory, Defeat, Time, Lost, Evacuated }
@@ -43,7 +43,7 @@ namespace Ac.Remix
             return U32() == Data.Content || kind == Packet.Reject ? kind : 0;
         }
     }
-    internal sealed class Player
+    internal sealed partial class Player
     {
         public bool Present, Online, Ready, Loaded, SelfSave, Aiming, WantsOut, BackToLobby;
         public string Name;
@@ -186,7 +186,7 @@ namespace Ac.Remix
             return true;
         }
     }
-    internal sealed class State
+    internal sealed partial class State
     {
         public readonly Signature Cast=new Signature();
         public uint Tick, Epoch, Instance, Run, Ack, Frame;
@@ -210,7 +210,12 @@ namespace Ac.Remix
         public int NextKick;
         public int Hunt,Surge,Frost,Emergency;
         public int StyleLock, GadgetUses,GadgetLock;
-        public readonly Player[] Players = { new Player(), new Player(), new Player(), new Player() };
+        public readonly Player[] Players;
+        public State(bool versus=false) {
+            Players=new Player[versus?8:4];
+            for(int i=0;i<Players.Length;i++) Players[i]=new Player();
+            if(versus) Mode=Mode.Versus;
+        }
         public readonly int[] StationLock = new int[2];
         public readonly AmmoPack[] Packs = new AmmoPack[24];
         public int PackCount;

@@ -6,7 +6,7 @@
 
 namespace ac::remix {
 using Token = std::uint64_t;
-enum class Packet { Hello = 1, Welcome, Input, State, Reject, Resume, Herd, Bye, Effects };
+enum class Packet { Hello = 1, Welcome, Input, State, Reject, Resume, Herd, Bye, Effects, Roster, Versus };
 constexpr int kMaxDatagram = 1200;
 constexpr int kBurst = 12;
 

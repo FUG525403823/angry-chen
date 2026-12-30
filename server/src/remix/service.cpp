@@ -29,11 +29,16 @@ void Service::reject(net::Endpoint to, Token nonce, Reject why) {
 void Service::welcome(int code, int slot) {
   auto& room = rooms.at(code);
   const auto& peer = room.peers[slot];
-  const auto& p = room.run.players[slot];
+  const auto& p = room.member(slot);
   Writer w(Packet::Welcome);
   w.token(peer.nonce); w.token(peer.token); w.u16(code); w.u8(slot);
   w.u32(p.input.ack); w.u32(p.input.controls.frame);
   send(peer.address, w);
+  if(room.match) {
+    send(peer.address,rosterPacket(*room.match,peer.token));
+    send(peer.address,versusPacket(*room.match,peer.token,slot));
+    return;
+  }
   send(peer.address, statePacket(room.run, peer.token, slot));
   for(int page=0;page<herdPages(room.run);++page) send(peer.address, herdPacket(room.run, peer.token,page));
 }
@@ -56,13 +61,14 @@ void Service::receive(net::Endpoint from, std::span<const std::uint8_t> bytes) {
     // In a challenge the destination byte is a boss ID. Only the server
     // resolves its home, including when a client retries the greeting.
     const bool challenge=mode==static_cast<int>(Mode::Challenge);
-    if (!r.done() || !validName(name) || mode > static_cast<int>(Mode::Challenge) ||
-        map >= (challenge?kBossCount:static_cast<int>(kMaps.size())) || level >= static_cast<int>(kDifficulties.size()))
+    const bool versus=mode==static_cast<int>(Mode::Versus);
+    if (!r.done() || !validName(name) || mode > static_cast<int>(Mode::Versus) || (solo && versus) ||
+        map >= (versus?2:challenge?kBossCount:static_cast<int>(kMaps.size())) || level >= static_cast<int>(kDifficulties.size()))
       return reject(from, key, Reject::Invalid);
     for (auto& [id, room] : rooms) {
-      for (int i = 0; i < 4; ++i) {
+      for (int i = 0; i < room.limit(); ++i) {
         const auto& old = room.peers[i];
-        if (old.address == from && old.nonce == key && room.run.players[i].present)
+        if (old.address == from && old.nonce == key && room.member(i).present)
           return welcome(id, i);
       }
     }
@@ -70,6 +76,11 @@ void Service::receive(net::Endpoint from, std::span<const std::uint8_t> bytes) {
       if (rooms.size() >= (solo ? 1u : 64u)) return reject(from, key, Reject::Busy);
       code = 1000 + static_cast<int>(entropy() % 9000);
       while (rooms.contains(code)) code = code == 9999 ? 1000 : code + 1;
+      if(versus) {
+        auto& match=rooms[code].match;
+        match=std::make_unique<Versus>();
+        match->map=map;match->runId=entropy()>>1;
+      }
       auto& run = rooms[code].run;
       run.mode = static_cast<Mode>(mode);
       run.selectedBoss=challenge?map:-1;
@@ -81,8 +92,9 @@ void Service::receive(net::Endpoint from, std::span<const std::uint8_t> bytes) {
       return reject(from, key, Reject::Missing);
     }
     auto& room = rooms.at(code);
-    if (room.run.phase != Phase::Lobby) return reject(from, key, Reject::Playing);
-    const int slot = room.run.add(name);
+    if(versus!=static_cast<bool>(room.match)) return reject(from,key,Reject::WrongRoom);
+    if (room.phase() != Phase::Lobby) return reject(from, key, Reject::Playing);
+    const int slot = room.match?room.match->add(name):room.run.add(name);
     if (slot < 0) return reject(from, key, Reject::Full);
     const Token token = (static_cast<Token>(entropy()) << 32) | entropy();
     room.peers[slot] = {from, token ? token : 1u, key};
@@ -90,22 +102,35 @@ void Service::receive(net::Endpoint from, std::span<const std::uint8_t> bytes) {
     return welcome(code, slot);
   }
   for (auto& [code, room] : rooms) {
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < room.limit(); ++i) {
       auto& peer = room.peers[i];
-      auto& p = room.run.players[i];
+      auto& p = room.member(i);
       if (!p.present || peer.token != key) continue;
       if (type == Packet::Resume) {
         const auto nonce = r.token();
         if (!nonce || nonce != peer.nonce || !r.done()) return;
         peer.address = from;
-        p.heard = room.run.now;
+        p.heard = room.tick();
         p.online = true;
         return welcome(code, i);
       }
       if (!(peer.address == from)) return;
-      if (type == Packet::Bye && r.done()) { room.run.remove(i); return; }
-      if (type == Packet::Input && acceptInput(r, room.run.now, room.run.epoch, p.input)) {
-        p.heard = room.run.now;
+      if (type == Packet::Bye && r.done()) {
+        if(room.match) room.match->remove(i); else room.run.remove(i);
+        return;
+      }
+      const auto frame=p.input.controls.frame;
+      if (type == Packet::Input && acceptInput(r, room.tick(), room.inputEpoch(i), p.input)) {
+        if(room.match && p.input.controls.frame!=frame) {
+          auto& delay=room.match->players[i].pingMs;
+          const auto seen=p.input.controls.seen;
+          if(seen>0 && seen<=room.tick()) {
+            const int lag=static_cast<int>(std::min<Tick>(room.tick()-seen,100))*1000/kHz;
+            const int measured=std::max(0,lag-(room.phase()==Phase::Fight?40:0));
+            delay=delay?(delay*4+measured)/5:measured;
+          }
+        }
+        p.heard = room.tick();
         p.online = true;
       }
       return;
@@ -129,9 +154,28 @@ void Service::step() {
   ++idle;
   for (auto& [code, room] : rooms) {
     (void)code;
+    if(room.match) {
+      auto& match=*room.match;
+      match.step();
+      for(int i=0;i<kSeats;++i) {
+        const auto& p=match.players[i];
+        if(!p.present || !p.online) continue;
+        idle=0;
+        if(match.now%(match.phase==Phase::Fight?2:5)) continue;
+        auto& dst=room.peers[i];
+        if(dst.roster!=match.revision || match.now%kHz==0) {
+          send(dst.address,rosterPacket(match,dst.token));
+          dst.roster=match.revision;
+        }
+        send(dst.address,versusPacket(match,dst.token,i));
+        if(match.phase==Phase::Fight && !match.events.empty() && match.events.back().tick+14>=match.now)
+          send(dst.address,eventPacket(match,dst.token));
+      }
+      continue;
+    }
     auto& run = room.run;
     run.step();
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < room.limit(); ++i) {
       const auto& p = run.players[i];
       if (!p.present || !p.online) continue;
       if (run.now - p.heard < 2 * kHz) idle = 0;
@@ -145,7 +189,7 @@ void Service::step() {
       }
     }
   }
-  std::erase_if(rooms, [](const auto& item) { return !item.second.run.people(); });
+  std::erase_if(rooms, [](const auto& item) { return !item.second.people(); });
 }
 
 int serve(int argc, char** argv) {

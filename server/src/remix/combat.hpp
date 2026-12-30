@@ -111,6 +111,7 @@ struct ShotPattern {
   std::array<Impact, 8> extra{};
   int step = 0;
 };
+struct Ray {Vec dir{}; float slope=0, stop=0;};
 struct Shot {
   int weapon = 0;
   Vec start{}, end{};
@@ -118,6 +119,11 @@ struct Shot {
   float endHeight = -1.f;
   ShotPattern pattern{};
   bool precise = false, cleave = false, relay = false;
+  // PvP tests these rays only after all players have moved this tick.
+  std::array<Ray,9> rays{};
+  float eye=0;
+  Tick seen=0;
+  bool counter=false;
 };
 
 struct Recoil {

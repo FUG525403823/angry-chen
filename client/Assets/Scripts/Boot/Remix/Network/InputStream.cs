@@ -3,9 +3,9 @@ using System.Text;
 
 namespace Ac.Remix
 {
-    internal enum Packet : byte { Hello = 1, Welcome, Input, State, Reject, Resume, Herd, Bye, Effects }
+    internal enum Packet : byte { Hello = 1, Welcome, Input, State, Reject, Resume, Herd, Bye, Effects, Roster, Versus }
     internal enum Op : byte { Fire = 1, Reload, Dash, Rage, Switch, Tool, Ping, Ready, Loaded, Pick,
-                              Vote, Again, Extract, Leave, Loadout, Pause, Configure, Parry, Kit, Gadget, Jump }
+                              Vote, Again, Extract, Leave, Loadout, Pause, Configure, Parry, Kit, Gadget, Jump, Side, Hero, Style, PickCourt }
     internal static class RoomSelection
     {
         public static int Pack(Mode mode, int map, int difficulty,int boss=0)
