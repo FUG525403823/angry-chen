@@ -154,9 +154,11 @@ namespace Ac.Preview
             starting=true;
             solo.Enabled=join.Enabled=host.Enabled=false;
             try {
-                await StartServer(false);
-                message.Text="服务已开启。开服电脑可退出游戏，请保持本窗口运行，待所有人结束后再关闭。";
+                await StartServer(local.Text=="127.0.0.1");
+                message.Text=local.Text=="127.0.0.1"?"仅此电脑可加入，结束后请关闭启动器。":
+                    "服务已开启。开服电脑可退出游戏，请保持本窗口运行，待所有人结束后再关闭。";
                 host.Text="再次进入本机服务";
+                local.Enabled=false;
                 check.Start();
                 Play("127.0.0.1");
             } catch(Exception ex) {StopServer();message.Text=ex.Message;}
@@ -165,6 +167,7 @@ namespace Ac.Preview
         internal void StopServer()
         {
             check.Stop();
+            local.Enabled=true;
             if(service==null) return;
             try {if(!service.HasExited) {service.Kill();service.WaitForExit(1500);}}
             catch(InvalidOperationException) { }

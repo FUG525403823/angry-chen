@@ -9,7 +9,7 @@ namespace Ac.Remix
         // is measured from a server snapshot, including the floor and headroom.
         bool travelProof;
         int waypoint,arrived=-1,entered;
-        float peakFeet,peakEye,minEye=10,peakDrift;
+        float peakFeet,peakEye,minEye=10,peakDrift,stationPeak;
         bool touchedGround,blockedCeiling,shotInAir,ducked,evaded;
         enum Step { Walk, JumpBox, EnterLow, LeaveLow }
         readonly struct Stop
@@ -41,7 +41,8 @@ namespace Ac.Remix
                 new Stop(5.21f,0,3,Step.Walk,"balcony",-90),
                 new Stop(7.57f,0,3),new Stop(7.57f,3.26f,3),new Stop(11.45f,3.26f,3),
                 new Stop(11.45f,5.06f,3,Step.Walk,"apartment",0),
-                new Stop(11.45f,13.24f),new Stop(15.68f,13.24f),new Stop(15.68f,3.94f),
+                new Stop(11.45f,13.24f),new Stop(16.66f,13.24f),
+                new Stop(16.66f,7.46f),new Stop(15.68f,3.94f),
                 new Stop(15.68f,2.5f,0,Step.EnterLow,"crawl",180),new Stop(15.68f,.63f,0,Step.LeaveLow),
                 new Stop(15.68f,-3.97f),new Stop(15.68f,-5.96f,1.30f,Step.JumpBox,"planter",180),
                 new Stop(15.68f,-8.45f),new Stop(12.48f,-8.45f),new Stop(12.48f,-4.44f),
@@ -114,18 +115,25 @@ namespace Ac.Remix
                 pose.Held=Held.Crouch;pose.X=1;
                 minEye=Math.Min(minEye,view.transform.position.y);
                 ducked|=p.Crouched && p.Grounded;
-            } else if(tick<100) {
+            } else if(tick<(s.Map==5?140:100)) {
                 if(p.Grounded && !p.Crouched && captured.Add("ground-dash")) Press(Op.Dash);
                 evaded|=p.Dash>0;
+                if(s.Map==5 && evaded) {
+                    // The space station launches a grounded dodge for 48
+                    // ticks. A jump during the boost must not stack on it.
+                    stationPeak=Math.Max(stationPeak,p.Height);
+                    if(tick>=90 && captured.Add("boost-jump")) Press(Op.Jump);
+                }
             } else {
                 if(peakFeet<1.02f || peakFeet>1.08f || peakEye<2.45f || minEye>1.09f ||
-                    !shotInAir || !ducked || !evaded || !touchedGround || p.Crouched || !p.Grounded) {
+                    !shotInAir || !ducked || !evaded || !touchedGround || p.Crouched || !p.Grounded ||
+                    (s.Map==5 && Math.Abs(stationPeak-1.36f)>.02f)) {
                     DuelFail("movement "+peakFeet+" eye="+peakEye+"/"+minEye+" shot="+shotInAir+
-                        " low="+ducked+" dash="+evaded+" landing="+touchedGround);
+                        " low="+ducked+" dash="+evaded+" landing="+touchedGround+" boost="+stationPeak);
                     return;
                 }
                 Debug.Log("[motion] PASS map="+s.Map+" height="+peakFeet+" eye="+peakEye+"/"+minEye+
-                    " air shot, landing, crouch walk and ground dodge");
+                    " air shot, landing, crouch walk and ground dodge, boost="+stationPeak);
                 Application.Quit(0);
             }
         }

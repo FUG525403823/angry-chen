@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0xfcd1fa29u;
+inline constexpr std::uint32_t kContent = 0x559d76e3u;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -619,7 +619,7 @@ inline constexpr std::array<Volume,43> kSolidsPv1{{
   {{-15.4f,-4},{1.4f,1},0,1.25f,{0,0},1},
   {{15.4f,4},{1.4f,1},0,1.25f,{0,0},1}
 }};
-inline constexpr std::array<Vec,6> kStartsPv1{{{-3.8f,-19},{3.8f,-19},{-1,-20},{1,-20},{-15,-19},{15,-19}}};
+inline constexpr std::array<Vec,8> kStartsPv1{{{-3.8f,-19},{3.8f,-19},{-1,-20},{1,-20},{-15,-19},{15,-19},{-2.2f,-12.5f},{2.2f,-12.5f}}};
 inline constexpr std::array<Volume,63> kSolidsPv2{{
   {{0,0},{1.7f,1.7f},0,1.12f,{0,0},16},
   {{0,0},{0.8f,0.8f},1.12f,8.6f,{0,0},11},
@@ -735,7 +735,7 @@ inline constexpr std::array<Volume,47> kSolidsPv3{{
   {{6.8f,-10.8f},{0.5f,0.5f},0,3.12f,{0,0},11},
   {{-6.8f,10.8f},{0.5f,0.5f},0,3.12f,{0,0},11}
 }};
-inline constexpr std::array<Vec,6> kStartsPv3{{{-3.5f,-17},{3.5f,-17},{-1,-18},{1,-18},{-15,-17},{15,-17}}};
+inline constexpr std::array<Vec,8> kStartsPv3{{{-3.5f,-17},{3.5f,-17},{-1,-18},{1,-18},{-15,-17},{15,-17},{-2,-11.6f},{4.8f,-11.6f}}};
 inline constexpr std::array<Court,4> kCourts{{
   {28,36,kSolidsPv0,kStartsPv0},
   {18,22,kSolidsPv1,kStartsPv1},

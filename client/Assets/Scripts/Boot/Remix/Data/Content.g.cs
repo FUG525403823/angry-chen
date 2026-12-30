@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0xfcd1fa29u;
+    public const uint Content = 0x559d76e3u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -697,7 +697,7 @@ internal static class Data {
             new Solid(-17.45f,5.4f,0.35f,0.6f,0,2.8f,0,0,Surface.Column),
             new Solid(-15.4f,-4,1.4f,1,0,1.25f,0,0,Surface.Crate),
             new Solid(15.4f,4,1.4f,1,0,1.25f,0,0,Surface.Crate)
-        },new Point[]{new Point(-3.8f,-19),new Point(3.8f,-19),new Point(-1,-20),new Point(1,-20),new Point(-15,-19),new Point(15,-19)},new Zone[]{
+        },new Point[]{new Point(-3.8f,-19),new Point(3.8f,-19),new Point(-1,-20),new Point(1,-20),new Point(-15,-19),new Point(15,-19),new Point(-2.2f,-12.5f),new Point(2.2f,-12.5f)},new Zone[]{
             new Zone("中央驿站",0,0),
             new Zone("西长街",-23,1),
             new Zone("东长街",23,-1),
@@ -833,7 +833,7 @@ internal static class Data {
             new Solid(-2.1f,9.6f,1.74f,0.62f,0,2.55f,0,0,Surface.Wall),
             new Solid(6.8f,-10.8f,0.5f,0.5f,0,3.12f,0,0,Surface.Column),
             new Solid(-6.8f,10.8f,0.5f,0.5f,0,3.12f,0,0,Surface.Column)
-        },new Point[]{new Point(-3.5f,-17),new Point(3.5f,-17),new Point(-1,-18),new Point(1,-18),new Point(-15,-17),new Point(15,-17)},new Zone[]{
+        },new Point[]{new Point(-3.5f,-17),new Point(3.5f,-17),new Point(-1,-18),new Point(1,-18),new Point(-15,-17),new Point(15,-17),new Point(-2,-11.6f),new Point(4.8f,-11.6f)},new Zone[]{
             new Zone("钟楼广场",0,0),
             new Zone("香蕉弯巷",-16,4),
             new Zone("香蕉弯巷",-18,-7),

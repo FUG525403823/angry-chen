@@ -295,3 +295,81 @@ AC_TEST(remix_versus_four_by_four_class_pairs_and_spawns) {
     AC_CHECK(t.dash && !t.immune);
   }
 }
+
+AC_TEST(remix_versus_rewind_crouched_and_airborne_targets_across_cover) {
+  for(int pose=0;pose<3;++pose) {
+    auto r=versus();
+    place(r,0,{0,-12},0,3);place(r,1,{0,-6},180);
+    auto& shooter=r.players[0];auto& target=r.players[1];
+    shooter.input.controls.held=Aim;shooter.input.lastInput=r.now;
+    auto& t=target.body;
+    // Only the historical target occupies this line. Current XZ, stance
+    // and altitude are all intentionally different when the shot arrives.
+    const auto seen=r.now;
+    const float height=pose==2?1.f:0.f;
+    t.history.record(seen,t.at,height,pose==1);
+    t.at={2,-6};
+    moveTime(r,9);
+    const float angle=std::atan2(height+(pose==1?kLowEye:kStandEye)-kStandEye,6.f)/kRad;
+    r.action(0,Action{1,seen,r.inputEpoch(0),Op::Fire,0,0,angle});
+    moveTime(r);
+    AC_CHECK(t.hp==20 && r.players[0].body.damage==130);
+    // Once the 200 ms window has elapsed the same stale sample must miss.
+    shooter.body.cooldown=0;shooter.body.recoil={};
+    r.action(0,Action{2,seen,r.inputEpoch(0),Op::Fire,0,0,angle});
+    moveTime(r);
+    AC_CHECK(t.hp==20 && shooter.body.shots==2);
+  }
+  auto r=versus();
+  place(r,0,{-1.8f,-10},0,3);place(r,1,{-1.8f,-6},180);
+  auto& enemy=r.players[1];
+  enemy.input.controls.held=Crouch;enemy.input.lastInput=r.now;
+  moveTime(r);
+  AC_CHECK(enemy.body.crouched);
+  r.skill(0,0,true);
+  AC_CHECK(!enemy.marked);
+  command(r,0,Op::Fire,0,0,-8);moveTime(r);
+  AC_CHECK(enemy.body.hp==150);
+  enemy.input.controls.held=0;moveTime(r);
+  r.skill(0,0,true);
+  AC_CHECK(enemy.marked==kPvMarkTicks);
+  const auto contact=enemy.contact;
+  enemy.body.at={0,-17};
+  moveTime(r,3);
+  r.skill(0,180,false);
+  AC_CHECK(enemy.marked==kPvMarkTicks-3 && (enemy.contact-contact).len()<.001f);
+}
+
+AC_TEST(remix_versus_apartment_floor_blocks_shots_scans_melee_and_damage) {
+  for(bool upstairs:{true,false}) {
+    auto room=versus(2,1);
+    place(room,0,{12,-3},0,3);place(room,1,{12,0},180);
+    auto& f=room.players[0].body;auto& t=room.players[1].body;
+    (upstairs?f:t).height=3;
+    moveTime(room);
+    AC_CHECK(std::abs(t.height-f.height)==3.f && f.grounded && t.grounded);
+    room.skill(0,0,true);
+    command(room,0,Op::Fire,0,0,upstairs?-45.f:45.f);moveTime(room);
+    AC_CHECK(!room.players[1].marked && t.hp==150 && f.shots==1);
+    f.at={12,-1};moveTime(room);
+    f.role=2;f.gun=2;f.recoil={};f.cooldown=0;
+    command(room,0,Op::Fire);room.slash(0,f.at,{0,1},true);moveTime(room);
+    AC_CHECK(t.hp==150 && f.shots==2 && !f.hits);
+  }
+}
+
+AC_TEST(remix_versus_respawn_avoids_camped_positions) {
+  for(int map:{0,1}) for(int seats:{2,8}) {
+    auto r=versus(seats,map);
+    auto& p=r.players[0];
+    for(const auto& spot:r.layout().starts) {
+      r.players[1].body.at=spot;
+      p.body.hp=0;
+      r.spawn(0,false);
+      AC_CHECK((p.body.at-spot).len()>1.5f);
+      // In a duel there is always a covered alternative to a camped point.
+      const auto gap=p.body.at-spot;
+      if(seats==2) AC_CHECK(r.arena().trace(spot,gap.unit(),gap.len(),kStandEye)<gap.len());
+    }
+  }
+}
