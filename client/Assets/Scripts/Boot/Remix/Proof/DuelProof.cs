@@ -20,7 +20,9 @@ namespace Ac.Remix
     internal sealed partial class RemixGame
     {
         bool duelProof,duelTiming,duelImages,duelDone;
-        int requestSeat,firstTotal,desiredRole,observedLife;
+        int requestSeat,firstTotal,desiredRole,observedLife,nextReport;
+        bool drawFirst,sawExtra;
+        long matchStart;
         uint runStart,lastSample;
         string expectedCareer;
         DuelPath duelPath;
@@ -43,6 +45,7 @@ namespace Ac.Remix
             int.TryParse(Arg("-proofSize"),out partySize);
             dropPlanned=Arg("-proofDrop")=="1";
             duelTiming=Arg("-proofTiming")=="1";
+            drawFirst=Arg("-proofDraw")=="1";
             travelProof=Arg("-proofTravel")=="1";
             duelImages=Arg("-proofImages")=="1" && !duelTiming;
             if(partySize<2 || partySize>8 || requestSeat<0 || requestSeat>=partySize || Map>1) {
@@ -133,7 +136,16 @@ namespace Ac.Remix
             if(page==Page.End) {
                 proofBoard=false;
                 if(captured.Add("end"+s.Instance)) {
-                    if(s.Forfeit || s.Red+s.Blue==0 || DuelSaveWarning || Duels.total.played!=firstTotal+s.Instance ||
+                    bool nilDraw=drawFirst && !replayed;
+                    if(nilDraw) {
+                        double seconds=(WatchTime.GetTimestamp()-matchStart)/(double)WatchTime.Frequency;
+                        if(!sawExtra || !s.Overtime || s.Winner!=2 || s.Red+s.Blue!=0 || Duels.total.tied!=1 ||
+                           Math.Abs(seconds-Data.PvMatchSeconds-Data.PvExtraSeconds)>2) {
+                            DuelFail("draw clock or record "+seconds);return;
+                        }
+                        Debug.Log("[duel] full draw seconds="+seconds.ToString("F2"));
+                    }
+                    if(s.Forfeit || (!nilDraw && s.Red+s.Blue==0) || DuelSaveWarning || Duels.total.played!=firstTotal+s.Instance ||
                        Duels.Record(s,session.Slot,session.Code) || JsonUtility.ToJson(Record)!=expectedCareer ||
                        VersusCareer.Open(duelFile).total.played!=Duels.total.played) {
                         DuelFail("score or career");return;
@@ -153,6 +165,7 @@ namespace Ac.Remix
             if(runStart!=s.Run) {
                 replayed=runStart!=0;
                 runStart=s.Run;duelPath=new DuelPath();lastSample=0;trialPose=default;
+                matchStart=WatchTime.GetTimestamp();nextReport=15*Data.Hz;
                 if(me.Hp!=Data.PvHealth[desiredRole] || me.Kit.Upgrades!=0 || me.Kit.Gadget!=0 ||
                    me.Mods!=0 || me.Tool!=0 || me.Contract!=0 || me.Cards!=0 || me.Role!=desiredRole ||
                    me.Kit.Suit!=Record.KitFor(desiredRole).Suit || me.Skin!=Record.PreviewSkin(desiredRole)) {
@@ -172,7 +185,18 @@ namespace Ac.Remix
                         if(session.Press(Op.Jump,trialPose)) BeginJump();
                     }
                     if(s.Elapsed>49 && captured.Add("ping"+s.Instance)) session.Press(Op.Ping,trialPose);
+                } else if(drawFirst && !replayed) {
+                    trialPose=new Sample {Yaw=me.Yaw};
+                    if(s.Overtime && !sawExtra) {
+                        sawExtra=true;DuelFrame("overtime");
+                        Debug.Log("[duel] overtime elapsed="+s.Elapsed+" left="+s.Time);
+                    }
                 } else trialPose=duelPath.Input(session);
+                if(s.Elapsed>=nextReport) {
+                    nextReport+=15*Data.Hz;
+                    Debug.Log("[duel] elapsed="+s.Elapsed+" score="+s.Red+"-"+s.Blue+" shots="+me.Shots+
+                              " at="+me.At.X+","+me.At.Z+" life="+me.Life+" hp="+me.Hp);
+                }
             }
             pose=trialPose;
             jumped|=!me.Grounded && me.Height>.33f;knelt|=me.Crouched;

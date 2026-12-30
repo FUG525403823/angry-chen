@@ -5,11 +5,13 @@ param(
     [ValidateSet(2,4,6,8)][int]$Players=8,
     [ValidateRange(0,1)][int]$Map=0,
     [switch]$Timing,
+    [switch]$Draw,
     [switch]$Traversal,
     [switch]$Images,
     [switch]$Reconnect
 )
 $ErrorActionPreference='Stop'
+if($Draw -and ($Timing -or $Traversal)){throw 'Draw requires a normal two-round test'}
 if($Traversal -and ($Players -ne 2 -or $Reconnect -or $Timing)){throw 'Traversal requires two clients'}
 if($Timing -and ($Players -ne 8 -or $Images -or $Reconnect)){throw 'Timing requires 8 seats without screenshots or outages'}
 $folder=(Resolve-Path -LiteralPath $Player).Path
@@ -51,6 +53,7 @@ try {
             '-proofSize',$Players,'-proofMute',1,'-proofDuel',1)
         if($Images -and $i -eq 0){$options+=@('-proofImages',1)}
         if($Traversal){$options+=@('-proofTravel',1)}
+        if($Draw){$options+=@('-proofDraw',1)}
         if($Timing){$options+=@('-proofTiming',1)}
         if($Reconnect -and $i -eq ($Players-1)){$options+=@('-proofDrop',1)}
         $p=Start-Process -FilePath $exe -ArgumentList $options -WindowStyle Hidden -WorkingDirectory $folder -PassThru
@@ -86,6 +89,7 @@ try {
         if($Traversal){$lines|Where-Object {$_ -match '\[motion\]|PASS traversal'};continue}
         if($Timing){Get-Content "$root/seat-$i/timing.txt";continue}
         $scores=@($lines|ForEach-Object {if($_ -match '\[duel\] result (\d+-\d+ mvp=\d+ run=\d+)'){ $Matches[1] }})
+        if($Draw -and !($lines -match '\[duel\] full draw seconds=')){throw "No verified draw $i"}
         if($scores.Count -ne 2){throw "Missing match $i"}
         if($i -eq 0){$first=$scores -join ' / '}
         elseif($first -ne ($scores -join ' / ')){throw "Scoreboard mismatch $i"}

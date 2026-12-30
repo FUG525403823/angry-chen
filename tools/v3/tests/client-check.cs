@@ -42,6 +42,36 @@ internal static class Check
         Assert(h.Read(Page(0,0),1,12) && h.Count==0,"reset");
         Console.WriteLine("REMIX HERD PAGES PASS");
     }
+    // Exercise the same pursuit used by the scripted matches. Run regular
+    // movement with centimetre snapshots and different command cadences.
+    static bool ReachSightLine(Court field,int red,int blue,int offset)
+    {
+        var spawn=field.Starts[0];
+        var at=new[]{spawn,new Point(-spawn.X,-spawn.Z)};
+        var view=new Point[2];var goal=new Point[2];var move=new Point[2];
+        int[] next={0,0};
+        for(int tick=0;tick<11*Data.Hz;tick++) {
+            if(tick%2==0) {
+                for(int i=0;i<2;i++) view[i]=new Point((float)Math.Round(at[i].X,2),(float)Math.Round(at[i].Z,2));
+                if(DuelPath.Gap(view[0],view[1])<24 &&
+                   field.Visible(view[0],Data.StandEye,view[1],Data.StandEye)) return true;
+                for(int i=0;i<2;i++) if(tick>=next[i] || DuelPath.Gap(view[i],goal[i])<.6f) {
+                    goal[i]=DuelPath.Route(field,view[i],view[1-i]);
+                    next[i]=tick+13;
+                }
+            }
+            for(int i=0;i<2;i++) {
+                if(i==1 && tick<offset) continue;
+                if(tick%(i==0?red:blue)==0 || tick==offset) {
+                    double yaw=Math.Atan2(goal[i].X-view[i].X,goal[i].Z-view[i].Z);
+                    move[i]=new Point((float)Math.Sin(yaw)*Data.Sprint/Data.Hz,(float)Math.Cos(yaw)*Data.Sprint/Data.Hz);
+                }
+                float floor=0;
+                at[i]=field.Move(at[i],move[i].X,move[i].Z,false,true,ref floor);
+            }
+        }
+        return false;
+    }
     static void Courts()
     {
         foreach(var field in Data.Courts) {
@@ -56,7 +86,13 @@ internal static class Check
             Assert(Math.Abs(h-3)<.01f,"slope arrival "+field.Name);
             Assert(!field.Visible(at,1.55f,at,4.55f),"through floor");
         }
-        Console.WriteLine("REMIX COURTS PASS");
+        int passes=0;
+        foreach(var field in Data.Courts)
+            for(int a=1;a<=4;a++) for(int b=1;b<=4;b++) for(int start=0;start<6;start++) {
+                Assert(ReachSightLine(field,a,b,start),"approach "+field.Name+" "+field.Depth+" "+a+"/"+b+"/"+start);
+                ++passes;
+            }
+        Console.WriteLine("REMIX COURTS PASS approaches="+passes);
     }
     static void Main()
     {

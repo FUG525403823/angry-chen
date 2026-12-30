@@ -13,7 +13,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $RoslynDirectory 'csc.exe'))) { thro
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'build/scratch/client-baseline') | Out-Null
 $remix = Join-Path $root 'client/Assets/Scripts/Boot/Remix'
 $exe = Join-Path $root 'build/scratch/client-baseline/RemixCheck.exe'
-$sources = @('Data/Gun.cs','Data/MapData.cs','Data/Court.cs','Data/Contacts.cs','Data/Content.g.cs','Network/InputStream.cs','Network/Replication.cs','Network/Session.cs','Network/Versus.cs','Network/OnlineChannel.cs','Profile/DisplayModes.cs') | ForEach-Object { Join-Path $remix $_ }
+$sources = @('Data/Gun.cs','Data/MapData.cs','Data/Court.cs','Data/Contacts.cs','Data/Content.g.cs','Network/InputStream.cs','Network/Replication.cs','Network/Session.cs','Network/Versus.cs','Network/OnlineChannel.cs','Proof/DuelPath.cs','Profile/DisplayModes.cs') | ForEach-Object { Join-Path $remix $_ }
 & (Join-Path $RoslynDirectory 'csc.exe') /nologo /warnaserror /langversion:latest /out:$exe $sources (Join-Path $root 'tools/v3/tests/client-check.cs')
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 & $exe
