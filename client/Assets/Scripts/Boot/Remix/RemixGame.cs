@@ -325,6 +325,7 @@ namespace Ac.Remix
             StopHelper(); Close(); audioRig?.Dispose(); scenery?.Dispose(); DropPhotos();
             weapon?.Dispose();
             signature?.Dispose();
+            combatLight?.Dispose();
             foreach(var ally in allies) ally?.Dispose();
             FlareBatch.Release(); Art.ClearCache();
         }

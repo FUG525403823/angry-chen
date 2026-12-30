@@ -11,7 +11,7 @@ namespace Ac.Remix
     {
         const int Rate=24000;
         readonly AudioSource[] voices=new AudioSource[28];
-        readonly AudioClip[] clips=new AudioClip[45];
+        readonly AudioClip[] clips=new AudioClip[ImpactClipCount];
         readonly System.Random noise=new System.Random(47421);
         int voice;
         readonly float[] levels=new float[28];
@@ -36,7 +36,7 @@ namespace Ac.Remix
         static double Wave(double phase) => Math.Sin(Math.PI*2*phase);
         AudioClip Make(int id)
         {
-            float length=id>=27?.5f:id==8?.71f:id==4?.10f:id==5?.31f:id==10?.07f:
+            float length=id>=45?ContactLength(id):id>=27?.5f:id==8?.71f:id==4?.10f:id==5?.31f:id==10?.07f:
                          id==24?.047f:id>=23?.17f:.44f;
             float[] samples=new float[(int)(length*Rate)];
             double low=0;
@@ -113,7 +113,7 @@ namespace Ac.Remix
                         v=(low+Wave((id==13?290:196)*t)*.48+hiss*.28)*Math.Exp(-44*t);
                         if(t>contact) v+=(Wave(1670*tail)*.22+hiss*.59+low)*Math.Exp(-68*tail);
                         break;
-                    default: v=id>=31?CastNoise(id,t,q,hiss,low):(Wave(345*t+600*t*t)+low*.46)*Math.Exp(-6*t); break;
+                    default: v=id>=45?ImpactNoise(id,t,q,hiss,low):id>=31?CastNoise(id,t,q,hiss,low):(Wave(345*t+600*t*t)+low*.46)*Math.Exp(-6*t); break;
                 }
                 samples[i]=(float)(Math.Tanh(v)*.71*Math.Min(1,t*1300)*Math.Min(1,(length-t)*100));
             }
@@ -143,8 +143,9 @@ namespace Ac.Remix
                 case Fx.Deflect: Play(21,at,own,.8f); break;
                 case Fx.Stagger: if(own) Play(22,at,true,.77f); break;
                 case Fx.Swing:
+                    Play(e.Amount==6?48:44+Mathf.Clamp(e.Flags,1,3),at,own,own?.66f:.39f);
+                    break;
                 case Fx.Shot: Play(WeaponSound(e.Amount),at,own,own?.76f:.47f); break;
-                case Fx.Hit: if(own) Play((e.Flags&2)!=0?11:4,at,true,.32f); break;
                 case Fx.Damage: if(own) Play(3,at,true,.9f); break;
                 case Fx.Dodge: Play(5,at,own,.58f); break;
                 case Fx.Ping: Play(7,at,false,.75f); break;

@@ -32,6 +32,9 @@ namespace Ac.Remix
         readonly Text[] threats=new Text[8];
         readonly Emblem[] arrows=new Emblem[8];
         float hitAt=-10;
+        int hitValue,hitFlags;
+        uint hitGroup;
+        Color hitInk;
         int reloadTotal;
         void HeadsUp(RemixGame g)
         {
@@ -146,16 +149,19 @@ namespace Ac.Remix
                 var shade=arrows[i].gameObject.AddComponent<Shadow>();
                 shade.effectColor=Dark;shade.effectDistance=new Vector2(1,-2);
             }
-            reloadTotal=0;hitAt=-10;
+            reloadTotal=0;hitAt=-10;hitGroup=0;
         }
-        public void Confirm(Effect e)
+        public void Confirm(Effect e,uint group,Surface surface)
         {
-            if (!damage) return;
+            if(!damage) return;
+            if(group!=hitGroup) { hitGroup=group;hitValue=hitFlags=0; }
+            hitValue+=e.Amount;
+            hitFlags|=e.Flags;
             hitAt=Time.unscaledTime;
-            damage.text=e.Amount.ToString();
-            damage.color=(e.Flags&1)!=0?Sun:Paper;
+            damage.text=hitValue.ToString();
+            hitInk=(hitFlags&1)!=0?Sun:surface==Surface.Shield?Aqua:Paper;
             for(int i=0;i<marker.Length;++i)
-                marker[i].GetComponent<PanelInk>().color=(e.Flags&2)!=0?Coral:Sun;
+                marker[i].GetComponent<PanelInk>().color=(hitFlags&2)!=0?Coral:surface==Surface.Shield?Aqua:Sun;
         }
         // If the camera overlaps a fading boss, even its overhead marker can
         // be off screen. Show the bearing relative to the player's current yaw.
@@ -333,7 +339,12 @@ namespace Ac.Remix
                             hint="长按 "+game.Key(Bind.Use)+" 救援";
                     }
                 }
-                marker[i].gameObject.SetActive(since<.14f);
+                marker[i].gameObject.SetActive(since<.174f);
+                if(since<.174f) {
+                    float pulse=Mathf.Clamp01(1-since/.174f);
+                    marker[i].anchoredPosition=new Vector2(0,16+13*pulse*pulse);
+                    marker[i].localScale=V.one*((hitFlags==0?.86f:1.1f)*(.62f+.71f*pulse));
+                }
                 reticle[i].gameObject.SetActive(!scoped && sight);
                 // The arms are 90 degrees apart. Project the same two axes
                 // used for ray tests, including the short gun's flat fan.
@@ -360,8 +371,14 @@ namespace Ac.Remix
                 if(incoming.Length>0) { hint=incoming;tip.color=Coral; }
             }
             tip.text=hint;
-            damage.gameObject.SetActive(since<.38f);
-            damage.rectTransform.anchoredPosition=new Vector2(72,37+Mathf.Min(.4f,since)*127);
+            damage.gameObject.SetActive(since<.44f);
+            if(since<.44f) {
+                float fade=Mathf.Clamp01((.44f-since)*7.7f);
+                float pop=1-Mathf.SmoothStep(0,1,since/.117f);
+                damage.color=Alpha(hitInk,fade);
+                damage.rectTransform.localScale=V.one*(1+.32f*pop+((hitFlags&1)!=0?.16f:0));
+                damage.rectTransform.anchoredPosition=new Vector2(75+since*23,39+since*114);
+            }
             int n=0;
             bool touching=false;
             for(int i=0;i<link.Herd.Count;++i)

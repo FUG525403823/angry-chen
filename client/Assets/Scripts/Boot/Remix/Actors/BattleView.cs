@@ -45,6 +45,7 @@ namespace Ac.Remix
             for(int i=0;i<4;i++) allies[i]=new Squad(arenaRoot,i);
             weapon=new Armory(view.transform,arenaRoot,audioRig);
             signature=new SignatureView(arenaRoot,audioRig);
+            combatLight=new CombatLight(arenaRoot);
             ping=Put(arenaRoot,Cached("Ping",a=>{
                 a.Ring(V.up*.05f,1,.11f,Lit(Mint),24,true);
                 a.Tube(V.up*1.83f,V.up*1.27f,.25f,0,Lit(Mint),4);
@@ -56,6 +57,7 @@ namespace Ac.Remix
         {
             weapon.Reset();
             signature.Reset();
+            ResetImpacts();
             supplyUntil=0;
             arenaRoot.gameObject.SetActive(false);
             // Pool between waves as well as between spawns. A new boss type
@@ -238,6 +240,7 @@ namespace Ac.Remix
         void OnEffect(Effect e)
         {
             audioRig.Emit(e,session.Slot);
+            Notice(e);
             if(e.Kind==Fx.Split) {
                 var cut=XZ(e.At,.81f);
                 for(int j=0;j<24;j++) Particle(cut,Radius(j*137,4+j%5)+V.up*(j%7),Trail.Spark);
@@ -265,32 +268,30 @@ namespace Ac.Remix
                 supplyMessage=SupplyNames[e.Flags];
             }
             if(e.Kind==Fx.Pickup && e.Flags>=5 && e.Flags<5+Data.GadgetNames.Length) GadgetFeedback(e);
-            if (e.Kind==Fx.Hit && e.Slot==session.Slot) ui.Confirm(e);
             if(e.Kind==Fx.Swing) {
                 // Own swings are driven only by input + the authoritative shot
                 // count. A delayed FX packet must never replay an old blade pass.
                 if(e.Slot!=session.Slot) allies[e.Slot].Swing(e.Amount==6?0:Mathf.Clamp(e.Flags,1,3));
-                if(e.Amount==6) {
-                    for(int i=0;i<16;i++) Particle(XZ(e.At,.12f),Radius(22.5f*i,17)+V.up*1.6f,Trail.Spark);
-                }
             }
             if(e.Kind==Fx.Stagger && e.Slot==session.Slot) { weapon.FailGuard(); localDash=0; }
             if(e.Kind==Fx.Deflect) {
-                if(e.Slot==session.Slot) kick=Mathf.Max(kick,1.72f);
-                V center=(XZ(e.At)+XZ(e.Dest))*.5f+V.up*1.29f;
-                V side=V.Cross(V.up,XZ(e.Dest)-XZ(e.At)).normalized;
-                Particle(center-side*1.3f-V.up*.42f,side*2.6f+V.up*.84f,Trail.Line);
-                Particle(center-side*.92f+V.up*.79f,side*1.84f-V.up*1.58f,Trail.Line);
-                for(int i=0;i<30;i++) Particle(center,UnityEngine.Random.onUnitSphere*8,Trail.Spark);
+                bool own=e.Slot==session.Slot;
+                if(own) { kick=Mathf.Max(kick,1.32f); response=1;tilt=-1.24f; }
+                V to=XZ(e.Dest)-XZ(e.At);
+                V center=XZ(e.At,own?1.52f:1.31f)+to.normalized*Mathf.Min(.65f,to.magnitude*.5f);
+                if(own) center=V.Lerp(center,view.transform.position+view.transform.forward*.61f,.74f);
+                combatLight.Parry(center,own);
             }
             if(e.Kind==Fx.Shatter || e.Kind==Fx.Canister) {
-                for(int i=0;i<38;i++) Particle(XZ(e.At,e.Kind==Fx.Shatter?2:.4f),
+                combatLight.Break(XZ(e.At,e.Kind==Fx.Shatter?2:.4f),Surface.Shield,true);
+                for(int i=0;i<16;i++) Particle(XZ(e.At,e.Kind==Fx.Shatter?2:.4f),
                     UnityEngine.Random.onUnitSphere*9+V.up*2,Trail.Spark);
                 audioRig.Play(e.Kind==Fx.Shatter?7:9,XZ(e.At),false,.86f);
             }
-            if (e.Kind==Fx.Pulse || e.Kind==Fx.Crash)
+            if (e.Kind==Fx.Crash)
             {
-                int n=e.Kind==Fx.Crash?7:e.Flags==1?35:11;
+                combatLight.Slam(XZ(e.At),1.63f,false);
+                int n=5;
                 for(int i=0;i<n;++i) {
                     var v=UnityEngine.Random.insideUnitSphere*4.6f;
                     v.y=Mathf.Abs(v.y)+1;
@@ -422,7 +423,7 @@ namespace Ac.Remix
             {
                 bool found=false;
                 for(int j=0;j<h.Count;++j) if(h.Rows[j].Id==kv.Key){found=true;break;}
-                if(!found) gone.Add(kv.Key);
+                if(!found && !kv.Value.Departing(dt)) gone.Add(kv.Key);
             }
             foreach(var key in gone)
             {
@@ -453,13 +454,19 @@ namespace Ac.Remix
             var s=session.State;
             if (s.Paused) return;
             Predict(dt);
+            StepImpacts(dt);
             var p=session.Me;
             bool moving=pose.X!=0 || pose.Z!=0;
             swayClock+=dt*(moving?11:2.7f);
             view.transform.position=feet+V.up*((p.Hp<=0?.64f:1.55f+p.Height)+Mathf.Sin(swayClock)*(moving?.019f:.005f));
             aim.Step(s,p,dt);
             float pitch=Mathf.Clamp(pose.Pitch+aim.Offset.y,-85,85);
-            view.transform.rotation=Quaternion.Euler(-pitch-kick+bump,pose.Yaw+aim.Offset.x,-pose.X*(p.Dash>0?4:.77f));
+            if(!p.Melee || p.Hp<=0 || page!=Page.Battle) response=0;
+            float wave=response*Mathf.Cos((1-response)*5.3f);
+            view.transform.rotation=Quaternion.Euler(-pitch-kick+bump,pose.Yaw+aim.Offset.x,
+                -pose.X*(p.Dash>0?4:.77f)+tilt*wave);
+            view.transform.position+=view.transform.forward*(.035f*wave);
+            response=Mathf.MoveTowards(response,0,dt*6.2f);
             kick=Mathf.MoveTowards(kick,0,dt*8);
             float fov=(pose.Held&Held.Aim)!=0 && p.Reload==0 && !s.Carrying && p.Hp>0?Fov*(p.Weapon==7?.37f:.7324f):p.Dash>0?Fov+15:p.Fury>0?Fov+8:Fov;
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,dt*17);
@@ -506,6 +513,7 @@ namespace Ac.Remix
                 if(!spark) fx.Mesh.Rotate(0,dt*180,dt*160);
                 fx.Mesh.localScale=V.one*Mathf.Min(1,fx.Life*(spark?8:4));
             }
+            combatLight.Draw(view.transform,dt);
             scenery.Animate(s.Elapsed/(float)Data.Hz);
         }
     }

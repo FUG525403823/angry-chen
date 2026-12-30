@@ -7,7 +7,7 @@ namespace Ac.Remix
     internal sealed partial class Flock
     {
         public readonly Transform Root;
-        readonly Transform body, head, legsA, legsB, shadow, cue, dizzy;
+        readonly Transform puppet,depth, body, head, legsA, legsB, shadow, cue, dizzy;
         readonly MeshRenderer[] renderers;
         readonly MaterialPropertyBlock tint = new MaterialPropertyBlock();
         readonly Breed kind;
@@ -16,7 +16,7 @@ namespace Ac.Remix
         int lastTone, lastCoverage=16;
         public void Plates(State s) => boss?.Plates(s);
         public void ShowShadow(bool on) => shadow.gameObject.SetActive(on);
-        public bool CloseToCamera => lastCoverage<8;
+        public bool CloseToCamera => lastCoverage<8 || depth && depth.localScale.z<.6f;
         public int Id { get; private set; }
         public Breed Kind => kind;
         public V AimPoint => boss!=null || worm!=null ? head.position : Root.position + V.up * (Root.localScale.x * .91f);
@@ -24,7 +24,11 @@ namespace Ac.Remix
         {
             kind = breed;
             Root = Child(parent, "Flock • " + kind);
-            var puppet = Child(Root,"Puppet");
+            // A close-range boss can extend its snout beyond the player's eye.
+            // Tuck it along the horizontal line of sight without moving its
+            // footprint, shield nodes, guide model or telegraphs.
+            if(kind==Breed.Boss && map<12) depth=Child(Root,"Close stance");
+            puppet = Child(depth?depth:Root,"Puppet");
             int wool = kind == Breed.Runner ? 0xffb23e : kind == Breed.Spitter ? 0x95f692 :
                        kind == Breed.Tank ? 0x8db0cf : kind == Breed.Boss ? 0xfaf1cd : 0xfffaf2;
             if(kind==Breed.Boss && map>=12) {
@@ -139,6 +143,7 @@ namespace Ac.Remix
         public void Place(Sheep s, float dt, float t, bool hero = false, V? eye = null, Herd snap=null)
         {
             bool fresh = Id != s.Id || !Root.gameObject.activeSelf;
+            if(fresh) ResetReaction();
             Id = s.Id;
             Root.gameObject.SetActive(true);
             var target = XZ(s.At);
@@ -148,6 +153,8 @@ namespace Ac.Remix
             Root.rotation=Quaternion.Slerp(Root.rotation,r,blend);
             float scale = worm!=null?1:boss==null?s.Radius/.7f:2*s.Radius/boss.Shape.Radius;
             Root.localScale=V.one*scale;
+            if(depth) CloseStance(s.Radius,eye);
+            Recoil(dt);
             Trait(s.Elite,t);
             bool frozen=(s.Flags&64)!=0;
             bool wind=!frozen && s.Intent==Intent.Windup, dazed=s.Intent==Intent.Dizzy;
@@ -186,15 +193,19 @@ namespace Ac.Remix
                     V.Distance(head.position,eye.Value)-.57f*scale);
                 if(worm!=null) clearance=Mathf.Min(clearance,V.Distance(head.position,eye.Value)-
                     (s.BossId==13?2.05f:1.83f));
-                if(boss!=null) clearance=Mathf.Min(clearance,V.Distance(Root.position,
-                    new V(eye.Value.x,Root.position.y,eye.Value.z))-s.Radius-.34f);
-                coverage=Mathf.RoundToInt(Mathf.SmoothStep(3,16,(clearance+.08f)/.96f));
+                if(boss!=null) {
+                    float gap=(new Vector2(Root.position.x-eye.Value.x,Root.position.z-eye.Value.z)).magnitude;
+                    clearance=gap-s.Radius*.84f-.23f;
+                    coverage=Mathf.RoundToInt(Mathf.SmoothStep(3,16,(clearance+.22f)/.67f));
+                } else coverage=Mathf.RoundToInt(Mathf.SmoothStep(3,16,(clearance+.08f)/.96f));
             }
-            int tone=wind?2:(s.Flags&16)!=0?4:(s.Flags&1)!=0?1:(s.Flags&66)!=0?3:(s.Flags&4)!=0?2:s.Elite>0?5:0;
+            bool struck=flinch>.75f || (s.Flags&1)!=0 && !Retiring;
+            int tone=wind?2:(s.Flags&16)!=0?4:struck?1:(s.Flags&66)!=0?3:(s.Flags&4)!=0?2:s.Elite>0?5:0;
             if (tone!=lastTone || coverage!=lastCoverage) {
                 lastTone=tone;
                 lastCoverage=coverage;
-                var color=tone==1?new Color(1.9f,1.51f,1.4f):tone==2?new Color(1.45f,.62f,.48f):
+                var color=tone==1?(boss!=null?new Color(1.32f,1.19f,1.16f):new Color(1.68f,1.44f,1.34f)):
+                    tone==2?new Color(1.45f,.62f,.48f):
                     tone==3?new Color(.47f,1.2f,1.5f):tone==4?new Color(.53f,.83f,1.5f):tone==5?new Color(1.52f,.92f,.49f):Color.white;
                 color.a=coverage/16f;
                 tint.SetColor("_BaseColor",color);

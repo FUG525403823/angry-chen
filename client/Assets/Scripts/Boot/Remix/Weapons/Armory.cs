@@ -10,7 +10,8 @@ namespace Ac.Remix
         readonly Brass brass;
         readonly AudioRig audio;
         float ejectAt=-1, sprint, shotAge=1;
-        int kickStep, firedRound;
+        int kickStep, firedRound,pendingId=-1,pendingStep;
+        bool pendingPrediction;
         ReloadMotion loader;
         int ejectedGun;
         bool reloadClack;
@@ -80,6 +81,7 @@ namespace Ac.Remix
         }
         public void Stow() {
             CancelInspect();
+            pendingId=-1;
             slash=0;
             bladeLight.Hide();
             hands.gameObject.SetActive(false);
@@ -89,13 +91,16 @@ namespace Ac.Remix
             bladeLight.Hide();
             brass.Clear();ejectAt=-1;sprint=0;shotAge=1;kickStep=firedRound=0;
             flash.gameObject.SetActive(false);
-            active=activeId=-1;slash=parryPose=miss=0;loader=default;ads=inspect=0;
+            active=activeId=pendingId=-1;slash=parryPose=miss=0;loader=default;ads=inspect=0;
             lower=bob=sway=lean=swaySpeed=0;
             System.Array.Clear(quickNext,0,quickNext.Length);
         }
         public void Fire(Player p,bool predicted,int step)
         {
-            if(activeId!=p.Weapon) return;
+            if(activeId!=p.Weapon) {
+                pendingId=p.Weapon;pendingStep=step;pendingPrediction=predicted;
+                return;
+            }
             if(activeId==5 || activeId==6) {
                 BeginStrike(p,predicted);
                 return;
@@ -134,6 +139,8 @@ namespace Ac.Remix
                 for(int i=0;i<3;++i) if(gun[i]) gun[i].gameObject.SetActive(i==g);
                 lower=1;loader=default;inspect=ads=0;shotAge=1;kickStep=firedRound=0;ejectAt=-1;
             }
+            if(pendingId==p.Weapon && p.Hp>0) Fire(p,pendingPrediction,pendingStep);
+            pendingId=-1;
             if(p.Hp<=0) slash=0;
             if(p.Hp<=0 || p.Reload>0 || p.Dash>0 || p.Parry>0 || p.Stagger>0 ||
                (pose.Held&(Held.Aim|Held.Automatic))!=0) CancelInspect();

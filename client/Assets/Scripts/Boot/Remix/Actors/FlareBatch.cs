@@ -51,7 +51,7 @@ namespace Ac.Remix
         public static void Release() { if(light) Object.Destroy(light); }
         public void End() {
             if(points.Count==0 || !light) { Hide();return; }
-            mesh.Clear(false);
+            mesh.Clear();
             mesh.SetVertices(points);
             mesh.SetColors(colors);
             mesh.SetUVs(0,uv);

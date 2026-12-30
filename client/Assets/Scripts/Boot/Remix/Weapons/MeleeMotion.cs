@@ -10,6 +10,25 @@ namespace Ac.Remix
         readonly BladeStroke bladeLight;
         Strike.Pose strikeOrigin;
         float strikeSeconds=.31f;
+        float contactHold,shock;
+        bool caught;
+
+        // Time is measured on the view model only. An acknowledged hit can
+        // momentarily arrest the weapon without slowing input, aim or the room.
+        public float UntilContact(int step,Player p)
+        {
+            if(slash>0 && slashStep==step) return Mathf.Max(0,(Strike.Contact(step)-(1-slash))*strikeSeconds);
+            return Strike.Contact(step)*Strike.Duration(step,p);
+        }
+        public void Catch(int step,float force)
+        {
+            if(slash<=0 || slashStep!=step || caught || 1-slash>Strike.Finish(step)+.09f) return;
+            // Account for a frame which crossed the contact sample at low FPS.
+            if(1-slash-Strike.Contact(step)<.078f) slash=1-Strike.Contact(step);
+            caught=true;
+            contactHold=Mathf.Min(.19f*strikeSeconds,(step==0?.054f:step==3?.043f:.026f)*force);
+            shock=force;
+        }
         public int StrikeStep => slash>0?slashStep:-1;
         public float StrikePhase {get;private set;}
         public void Dispose() => bladeLight.Dispose();
@@ -21,7 +40,8 @@ namespace Ac.Remix
             slashStep=activeId==6?0:predicted?p.Combo%3+1:Mathf.Clamp(p.Combo,1,3);
             strikeOrigin=new Strike.Pose(hands.localPosition,hands.localRotation);
             strikeSeconds=Strike.Duration(slashStep,p);
-            if(slashStep!=0) bladeLight.Begin(slashStep,hands.parent.position,hands.parent.rotation,Strike.Reach(p));
+            contactHold=shock=0;
+            caught=false;
             slash=1;
         }
         public void FailGuard() {
@@ -40,6 +60,7 @@ namespace Ac.Remix
             parryPose=Mathf.MoveTowards(parryPose,p.Parry>0?1:0,dt*19);
             if(p.Parry>0) { inspect=0; slash=0; }
             float guard=Ease(parryPose);
+            if(slash<=0) contactHold=shock=0;
             float t=StrikePhase=1-slash;
             float drop=Ease(miss);
             V pos=At(.209f,-.194f+Mathf.Sin(time*9)*.009f*bob,.403f);
@@ -50,7 +71,21 @@ namespace Ac.Remix
             strike=Strike.Pose.Blend(strike,block,guard);
             hands.localPosition=strike.Position+At(.003f*drop,-.072f*drop-.23f*lower,.021f*drop);
             hands.localRotation=strike.Rotation*Quaternion.Euler(47*drop+27*lower,-19*drop,20*drop);
-            if(blade && slash>0 && p.Hp>0) bladeLight.Draw(t);
+            if(shock>0) {
+                hands.localPosition+=hands.localRotation*At(0,-.006f,-.022f)*shock;
+                hands.localRotation*=Quaternion.Euler(-3*shock,0,(slashStep==1?-2:2)*shock);
+                if(!blade) {
+                    mechanic[g].localPosition=V.back*(.015f*shock);
+                    mechanic[g].localRotation=Quaternion.AngleAxis(-4*shock,V.forward);
+                    moved[g]=true;
+                }
+                shock=Mathf.MoveTowards(shock,0,dt*13);
+            }
+            if(blade && slash>0 && p.Hp>0) {
+                // The current frame's mouse delta and camera are both final.
+                if(t==0) bladeLight.Begin(slashStep,hands.parent.position,hands.parent.rotation,Strike.Reach(p));
+                bladeLight.Draw(t);
+            }
             else bladeLight.Hide();
             // Keep the support hand behind the guard. Let the pommel pass
             // under the right forearm on the two one-handed cross cuts.
@@ -69,7 +104,10 @@ namespace Ac.Remix
             Present(g,g,(p.Mods>>(g*2))&3,V.zero,dt);
             Sleeves(g,At(-.049f,-.019f,-.129f),At(.043f,-.017f,.015f),
                     At(-.239f,-.416f,.092f),At(.337f,-.421f,.084f));
-            slash=Mathf.MoveTowards(slash,0,dt/strikeSeconds);
+            float hold=Mathf.Min(contactHold,dt);
+            contactHold-=hold;
+            float recover=caught && t>Strike.Finish(slashStep)?1.36f:1;
+            slash=Mathf.MoveTowards(slash,0,(dt-hold)*recover/strikeSeconds);
         }
     }
 }

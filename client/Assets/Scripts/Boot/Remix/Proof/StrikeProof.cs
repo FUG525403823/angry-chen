@@ -6,7 +6,15 @@ namespace Ac.Remix
     {
         bool reviewStrikes;
         int strikeMask;
-        int lastPress=-1;
+        int lastPress=-1,contactMask;
+        void ObserveHit(Contact c)
+        {
+            if(c.Step<0) return;
+            contactMask|=1<<c.Step;
+            Debug.Log("[proof] contact="+c.Step+" hand="+weapon.StrikeStep+" phase="+weapon.StrikePhase+
+                " material="+c.Surface+" damage="+c.Event.Amount+" id="+c.Attack+" flags="+c.Event.Flags);
+            Capture("hit-"+c.Step);
+        }
 
         // Sample after the actual grip and blade poses have been computed.
         void CaptureStrike()
@@ -49,7 +57,8 @@ namespace Ac.Remix
                 if(session.SelectedGun!=gun) Press(Op.Switch,gun);
                 return;
             }
-            if(strikeMask==255 && p.Shots>=6 && p.Hits>0) {
+            if(weapon.StrikeStep>=0 && weapon.StrikePhase<.54f) return;
+            if(strikeMask==255 && contactMask>1 && p.Shots>=6 && p.Hits>0) {
                 if(weapon.StrikeStep>=0) return;
                 Debug.Log("[proof] three straight cuts and hammer complete hits="+p.Hits+" damage="+p.Damage);
                 Application.Quit(); return;
