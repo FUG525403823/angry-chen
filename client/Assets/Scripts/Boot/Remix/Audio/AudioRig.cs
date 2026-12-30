@@ -132,10 +132,10 @@ namespace Ac.Remix
             source.Play();
         }
         public static int WeaponSound(int id) => id>=3 && id<=8?id+12:Mathf.Clamp(id,0,2);
-        public void Emit(Effect e,int slot)
+        public void Emit(Effect e,int slot,float height=0)
         {
             bool own=e.Slot==slot;
-            V at=XZ(e.At,1);
+            V at=XZ(e.At,height+1);
             switch(e.Kind)
             {
                 case Fx.Snort: Play(e.Amount==2?28:e.Amount>=6?30:27,at,false,.57f); break;

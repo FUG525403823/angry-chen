@@ -25,9 +25,9 @@ namespace Ac.Remix
                 case 3: Pulse(p,Wave.Aid,Mint,Data.AidMeters,own);break;
             }
         }
-        public void Utility(Effect e,bool own)
+        public void Utility(Effect e,bool own,float height=0)
         {
-            V p=XZ(e.At);
+            V p=XZ(e.At,height);
             if(e.Kind==Fx.Dodge) {
                 V dir=XZ(e.Dest).normalized;
                 if(dir.sqrMagnitude>.01f)

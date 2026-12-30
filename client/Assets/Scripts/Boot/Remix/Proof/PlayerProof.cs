@@ -36,6 +36,7 @@ namespace Ac.Remix
             }
             Directory.CreateDirectory(proof);
             proofStart=Clock;
+            if(Arg("-proofDuel")=="1") {SetupDuelProof();return;}
             SetupPartyProof();
             reviewStrikes=Arg("-proofStrikes")=="1";
             reviewSkill=Arg("-proofSkill")=="1";
@@ -147,6 +148,7 @@ namespace Ac.Remix
             float elapsed=Clock-proofStart;
             if(AudioListener.volume>.010001f) {Debug.LogError("[proof] gain exceeded");Application.Quit(3);return;}
             if(elapsed>(Mode==Mode.Endless?7600:1300) || !string.IsNullOrEmpty(error)) { Debug.LogError("[proof] failed "+error); Application.Quit(2); return; }
+            if(duelProof) {DriveDuelProof();return;}
             if(partyProof && DriveParty()) return;
             if(shopWalk!=null && ReviewShop()) return;
             if(Arg("-proofBosses")=="1") {

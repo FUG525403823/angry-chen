@@ -52,7 +52,7 @@ namespace Ac.Remix
         void SkillBurst(Effect e,V at,bool own)
         {
             if((uint)e.Amount>=4) return;
-            V line=XZ(e.Dest)-at;
+            V line=XZ(e.Dest,at.y)-at;
             if(e.Amount==2 && line.sqrMagnitude<.02f) return;
             bool first=e.Flags==0;
             Add(new Burst {

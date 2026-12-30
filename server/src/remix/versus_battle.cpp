@@ -80,7 +80,19 @@ void Versus::spawn(int slot,bool initial) {
   f.maxHp=f.hp=kPvHealth[p.role];f.meleeHeal=0;
   f.tune.rageTicks=kPvSkillDuration;
   f.at=layoutRef.starts[index]*side;
-  f.yaw=p.side==0?0.f:180.f;
+  // Prefer a clear exit on our half of the court over staring at the
+  // front wall. Search in the forward hemisphere, penalising sharp turns.
+  const float base=p.side==0?0.f:180.f;
+  float quality=-1.f;
+  for(int degrees:{0,15,-15,30,-30,45,-45,60,-60,75,-75}) {
+    const float heading=base+static_cast<float>(degrees);
+    const auto dir=forward(heading);
+    float segment=arena().trace(f.at,dir,13.f,kStandEye,0,kPlayerRadius);
+    if(dir.x!=0) segment=std::min(segment,(std::copysign(layoutRef.width,dir.x)-f.at.x)/dir.x);
+    if(dir.z!=0) segment=std::min(segment,(std::copysign(layoutRef.depth,dir.z)-f.at.z)/dir.z);
+    const float merit=segment-.038f*static_cast<float>(std::abs(degrees));
+    if(merit>quality) {quality=merit;f.yaw=heading>180?heading-360:heading;}
+  }
   f.immune=initial?0:kPvSafetySeconds*kHz;
   f.rage=energy;f.kills=kills;f.damage=total;f.shots=attempts;f.hits=hits;
   auto& c=p.input.controls;

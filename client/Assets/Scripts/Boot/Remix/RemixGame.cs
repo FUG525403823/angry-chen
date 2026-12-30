@@ -6,7 +6,7 @@ using V = UnityEngine.Vector3;
 
 namespace Ac.Remix
 {
-    internal enum Page { Home, Network, Connect, Lobby, Load, Battle, Cards, Vote, End, Pause, Settings, Library, Select, Gear, Heroes, Updates, Feedback, Shop }
+    internal enum Page { Home, Network, Connect, Lobby, Load, Battle, Cards, Vote, End, Pause, Settings, Library, Select, Gear, Heroes, Updates, Feedback, Shop, Versus }
     internal sealed partial class RemixGame : MonoBehaviour
     {
         static readonly string[] args=Environment.GetCommandLineArgs();
@@ -54,6 +54,7 @@ namespace Ac.Remix
         Launcher launcher;
         Session session;
         int request;
+        bool competitive;
         uint shownEpoch, prepared;
         int offlineSeats;
         bool recovering;
@@ -76,15 +77,16 @@ namespace Ac.Remix
 
         void Start()
         {
-            LoadSound();
             ReadBuildChannel();
+            LoadSound();
             ReadCareer();
+            ReadDuels();
             Application.runInBackground = true;
             LoadControls();
             view=GetComponentInChildren<Camera>();
             if(Testing) Debug.Log("[proof] engine version="+Application.version+" edition="+Edition.Version);
             Debug.Log("[remix] rig="+gameObject.name+" scene="+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
-            Nick=PlayerPrefs.GetString("ac4.nick","陈sir");
+            Nick=PlayerPrefs.GetString(SettingKey("ac4.nick"),PlayerPrefs.GetString("ac4.nick","陈sir"));
             Online=string.IsNullOrEmpty(requestedAddress);
             if(Online) {
                 try {
@@ -109,6 +111,8 @@ namespace Ac.Remix
         }
         public void Show(Page next)
         {
+            if(next==Page.Home || next==Page.Network) competitive=false;
+            if(next==Page.Versus) competitive=true;
             if(next!=Page.Shop) ShopConfirm=false;
             if(page==Page.Settings && next!=Page.Settings) DiscardDisplay();
             if(next!=Page.Settings) Binding=-1;
@@ -154,7 +158,7 @@ namespace Ac.Remix
             if(session!=null || launcher!=null) return;
             error=null;
             if (!local && !Testing) {
-                PlayerPrefs.SetString("ac4.nick",Nick);
+                PlayerPrefs.SetString(SettingKey("ac4.nick"),Nick);
                 PlayerPrefs.Save();
             }
             try
@@ -172,6 +176,7 @@ namespace Ac.Remix
         void Close()
         {
             if(session!=null && trackedRun!=0 && (recordedRun!=trackedRun || SaveWarning)) SaveCareer();
+            if(DuelSaveWarning) DuelSaveWarning=!Duels.Save(duelFile);
             session?.Dispose(); session=null;
             launcher?.Dispose(); launcher=null;
             pose=default;
@@ -203,7 +208,7 @@ namespace Ac.Remix
                     var target=launcher.Poll(now);
                     if (target!=null)
                     {
-                        session=new Session(target,Nick,request,Solo?Mode:Mode.Ranch,Solo?Map:0,Solo?Difficulty:1,now,
+                        session=new Session(target,Nick,request,Solo?Mode:competitive?Mode.Versus:Mode.Ranch,Solo?Map:0,Solo?Difficulty:1,now,
                             !Solo && Online ? onlineServer : null,ChallengeBoss);
                         session.Effect=OnEffect;
                         session.Snapshot=OnState;
@@ -237,7 +242,7 @@ namespace Ac.Remix
                 else if (page==Page.Updates) LeaveUpdates();
                 else if (page==Page.Feedback) BackFromFeedback();
                 else if (page==Page.Select) CancelSelection();
-                else if (page==Page.Network) Show(Page.Home);
+                else if (page==Page.Network || page==Page.Versus) Show(Page.Home);
                 else if (page==Page.Connect || page==Page.Lobby || page==Page.End) Leave();
             }
             DriveCapture();
@@ -272,8 +277,12 @@ namespace Ac.Remix
             if(prepared==s.Instance) return;
             prepared=s.Instance;
             ResetView();
-            if(scenery.Map!=s.Map) { scenery.Dispose(); scenery=new Scenery(transform,s.Map); }
-            PrimeActors(s);
+            var field=s.PvP?s.Court:null;
+            if(scenery.Map!=s.Map || scenery.Field!=field) {
+                scenery.Dispose();
+                scenery=new Scenery(transform,s.Map,field);
+            }
+            if(!s.PvP) PrimeActors(s);
             pose=new Sample();
             weapon.Ready(session.Me);
         }
@@ -300,7 +309,7 @@ namespace Ac.Remix
                     Press(Op.Loaded);
                     break;
                 case Phase.Fight:
-                    if(Testing) {
+                    if(Testing && !s.PvP) {
                         var self=session.Me;
                         bool same=self.Role==Record.role && self.Mods==Record.mods && self.Tool==Record.tool && self.Contract==Record.contract &&
                             self.Skin==Record.skin && self.Title==Record.title && self.Kit.Packed==Record.Kit.Packed;

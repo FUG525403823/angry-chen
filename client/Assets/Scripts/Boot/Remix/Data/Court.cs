@@ -48,6 +48,8 @@ namespace Ac.Remix
         { Id=id;Name=name;Hint=hint;Width=width;Depth=depth;Solids=solids;Starts=starts;Zones=zones; }
 
         public string Area(Point at,float y) {
+            if(Math.Abs(at.Z)>Depth-(Depth>25?7.7f:4.5f))
+                return Id==0?(at.Z<0?"沙丘营地":"风车营地"):(at.Z<0?"橙瓦门廊":"蓝藤门廊");
             if(Id==0 && Math.Abs(at.X)<6 && Math.Abs(at.Z)<3.2f && y<2.65f) return "地下货道";
             if(Id==1 && at.X>4 && at.X<14 && Math.Abs(at.Z)<6)
                 return y<2.6f?"公寓一层":(at.X<6?"公寓阳台":"公寓二层");

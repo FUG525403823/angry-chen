@@ -47,10 +47,29 @@ namespace Ac.Remix
                 predictedFeet=p.Height;
             }
         }
+        bool LowStance(Player p)
+        {
+            if((pose.Held&Held.Crouch)!=0) return true;
+            if(!session.State.PvP) return p.Crouched;
+            return !session.State.Court.Support(new Point(feet.x,feet.z),predictedFeet,Data.StandHeight,0,out _,out _);
+        }
         void StepMotion(Player p,float dt)
         {
             jumpGrace=Mathf.Max(0,jumpGrace-dt);
-            bool low=(pose.Held&Held.Crouch)!=0 || p.Crouched;
+            bool low=LowStance(p);
+            float floor=0,cap=100;
+            float body=low?Data.LowHeight:Data.StandHeight;
+            if(session.State.PvP) {
+                var at=new Point(feet.x,feet.z);
+                var court=session.State.Court;
+                if(!court.Support(at,predictedFeet,body,0,out floor,out cap)) {
+                    // A vertical correction must never leave the eye in a wall.
+                    feet=XZ(p.At);correction=delta=V.zero;ResetMotion(p);
+                    low=p.Crouched;body=low?Data.LowHeight:Data.StandHeight;
+                    court.Support(p.At,p.Height,body,0,out floor,out cap);
+                }
+                if(!rising && predictedFeet>floor+.001f) {rising=true;tuckedFeet=true;}
+            }
             if(rising) {
                 if(low && !tuckedFeet && jumpVelocity>0) {
                     predictedFeet+=Data.Tuck;
@@ -58,9 +77,15 @@ namespace Ac.Remix
                 }
                 predictedFeet=Mathf.Max(0,predictedFeet+(jumpVelocity-Data.Gravity*dt*.5f)*dt);
                 jumpVelocity-=Data.Gravity*dt;
+                if(predictedFeet+body>cap) { predictedFeet=cap-body;jumpVelocity=Mathf.Min(0,jumpVelocity); }
+                if(predictedFeet<=floor && jumpVelocity<=0) {
+                    if(jumpVelocity< -2) landingDip=1;
+                    rising=false;predictedFeet=floor;jumpVelocity=0;
+                }
             }
             float target=predictedFeet+(low?Data.LowEye:Data.StandEye)-.085f*landingDip;
             eyeLevel=Mathf.Lerp(eyeLevel,target,1-Mathf.Exp(-dt*34));
+            eyeLevel=Mathf.Clamp(eyeLevel,floor+.15f,cap-.1f);
             landingDip=Mathf.MoveTowards(landingDip,0,dt*6);
             var s=session.State;
             for(int i=0;i<s.Players.Length;i++) {

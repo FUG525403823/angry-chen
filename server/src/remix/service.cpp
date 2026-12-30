@@ -163,7 +163,11 @@ void Service::step() {
         idle=0;
         if(match.now%(match.phase==Phase::Fight?2:5)) continue;
         auto& dst=room.peers[i];
-        if(dst.roster!=match.revision || match.now%kHz==0) {
+        // State is intentionally undecodable without the matching roster.
+        // Repeat changes for a short burst so losing one update cannot freeze
+        // the view or trigger an unnecessary socket replacement.
+        if(dst.roster!=match.revision) dst.repeatUntil=match.now+16;
+        if(match.now<dst.repeatUntil || match.now%(match.phase==Phase::Fight?kHz:20)==0) {
           send(dst.address,rosterPacket(match,dst.token));
           dst.roster=match.revision;
         }

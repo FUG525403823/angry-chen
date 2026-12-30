@@ -38,12 +38,12 @@ namespace Ac.Remix
             // accept sizes explicitly confirmed in this game's display menu.
             bool launchOverride=Testing ? Arg("-proofDisplay")!="1" : Application.isEditor ||
                 Arg("-screen-fullscreen")!=null || Arg("-screen-width")!=null || Arg("-screen-height")!=null;
-            Fullscreen=launchOverride ? Screen.fullScreen : Testing || PlayerPrefs.GetInt("ac4.fullscreen",1)!=0;
+            Fullscreen=launchOverride ? Screen.fullScreen : Testing || ReadSetting("ac4.fullscreen",1)!=0;
             if(launchOverride) Sizes.Select(Screen.width,Screen.height);
             else {
                 if(!Testing) {
-                    desktop.Select(PlayerPrefs.GetInt("ac4.display.width"),PlayerPrefs.GetInt("ac4.display.height"));
-                    window.Select(PlayerPrefs.GetInt("ac4.window.width"),PlayerPrefs.GetInt("ac4.window.height"));
+                    desktop.Select(ReadSetting("ac4.display.width"),ReadSetting("ac4.display.height"));
+                    window.Select(ReadSetting("ac4.window.width"),ReadSetting("ac4.window.height"));
                 }
                 ApplyDisplaySize();
             }
@@ -124,9 +124,9 @@ namespace Ac.Remix
                 if(!Testing) {
                     string key=Fullscreen?"ac4.display.":"ac4.window.";
                     bool automatic=Sizes.Selected==Sizes.Recommended;
-                    PlayerPrefs.SetInt(key+"width",automatic?0:Sizes.Selected.width);
-                    PlayerPrefs.SetInt(key+"height",automatic?0:Sizes.Selected.height);
-                    PlayerPrefs.SetInt("ac4.fullscreen",Fullscreen?1:0);
+                    WriteSetting(key+"width",automatic?0:Sizes.Selected.width);
+                    WriteSetting(key+"height",automatic?0:Sizes.Selected.height);
+                    WriteSetting("ac4.fullscreen",Fullscreen?1:0);
                     PlayerPrefs.Save();
                 }
             } else DiscardDisplay();

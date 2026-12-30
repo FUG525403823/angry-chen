@@ -41,12 +41,19 @@ namespace Ac.Remix
                 case Page.Updates: UpdatePage(game); break;
                 case Page.Library: Library(game); break;
                 case Page.Select: SelectMode(game); break;
-                case Page.Network: Join(game); break;
+                case Page.Network: Join(game,false); break;
+                case Page.Versus: Join(game,true); break;
                 case Page.Connect:
                     Curtain("建立连接", game.Solo ? "正在启动本机专用服" : "正在联系房间服务器");
                     ActionButton(page,"取消",0,110,240,56,Coral,()=>game.Leave()); break;
-                case Page.Lobby: Lobby(game); break;
+                case Page.Lobby: if(game.Link.State.PvP) DuelLobby(game); else Lobby(game); break;
                 case Page.Load:
+                    if(game.Link.State.PvP) {
+                        var s=game.Link.State;
+                        Curtain(s.Court.Name,(game.Link.Me.Side==0?"红队":"蓝队")+"   /   "+s.SideSize+"v"+s.SideSize+
+                            "   /   先拿 "+s.Limit+" 分获胜    ·    "+s.Court.Hint);
+                        break;
+                    }
                     var map = Data.Maps[game.Link.State.Map];
                     bool bossStage=game.Link.State.Goal==Goal.King || game.Link.State.Goal==Goal.Captain;
                     int bossIndex=game.Link.State.BossId;
@@ -56,11 +63,11 @@ namespace Ac.Remix
                 case Page.Battle: HeadsUp(game); break;
                 case Page.Cards: Draft(game); break;
                 case Page.Vote: RouteVote(game); break;
-                case Page.End: Results(game); break;
+                case Page.End: if(game.Link.State.PvP) DuelResult(game); else Results(game); break;
                 case Page.Settings: Settings(game); break;
                 case Page.Pause:
                     Curtain(game.Solo ? "暂停中" : "队友仍在战斗","ESC   返回战场");
-                    PictButton(page,Icon.Book,"本图首领攻略",0,24,320,53,Slate,game.CurrentGuide);
+                    if(!game.Link.State.PvP) PictButton(page,Icon.Book,"本图首领攻略",0,24,320,53,Slate,game.CurrentGuide);
                     ActionButton(page,"继续战斗",0,98,320,68,Sun,game.Resume,true);
                     ActionButton(page,"设置",0,191,320,58,C(0x343b5a),game.Settings);
                     PictButton(page,Icon.Flag,"意见反馈",0,269,320,56,Slate,game.OpenFeedback,false,22);
@@ -96,7 +103,8 @@ namespace Ac.Remix
             Panel(brand,-22,148,341,8,Aqua,28);
             Panel(brand,115,159,63,6,Coral,24);
             PictButton(page,Icon.Play,"单人开战",-484,44,430,78,Sun,()=>game.Show(Page.Select),true,33);
-            PictButton(page,Icon.Team,"联机组队",-502,142,430,74,C(0x31476d),()=>game.Show(Page.Network),false,29);
+            PictButton(page,Icon.Team,"联机组队",-612,142,207,72,C(0x31476d),()=>game.Show(Page.Network),false,25);
+            PictButton(page,Icon.Crosshair,"多人对战",-389,142,207,72,Coral,()=>game.Show(Page.Versus),false,25);
             PictButton(page,Icon.Team,"角色",-669,234,132,64,Slate,game.OpenHeroes,false,23);
             PictButton(page,Icon.Rifle,"整备",-520,234,132,64,Slate,()=>game.Show(Page.Gear),false,23);
             PictButton(page,Icon.Shop,"商城",-371,234,132,64,Aqua,game.OpenShop,true,23);
@@ -113,13 +121,14 @@ namespace Ac.Remix
                 Label(page,game.Error,204,-377,23,Sun);
             }
         }
-        void Join(RemixGame game)
+        void Join(RemixGame game,bool versus)
         {
             Panel(page,0,0,3400,2000,Alpha(Dark,.88f));
             Panel(page,0,-46,846,604,Alpha(Dark,.94f),24);
             Panel(page,0,-349,645,8,Sun,4);
-            Mark(page,Icon.Team,-123,-264,60,Aqua);
-            Label(page,"联机组队",44,-264,53,Paper,420,TextAnchor.MiddleCenter,false,2,true);
+            Mark(page,versus?Icon.Crosshair:Icon.Team,-123,-264,60,versus?Coral:Aqua);
+            Label(page,versus?"多人对战":"联机组队",44,-264,53,Paper,420,TextAnchor.MiddleCenter,false,2,true);
+            if(versus) Label(page,"团队击杀赛    /    1v1 至 4v4    /    全职业开放",0,-206,20,Sub);
             var nick=Field(page,game.Nick,85,-141,502,12);
             Label(page,"昵称",-290,-141,24,Paper);
             const float row=-51;
@@ -147,6 +156,7 @@ namespace Ac.Remix
             }
             joinCreate=ActionButton(page,"创建房间",-180,row+166,315,75,Sun,()=>Start(true),true);
             joinExisting=ActionButton(page,"加入房间",180,row+166,315,75,Aqua,()=>Start(false),true);
+            if(versus) Label(page,"对战不计入合作进度，仅保留角色外观",0,207,19,Sub);
             ActionButton(page,"返回",0,row+380,207,54,C(0x343b5a),()=>game.Show(Page.Home),false,22);
         }
         public void SubmitPartyProof(int code)
@@ -307,6 +317,7 @@ namespace Ac.Remix
             var s=link.State;
             network.text=link.Resuming ? "连接中断，尝试恢复队伍…" : "";
             bool busy=link.Resuming || link.Pending;
+            if(s.PvP && type==Page.Lobby) {RefreshDuelLobby(game,busy);return;}
             if(type==Page.Select) applySelection.interactable=game.CanEditRoom;
             if (type==Page.Lobby)
             {
@@ -352,11 +363,12 @@ namespace Ac.Remix
                 }
             }
             if (type==Page.End) {
+                if(s.PvP) board.Render(link);
                 readyButton.interactable=!busy;
                 readyText.text=link.Me.Ready?"取消确认":"再来一局";
                 if(!game.Solo) {
                     int count=0,confirmed=0;
-                    bool back=false,missing=false;
+                    bool back=s.PvP && !s.Balanced,missing=false;
                     foreach(var p in s.Players) if(p.Present) {
                         count++;
                         missing|=!p.Online;

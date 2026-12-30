@@ -18,10 +18,10 @@ namespace Ac.Remix
         void LoadSound()
         {
             Testing=Array.IndexOf(Environment.GetCommandLineArgs(),"-remixProof")>=0;
-            Master=Testing?1:Mathf.Clamp(PlayerPrefs.GetInt("ac4.master",1),0,100);
-            Effects=Mathf.Clamp(PlayerPrefs.GetInt("ac4.effects",72),0,100);
-            Music=Mathf.Clamp(PlayerPrefs.GetInt("ac4.music",42),0,100);
-            Muted=PlayerPrefs.GetInt("ac4.mute",0)!=0 || (Testing && Arg("-proofMute")=="1");
+            Master=Testing?1:Mathf.Clamp(ReadSetting("ac4.master",1),0,100);
+            Effects=Mathf.Clamp(ReadSetting("ac4.effects",72),0,100);
+            Music=Mathf.Clamp(ReadSetting("ac4.music",42),0,100);
+            Muted=ReadSetting("ac4.mute",0)!=0 || (Testing && Arg("-proofMute")=="1");
             Mix(false);
         }
         public void Mix(bool save=true)
@@ -35,10 +35,10 @@ namespace Ac.Remix
                 audioRig.SetMusic(Music*.01f);
             }
             if(!save || Testing) return;
-            PlayerPrefs.SetInt("ac4.master",Master);
-            PlayerPrefs.SetInt("ac4.music",Music);
-            PlayerPrefs.SetInt("ac4.effects",Effects);
-            PlayerPrefs.SetInt("ac4.mute",Muted?1:0);
+            WriteSetting("ac4.master",Master);
+            WriteSetting("ac4.music",Music);
+            WriteSetting("ac4.effects",Effects);
+            WriteSetting("ac4.mute",Muted?1:0);
         }
     }
 

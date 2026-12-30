@@ -72,6 +72,7 @@ namespace Ac.Remix
         }
         bool SimulateOutage()
         {
+            if(duelProof) return DuelOutage();
             if(!partyProof || !dropPlanned || session==null || !session.Connected) return false;
             var s=session.State;
             bool breakHere=Mode==Mode.Tour ? s.Phase==Phase.Vote && s.Stage==2 :

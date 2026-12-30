@@ -5,7 +5,7 @@ namespace Ac.Remix
 {
     internal sealed partial class Overlay
     {
-        static readonly string[] Sections={"战绩","精准","冲锋","控场","援护","遗物","精英","首领","猪族"};
+        static readonly string[] Sections={"战绩","精准","冲锋","控场","援护","遗物","精英","首领","猪族","对战"};
         static readonly Icon[] CardMarks={
             Icon.Target,Icon.Dash,Icon.Bolt,Icon.Heart,Icon.Stack,Icon.Rage,Icon.Spark,Icon.Shield,
             Icon.Rifle,Icon.Snow,Icon.Pistol,Icon.Clock,Icon.Star,Icon.Med,Icon.Crosshair,Icon.Horns,
@@ -21,9 +21,10 @@ namespace Ac.Remix
             Label(page,"档案",-637,-359,51,Sun,311,TextAnchor.MiddleCenter,false,2,true);
             for(int i=0;i<Sections.Length;++i) {
                 int k=i;bool on=tab==i;
-                ActionButton(page,Sections[i],-415+i*138,-354,123,54,on?Sun:Slate,
+                ActionButton(page,Sections[i],-445+i*125,-354,112,54,on?Sun:Slate,
                     ()=>{game.LibraryTab=k;game.Show(Page.Library);},on,22);
             }
+            if(tab==9) {DuelLibrary(game);return;}
             if(tab==7) {
                 BossGuide(game);
                 return;

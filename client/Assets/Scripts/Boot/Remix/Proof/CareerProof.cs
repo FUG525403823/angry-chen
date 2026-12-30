@@ -45,9 +45,46 @@ namespace Ac.Remix
                 if(restored[i]!=DefaultKeys[i]) throw new InvalidOperationException("new bindings");
             Debug.Log("[proof] default slots, legacy upgrade and custom bindings verified");
         }
+        void VerifyDuels()
+        {
+            void Check(bool ok) {if(!ok) throw new InvalidOperationException("versus career");}
+            string file=Path.Combine(proof,"duels-check.json");
+            string old=JsonUtility.ToJson(Record);
+            var league=new VersusCareer();
+            var s=new State(true) {Phase=Phase.Fight,Winner=0,Run=61,Instance=1};
+            var p=s.Players[7];
+            p.Present=true;p.Kills=5;p.Deaths=3;p.Assists=2;p.Damage=850;p.Best=4;
+            Check(!league.Record(s,7,1212));
+            s.Phase=Phase.Result;
+            p.Departed=true;
+            Check(!league.Record(s,7,1212));
+            p.Departed=false;
+            var other=s.Players[0];other.Present=true;other.Side=1;
+            other.Kills=6;Check(s.MVP==0);
+            other.Kills=5;other.Assists=3;Check(s.MVP==0);
+            other.Assists=2;other.Damage=851;Check(s.MVP==0);
+            other.Damage=849;Check(s.MVP==7);
+            for(int i=0;i<4;i++) {
+                p.Role=i;s.Instance=(uint)i+1;s.Winner=i%3;
+                Check(league.Record(s,7,1212) && league.Save(file));
+                league=VersusCareer.Open(file);
+                Check(!league.Record(s,7,1212) && league.roles[i].played==1);
+            }
+            var t=league.total;
+            Check(t.won==2 && t.lost==1 && t.tied==1 && t.played==4 && t.best==4 && t.mvps==4 &&
+                t.kills==20 && t.deaths==12 && t.assists==8 && t.damage==3400 && t.Rate=="50%");
+            var backup=File.ReadAllText(file+".bak");
+            File.WriteAllText(file,@"{""version"":0}");
+            league=VersusCareer.Open(file);
+            Check(league.total.played==3 && league.Record(s,7,1212) && league.Save(file));
+            Check(File.ReadAllText(file+".bak")==backup && VersusCareer.Open(file).total.played==4 &&
+                old==JsonUtility.ToJson(Record));
+            Debug.Log("[proof] versus wins, draws, MVP, backup, deduplication and wallet isolation verified");
+        }
         void VerifyCareer()
         {
             VerifyBindings();
+            VerifyDuels();
             string file=Path.Combine(proof,"legacy-check.json");
             void Require(bool valid) { if(!valid) throw new InvalidOperationException("career migration"); }
             File.WriteAllText(file,@"{""format"":1,""kills"":49,""runs"":8,""wins"":0,""mods"":13,

@@ -9,7 +9,7 @@ namespace ac::remix {
 struct Peer {
   net::Endpoint address{};
   Token token = 0, nonce = 0;
-  Tick roster=0;
+  Tick roster=0,repeatUntil=0;
 };
 struct Table {
   Run run;

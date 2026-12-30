@@ -16,7 +16,7 @@ namespace Ac.Remix
         public int HomeMap => Mode>=Mode.Cull ? Map:0;
         void DecorateHome(int map)
         {
-            if(scenery.Map!=map) { scenery.Dispose(); scenery=new Scenery(transform,map); }
+            if(scenery.Map!=map || scenery.Field!=null) { scenery.Dispose(); scenery=new Scenery(transform,map); }
             int id=session!=null && session.Connected ?
                 (session.State.Mode==Mode.Challenge?session.State.BossId:map) :
                 Mode==Mode.Challenge?ChallengeBoss:map;

@@ -2,6 +2,7 @@ Shader "Ac/RemixInk"
 {
     Properties
     {
+        _SquadRim("Team edge", Color) = (0,0,0,0)
         [MainColor] _BaseColor("Tint", Color) = (1, 1, 1, 1)
     }
     SubShader
@@ -14,6 +15,7 @@ Shader "Ac/RemixInk"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
             half4 _BaseColor;
+            half4 _SquadRim;
         CBUFFER_END
         #include "CloseCoverage.hlsl"
         #include "RemixFlash.hlsl"
@@ -144,7 +146,8 @@ Shader "Ac/RemixInk"
                 if(code>=12 && code<=27)
                     lit=SurfaceLight(code,input.positionWS,n,eye,albedo,lit);
                 lit+=FlashLighting(input.positionWS,n,albedo,metal?1:0);
-                half3 col=lit;
+                // An ordinary depth-tested rim on the visible silhouette only.
+                half3 col=lerp(lit,_SquadRim.rgb,_SquadRim.a*smoothstep(.48,.9,grazing));
                 return half4(MixFog(col, input.fogFactor), 1);
             }
             ENDHLSL

@@ -62,16 +62,24 @@ namespace Ac.Remix
                target[slot+1]==KeyCode.Alpha2 && target[slot+2]==KeyCode.Alpha3)
                 Array.Copy(DefaultKeys,slot,target,slot,3);
         }
+        // Preview changes (especially the new default dodge binding) must
+        // not replace the settings used by an older installed player.
+        string SettingKey(string key)=>StandalonePreview?"preview-"+Edition.Version+"."+key:key;
+        int ReadSetting(string key,int fallback=0) {
+            if(StandalonePreview) fallback=PlayerPrefs.GetInt(key,fallback);
+            return PlayerPrefs.GetInt(SettingKey(key),fallback);
+        }
+        void WriteSetting(string key,int value)=>PlayerPrefs.SetInt(SettingKey(key),value);
         void LoadControls()
         {
             if(!Testing) {
-                LoadBindings(keys,PlayerPrefs.GetInt);
-                MouseSpeed=PlayerPrefs.GetInt("ac4.speed",100);
-                AimSpeed=PlayerPrefs.GetInt("ac4.aim",100);
-                Invert=PlayerPrefs.GetInt("ac4.invert",0)!=0;
-                Fov=PlayerPrefs.GetInt("ac4.fov",71);
-                Quality=PlayerPrefs.GetInt("ac4.quality",2);
-                FrameLimit=PlayerPrefs.GetInt("ac4.fps",144);
+                LoadBindings(keys,ReadSetting);
+                MouseSpeed=ReadSetting("ac4.speed",100);
+                AimSpeed=ReadSetting("ac4.aim",100);
+                Invert=ReadSetting("ac4.invert",0)!=0;
+                Fov=ReadSetting("ac4.fov",71);
+                Quality=ReadSetting("ac4.quality",2);
+                FrameLimit=ReadSetting("ac4.fps",144);
             }
             ApplyVideo();
             LoadDisplay();
@@ -95,12 +103,12 @@ namespace Ac.Remix
         void SaveControls()
         {
             if(Testing) return;
-            PlayerPrefs.SetInt("ac4.slotOrder",1);
-            PlayerPrefs.SetInt("ac4.movement",1);
-            for(int i=0;i<keys.Length;++i) PlayerPrefs.SetInt("ac4.key."+i,(int)keys[i]);
-            PlayerPrefs.SetInt("ac4.speed",MouseSpeed); PlayerPrefs.SetInt("ac4.aim",AimSpeed);
-            PlayerPrefs.SetInt("ac4.invert",Invert?1:0);PlayerPrefs.SetInt("ac4.fov",Fov);
-            PlayerPrefs.SetInt("ac4.quality",Quality);PlayerPrefs.SetInt("ac4.fps",FrameLimit);
+            WriteSetting("ac4.slotOrder",1);
+            WriteSetting("ac4.movement",1);
+            for(int i=0;i<keys.Length;++i) WriteSetting("ac4.key."+i,(int)keys[i]);
+            WriteSetting("ac4.speed",MouseSpeed); WriteSetting("ac4.aim",AimSpeed);
+            WriteSetting("ac4.invert",Invert?1:0);WriteSetting("ac4.fov",Fov);
+            WriteSetting("ac4.quality",Quality);WriteSetting("ac4.fps",FrameLimit);
         }
         public string Key(Bind bind)
         {

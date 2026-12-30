@@ -73,6 +73,7 @@ namespace Ac.Remix
         }
         public int Result(State s,Player p,int mapsSeen,int elitesSeen,int bossSeen)
         {
+            if(s.PvP) return 0;
             ++runs; shots+=p.Shots;hits+=p.Hits;rescues+=p.Rescues;
             maps|=mapsSeen;cards|=(int)p.Cards;relics|=p.Relics;foes|=elitesSeen;bosses|=bossSeen;
             if(s.Result==Outcome.Victory || (s.Result==Outcome.Evacuated && s.Wave>1)) {
@@ -198,6 +199,7 @@ namespace Ac.Remix
         {
             gearDirty=session.Resuming || session.Pending;
             if(gearDirty) return;
+            if(session.State.PvP) {SubmitStyle();return;}
             Press(Op.Loadout,96+Record.role);
             Press(Op.Loadout,Record.tool);
             Press(Op.Loadout,8+Record.contract);
@@ -214,7 +216,7 @@ namespace Ac.Remix
         }
         void Progress(State s)
         {
-            if(s.Run!=trackedRun || s.Run==0 || s.Phase==Phase.Lobby) return;
+            if(s.PvP || s.Run!=trackedRun || s.Run==0 || s.Phase==Phase.Lobby) return;
             int heroes=Record.Heroes;
             int kills=session.Me.Kills;
             if(kills>creditedKills) { Record.kills+=kills-creditedKills; creditedKills=kills; }
@@ -227,6 +229,7 @@ namespace Ac.Remix
         }
         void Track(State s)
         {
+            if(s.PvP) {RecordDuel(s); return;}
             if(s.Run==0) return;
             if(trackedRun!=s.Run) {
                 creditedKills=creditedBreaks=0;

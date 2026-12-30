@@ -36,22 +36,8 @@ namespace Ac.Remix
         uint hitGroup;
         Color hitInk;
         int reloadTotal;
-        void HeadsUp(RemixGame g)
+        void CoopHeader(RemixGame g,State s,bool bossFight)
         {
-            var link=g.Link;
-            var s=link.State;
-            var p=link.Me;
-            var shadow=Panel(page,0,446,364,4200,Alpha(Dark,.94f),0,0);
-            shadow.rectTransform.localRotation=Quaternion.Euler(0,0,90);
-            var top=Panel(page,0,-458,294,4200,Alpha(Dark,.75f),0,0);
-            top.rectTransform.localRotation=Quaternion.Euler(0,0,-90);
-            scope=Mark(page,Icon.Scope,0,0,807,Alpha(C(0x0a1229),.86f)).gameObject;
-            scope.SetActive(false);
-            flash=Rect(page,"Incoming",0,0,1600,900).gameObject.AddComponent<DamageCompass>();
-            flash.raycastTarget=false;
-            tipLava=Label(page,"",0,-226,21,Sun,640,TextAnchor.MiddleCenter,false,2);
-            beacon=Label(page,"",0,0,23,Aqua,240,TextAnchor.MiddleCenter,false,2);
-            bool bossFight=s.Goal==Goal.King || s.Goal==Goal.Captain;
             Panel(page,-667,-387,171,52,Alpha(Dark,.88f),12);
             if(bossFight) BossPlate(s);
             else {
@@ -83,9 +69,56 @@ namespace Ac.Remix
             Mark(page,Icon.Star,638,-387,31,Sun);
             score=Digits(page,"",704,-389,25,Paper,100);
             combo=Digits(page,"",544,-389,26,Sun);
+        }
+        void RefreshCoopHeader(RemixGame game,State s,Player p,bool isBoss)
+        {
+            boss.text=isBoss?Data.BossNames[s.BossId]:"";
+            float ratio=s.Progress/(float)Math.Max(1,s.Required);
+            int parts=s.Goal==Goal.King?4:isBoss?3:
+                s.Mode==Mode.Tour && s.Goal==Goal.Escort?2:
+                s.Mode==Mode.Tour && s.Goal==Goal.Hold || s.Mode<=Mode.Tour && s.Goal==Goal.Cull?3:1;
+            progressBar.Set(isBoss?1-ratio:ratio,parts);
+            RefreshBuild(s,p);
+            if(!isBoss) location.text=Data.Maps[s.Map].Region(game.Feet.x,game.Feet.z);
+            clock.text=TimeText(s.Time);
+            clock.color=s.Time<500?Coral:Paper;
+            targetIcon.Shape=s.Barrier>0?Icon.ShieldBreak:isBoss?Icon.Crown:
+                s.Goal==Goal.Escort||s.Transporting?Icon.Truck:s.Goal==Goal.Hold?Icon.Shield:
+                s.Goal==Goal.Evac?(s.Picked==15?Icon.Exit:Icon.Crate):Icon.Sheep;
+            target.text=isBoss?Mathf.CeilToInt((1-ratio)*100)+"%":s.Slain+" / "+s.Quota;
+        }
+        void RefreshTools(State s,Player p)
+        {
+            float maxTool=Data.Hz*(p.Contract==5?27:18)*((p.Relics&32)!=0?.75f:1f);
+            if(p.Tactic==2) maxTool*=.5f;
+            if(p.Primary==3 && (p.Halfway || p.Count(3)>=1)) maxTool*=1-Data.ToolDiscount*.01f;
+            tool.Set(1-p.ToolLock/maxTool,p.ToolLock);
+            if(gadget!=null) {
+                gadget.Set(s.GadgetUses==0?0:1-s.GadgetLock/(float)Data.GadgetCooldown,s.GadgetLock);
+                gadgetCount.text=s.GadgetUses.ToString();
+                gadgetCount.color=s.GadgetUses>0?Aqua:Sub;
+            }
+        }
+        void HeadsUp(RemixGame g)
+        {
+            var link=g.Link;
+            var s=link.State;
+            var p=link.Me;
+            var shadow=Panel(page,0,446,364,4200,Alpha(Dark,.94f),0,0);
+            shadow.rectTransform.localRotation=Quaternion.Euler(0,0,90);
+            var top=Panel(page,0,-458,294,4200,Alpha(Dark,.75f),0,0);
+            top.rectTransform.localRotation=Quaternion.Euler(0,0,-90);
+            scope=Mark(page,Icon.Scope,0,0,807,Alpha(C(0x0a1229),.86f)).gameObject;
+            scope.SetActive(false);
+            flash=Rect(page,"Incoming",0,0,1600,900).gameObject.AddComponent<DamageCompass>();
+            flash.raycastTarget=false;
+            tipLava=Label(page,"",0,-226,21,Sun,640,TextAnchor.MiddleCenter,false,2);
+            beacon=Label(page,"",0,0,23,Aqua,240,TextAnchor.MiddleCenter,false,2);
+            bool bossFight=s.Goal==Goal.King || s.Goal==Goal.Captain;
+            if(!s.PvP) CoopHeader(g,s,bossFight);
             for(int i=0;i<4;++i)
             {
-                if(s.Team>1 && link.Slot!=i) {
+                if(!s.PvP && s.Team>1 && link.Slot!=i) {
                     int line=i<link.Slot?i:i-1;
                     var card=tagRoots[i]=Panel(page,-636,-309+line*55,226,45,Alpha(Dark,.77f),9).transform;
                     tagIcons[i]=Mark(card,Icon.Team,-87,-2,27,Aqua);
@@ -115,7 +148,7 @@ namespace Ac.Remix
             heroNotice=Label(page,"",0,155,26,Sun,940,TextAnchor.MiddleCenter,false,3);
             tip=Label(page,"",0,202,21,Paper,650,TextAnchor.MiddleCenter,false,2);
 
-            BuildHud(p);
+            if(!s.PvP) BuildHud(p);
             // Health reads from the outside in. No panel covers the weapon.
             Panel(page,-612,368,282,79,Alpha(Dark,.89f),17,.75f);
             Panel(page,-713,361,47,42,Coral,9);
@@ -136,7 +169,7 @@ namespace Ac.Remix
             float shift=p.Kit.Gadget==0?0:-41;
             dash=new Ability(page,Icon.Dash,shift-87,Aqua,55);
             SkillHud(g,p,shift);
-            tool=new Ability(page,p.Tool==0?Icon.Med:p.Tool==1?Icon.Snow:Icon.Crate,shift+87,Aqua,55);
+            if(!s.PvP) tool=new Ability(page,p.Tool==0?Icon.Med:p.Tool==1?Icon.Snow:Icon.Crate,shift+87,Aqua,55);
             gadget=null;
             if(p.Kit.Gadget!=0) {
                 int index=p.Kit.Gadget-1;
@@ -144,7 +177,8 @@ namespace Ac.Remix
                 Panel(page,147,391,28,21,Dark,5);
                 gadgetCount=Digits(page,"",147,390,16,Aqua,31);
             }
-            for(int i=0;i<threats.Length;++i) {
+            if(s.PvP) DuelHud(g);
+            else for(int i=0;i<threats.Length;++i) {
                 threats[i]=Label(page,"",0,0,18,Coral,200,TextAnchor.MiddleCenter,false,2);
                 arrows[i]=Mark(page,Icon.Down,0,0,23,Coral);
                 var shade=arrows[i].gameObject.AddComponent<Shadow>();
@@ -246,20 +280,7 @@ namespace Ac.Remix
             var p=link.Me;
             float since=Time.unscaledTime-hitAt;
             bool isBoss=s.Goal==Goal.Captain || s.Goal==Goal.King;
-            boss.text=isBoss?Data.BossNames[s.BossId]:"";
-            float ratio=s.Progress/(float)Math.Max(1,s.Required);
-            int parts=s.Goal==Goal.King?4:isBoss?3:
-                s.Mode==Mode.Tour && s.Goal==Goal.Escort?2:
-                s.Mode==Mode.Tour && s.Goal==Goal.Hold || s.Mode<=Mode.Tour && s.Goal==Goal.Cull?3:1;
-            progressBar.Set(isBoss?1-ratio:ratio,parts);
-            RefreshBuild(s,p);
-            if(!isBoss) location.text=Data.Maps[s.Map].Region(game.Feet.x,game.Feet.z);
-            clock.text=TimeText(s.Time);
-            clock.color=s.Time<500?Coral:Paper;
-            targetIcon.Shape=s.Barrier>0?Icon.ShieldBreak:isBoss?Icon.Crown:
-                s.Goal==Goal.Escort||s.Transporting?Icon.Truck:s.Goal==Goal.Hold?Icon.Shield:
-                s.Goal==Goal.Evac?(s.Picked==15?Icon.Exit:Icon.Crate):Icon.Sheep;
-            target.text=isBoss?Mathf.CeilToInt((1-ratio)*100)+"%":s.Slain+" / "+s.Quota;
+            if(!s.PvP) RefreshCoopHeader(game,s,p,isBoss);
             bool low=p.Hp<=p.MaxHp*.3f;
             health.text=p.Hp.ToString();
             health.color=low?Coral:Paper;
@@ -270,15 +291,7 @@ namespace Ac.Remix
             RefreshSkill(s,p);
             int moveLock=Math.Max(p.Bound,p.DashLock);
             dash.Set(p.Bound>0?0:1-moveLock/(float)Math.Max(1,p.DashCooldown),moveLock);
-            float maxTool=Data.Hz*(p.Contract==5?27:18)*((p.Relics&32)!=0?.75f:1f);
-            if(p.Tactic==2) maxTool*=.5f;
-            if(p.Primary==3 && (p.Halfway || p.Count(3)>=1)) maxTool*=1-Data.ToolDiscount*.01f;
-            tool.Set(1-p.ToolLock/maxTool,p.ToolLock);
-            if(gadget!=null) {
-                gadget.Set(s.GadgetUses==0?0:1-s.GadgetLock/(float)Data.GadgetCooldown,s.GadgetLock);
-                gadgetCount.text=s.GadgetUses.ToString();
-                gadgetCount.color=s.GadgetUses>0?Aqua:Sub;
-            }
+            if(!s.PvP) RefreshTools(s,p);
             int loaded=p.Ammo[p.Gun], max=p.Capacity[p.Gun];
             weapon.Shape=WeaponMark(p.Weapon);
             weapon.color=p.Kit.Upgraded(p.Gun)?Sun:Paper;
@@ -302,19 +315,21 @@ namespace Ac.Remix
                 clipBar.color=ammo.color;
                 clipBar.Set(1-remaining/(p.Gun==1?Data.ParryCooldown:Data.Weapons[p.Weapon].Interval));
             }
-            score.text=s.Score.ToString();
-            combo.text=s.Combo>1?"×"+s.Combo:"";
             string hint="";
-            GoalHint(game,view,ref hint);
+            if(!s.PvP) {
+                score.text=s.Score.ToString();
+                combo.text=s.Combo>1?"×"+s.Combo:"";
+                GoalHint(game,view,ref hint);
+            }
             if (!p.Melee && p.Ammo[p.Gun]==0 && p.Reload==0) hint=p.Reserve[p.Gun]==0?game.Key(Bind.Pistol)+"   切换手枪":game.Key(Bind.Reload)+"   装填";
-            string ammoHint=game.SupplyHint();
+            string ammoHint=s.PvP?"":game.SupplyHint();
             if(ammoHint.Length!=0) hint=ammoHint;
             if(isBoss) {
                 ShieldHint(game,view,ref hint);
                 RefreshSignature(game);
             }
             if(isBoss && s.BossId>=12) WormBars(link,view);
-            if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 "+game.Key(Bind.Use)+" 自救":"等待救援";
+            if(!s.PvP && p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 "+game.Key(Bind.Use)+" 自救":"等待救援";
             flash.UpdateView((RectTransform)Root.parent,view,p);
             bool sight=p.Hp>0 && !game.Inspecting;
             bool aiming=(game.Pose.Held&Held.Aim)!=0 && p.Reload==0 && !s.Carrying;
@@ -366,12 +381,12 @@ namespace Ac.Remix
                 exitVotes.color=p.WantsOut?Aqua:Paper;
                 if(s.Incident>0 && s.Incident<News.Length && s.Elapsed<190) tipLava.text=News[s.Incident];
             }
-            heroNotice.text=game.HeroToast;
+            if(!s.PvP) heroNotice.text=game.HeroToast;
             tip.color=Paper;
             if(p.Stagger>0) {
                 hint="僵直  "+(p.Stagger/(float)Data.Hz).ToString("0.0"); tip.color=Coral;
             } else if(p.Riposte>0 && p.Weapon==5) { hint="反击";tip.color=Aqua; }
-            else if(p.Weapon==5 && p.Hp>0 && !s.Carrying && p.Revive==0) {
+            else if(!s.PvP && p.Weapon==5 && p.Hp>0 && !s.Carrying && p.Revive==0) {
                 string incoming=CloseRush(game);
                 if(incoming.Length>0) { hint=incoming;tip.color=Coral; }
             }
@@ -384,6 +399,7 @@ namespace Ac.Remix
                 damage.rectTransform.localScale=V.one*(1+.32f*pop+((hitFlags&1)!=0?.16f:0));
                 damage.rectTransform.anchoredPosition=new Vector2(75+since*23,39+since*114);
             }
+            if(s.PvP) {RefreshDuel(game,view,since);return;}
             int n=0;
             bool touching=false;
             for(int i=0;i<link.Herd.Count;++i)

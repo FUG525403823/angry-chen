@@ -64,7 +64,7 @@ namespace Ac.Remix
                 bool follow=cut && e.Flags==1 && actionId!=0 && actionSlot==e.Slot &&
                     actionStep>=0 && actionStep<=3 && e.Id==previousFx+1 && impactTime<=actionExpires;
                 float start=follow?Mathf.Max(impactTime,actionDue):impactTime;
-                Schedule(new Contact {Event=e,Due=start,Step=-1,Point=XZ(e.At)});
+                Schedule(new Contact {Event=e,Due=start,Step=-1,Point=XZ(e.At,p.Height)});
                 previousFx=e.Id;
                 actionId=cut?e.Id:0;
                 if(cut) {
@@ -80,19 +80,32 @@ namespace Ac.Remix
             previousFx=e.Id;
             if(e.Kind==Fx.Swing || e.Kind==Fx.Shot) {
                 actionId=e.Id; actionSlot=e.Slot;
-                actionOrigin=XZ(e.At);
+                actionOrigin=XZ(e.At,p.Height);
                 actionEnd=XZ(e.Dest,e.Height);
                 actionStep=e.Kind==Fx.Shot?-1:e.Amount==6?0:Mathf.Clamp(e.Flags,1,3);
                 actionDue=impactTime;
                 actionExpires=impactTime+.21f;
                 if(actionStep>=0) {
-                    actionEnd.y=0;
+                    actionEnd.y=p.Height;
                     float delay=own?weapon.UntilContact(actionStep,p):
                         Strike.Contact(actionStep)*Strike.Duration(actionStep,p);
                     actionDue+=delay;
                     if(actionStep==0) Schedule(new Contact { Event=e, Step=0, Due=actionDue,
                         Point=actionOrigin,Direction=actionEnd-actionOrigin,Attack=actionId });
                 }
+            }
+            if(hit && session.State.PvP) {
+                int target=e.Flags>>2;
+                if(target>=session.State.Players.Length) return;
+                var victim=session.State.Players[target];
+                V point=XZ(e.At,e.Height);
+                int step=actionId!=0?actionStep:p.Melee?p.Weapon==6?0:Mathf.Clamp(p.Combo,1,3):-1;
+                float when=actionId==0?impactTime:actionDue;
+                if(step==4) when+=CombatLight.CutDelay(actionOrigin,actionEnd,point);
+                Schedule(new Contact {Event=e,Point=point,Direction=(point-XZ(p.At,p.Eye)).normalized,
+                    Surface=victim.Shield>0?Surface.Shield:Surface.Shell,Victim=target,Step=step,
+                    Attack=actionId==0?e.Id:actionId,Due=when});
+                return;
             }
             if(hit) {
                 if(actionId!=0 && actionStep>=0 && actionStep!=4 && actionDue>impactTime &&
@@ -224,8 +237,8 @@ namespace Ac.Remix
             var e=c.Event;
             bool own=e.Slot==session.Slot;
             if(e.Kind==Fx.Roar) {
-                audioRig.Emit(e,session.Slot);
-                combatLight.Utility(e,own);
+                audioRig.Emit(e,session.Slot,c.Point.y);
+                combatLight.Utility(e,own,c.Point.y);
                 StudyRoleFx(e);
                 ObserveAbility(e);
                 return;
@@ -273,7 +286,8 @@ namespace Ac.Remix
             if(e.Kind==Fx.Swing) {
                 V ahead=c.Direction.normalized;
                 V foot=c.Point+ahead*1.49f;
-                bool free=Data.Maps[session.State.Map].Free(foot.x,foot.z,.08f);
+                bool free=session.State.PvP?session.State.Court.Visible(e.At,c.Point.y+.1f,
+                    new Point(foot.x,foot.z),c.Point.y+.1f):Data.Maps[session.State.Map].Free(foot.x,foot.z,.08f);
                 combatLight.Slam(c.Point,Mathf.Clamp(c.Direction.magnitude,1,8),own,free?ahead:V.zero);
                 audioRig.Play(54,c.Point,own,own?.54f:.34f);
                 return;

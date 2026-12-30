@@ -132,7 +132,48 @@ internal static class VersusTrial
         Check(effects>0 && maxSeat==team.Length-1,"remote events");
         Console.WriteLine("PVP actions PASS all seats jumped, crouched, shot, switched, cast and reconnected");
     }
+    static void Lineup(int port,int code) {
+        team=new Session[7];links=new Link[7];poses=new Sample[7];
+        var paths=team.Select(_=>new DuelPath()).ToArray();
+        uint[] last=new uint[7];int nextReport=0;
+        try {
+            for(int i=0;i<7;i++) {
+                var g=team[i]=new Session(new IPEndPoint(IPAddress.Loopback,port),"压力席"+(i+1),code,Mode.Versus,0,1,Now);
+                Wait("join "+i,()=>g.Connected);
+                Check(g.Slot==i+1,"lineup slot");
+                g.Press(Op.Hero,default,(i+1)/2);
+                Wait("pick",()=>g.Me.Role==g.Slot/2 && !g.Pending);
+            }
+            All("full lobby",g=>g.State.CountSide(0)==4 && g.State.CountSide(1)==4);
+            MatchWithHost();
+            Wait("observer left",()=>team.All(g=>!g.State.Players[0].Present),140,()=>{
+                for(int i=0;i<team.Length;i++) {
+                    var g=team[i];
+                    if(g.State.Tick==last[i] || g.State.Phase!=Phase.Fight) continue;
+                    last[i]=g.State.Tick;
+                    poses[i]=paths[i].Lineup(g);
+                    if(i==0 && g.State.Elapsed>=nextReport) {
+                        nextReport=g.State.Elapsed+150;
+                        Console.WriteLine("Formation "+g.State.Elapsed+" "+string.Join(" ",g.State.Players.Select(
+                            p=>p.At.X.ToString("F2")+","+p.At.Z.ToString("F2")+"/"+p.Hp)));
+                    }
+                }
+            });
+            Console.WriteLine("Lineup shots "+string.Join(",",team.Select(g=>g.Me.Shots)));
+        } finally {foreach(var g in team) g?.Dispose();}
+    }
+    static void MatchWithHost() {
+        Press(Op.Ready,1);
+        All("loading",g=>g.State.Phase==Phase.Loading);
+        Press(Op.Loaded);
+        All("fight",g=>g.State.Phase==Phase.Fight);
+    }
     static void Main(string[] args) {
+        if(args[0]=="--lineup") {
+            try {Lineup(int.Parse(args[1]),int.Parse(args[2]));}
+            catch(Exception ex) {Console.Error.WriteLine(ex);Environment.ExitCode=1;}
+            return;
+        }
         int n=int.Parse(args[1]),map=int.Parse(args[2]);
         bool lossy=args.Contains("--loss"),full=args.Contains("--full");
         var secure=args[3]=="-"?null:OnlineServer.Read(args[3]);
@@ -183,7 +224,7 @@ internal static class VersusTrial
             }
             int peak=team.Max(g=>g.PeakPacket);
             Check(peak+(secure==null?40:0)<=1200,"maximum packet");
-            Check(team.Take(n-1).All(g=>g.Reconnections==0),"unplanned reconnect");
+            Check(team.Take(full?n:n-1).All(g=>g.Reconnections==0),"unplanned reconnect");
             int defeated=team[0].Me.Side;
             for(int i=0;i<n;i++) if(team[i].Me.Side==defeated) {
                 team[i].Dispose();team[i]=null;
@@ -203,7 +244,7 @@ internal static class VersusTrial
             Console.Error.WriteLine(ex);
             foreach(var g in team) if(g!=null) Console.Error.WriteLine("seat="+g.Slot+" "+g.State.Phase+
                 " tick="+g.State.Tick+" side="+g.Me.Side+" role="+g.Me.Role+" loaded="+g.Me.Loaded+
-                " shots="+g.Me.Shots+" hp="+g.Me.Hp+" life="+g.Me.Life+" axis="+g.Me.At.X+","+g.Me.At.Z);
+                " reconnects="+g.Reconnections+" shots="+g.Me.Shots+" hp="+g.Me.Hp+" life="+g.Me.Life+" axis="+g.Me.At.X+","+g.Me.At.Z);
             Environment.ExitCode=1;
         } finally {
             foreach(var g in team) g?.Dispose();
@@ -213,45 +254,10 @@ internal static class VersusTrial
     }
     // The test harness walks a one metre grid on the ground floor using
     // only normal movement and aim samples. No bot or test op ships in-game.
-    static float Gap(Point a,Point b) => (float)Math.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Z-b.Z)*(a.Z-b.Z));
-    static Point Route(Court field, Point a,Point target) {
-        int X(int key)=>key%80-40;
-        int Z(int key)=>key/80-40;
-        Point At(int key)=>new Point(X(key),Z(key));
-        bool Free(Point p) => field.Support(p,0,1.8f,0,out _,out _);
-        var path=new int[6400];
-        var todo=new Queue<int>();
-        int start=40+(int)Math.Round(a.X)+80*(40+(int)Math.Round(a.Z)),best=start;
-        path[start]=-1;todo.Enqueue(start);
-        float dist=Gap(a,target);
-        while(todo.Count>0) {
-            int at=todo.Dequeue();var p=At(at);
-            float gap=Gap(p,target);
-            if(gap<dist) {best=at;dist=gap;}
-            if(dist<1.1f) break;
-            foreach(int offset in new[]{1,-1,80,-80}) {
-                int k=at+offset;
-                if(path[k]!=0 || !Free(At(k))) continue;
-                if(!Free(new Point((X(k)+p.X)*.5f,(Z(k)+p.Z)*.5f))) continue;
-                path[k]=at;
-                todo.Enqueue(k);
-            }
-        }
-        if(best==start) return target;
-        // Skip only corners which are clear for a standing character.
-        while(best!=start) {
-            Point b=At(best);
-            float h=0;
-            if(Gap(a,b)<4 && Gap(field.Move(a,b.X-a.X,b.Z-a.Z,false,true,ref h),b)<.06f)
-                return b;
-            if(path[best]==start) return b;
-            best=path[best];
-        }
-        return target;
-    }
     static void FinishByFire() {
-        var last=new uint[team.Length];var nextPath=new uint[team.Length];var way=new Point[team.Length];
-        var tap=new uint[team.Length];var lastScore=-1;
+        var last=new uint[team.Length];
+        var paths=team.Select(_=>new DuelPath()).ToArray();
+        var lastScore=-1;
         Wait("complete scored match",()=>team.All(g=>g.State.Phase==Phase.Result),350,()=>{
             for(int i=0;i<team.Length;++i) {
                 var g=team[i];var s=g.State;var me=g.Me;
@@ -261,41 +267,7 @@ internal static class VersusTrial
                     lastScore=s.Red+s.Blue;
                     Console.WriteLine("score "+s.Red+"-"+s.Blue+" t="+s.Elapsed/Data.Hz);
                 }
-                if(me.Hp==0) {nextPath[i]=0;continue;}
-                var court=s.Court;
-                Player foe=null;
-                float best=float.MaxValue;
-                foreach(var p in s.Players) if(p.Present && p.Side!=me.Side && p.Hp>0) {
-                    float range=Gap(me.At,p.At);
-                    float rank=range+(court.Visible(me.At,me.Eye,p.At,p.Eye)?0:100)+(p.Immune>0?30:0);
-                    if(rank<best) {best=rank;foe=p;}
-                }
-                if(foe==null) continue;
-                float d=Gap(me.At,foe.At);
-                bool shoot=best<100 && d<(me.Role==2?2.95f:24);
-                Point aim=foe.At;
-                if(!shoot) {
-                    if(nextPath[i]<=s.Tick || Gap(me.At,way[i])<.6f) {
-                        nextPath[i]=s.Tick+13;way[i]=Route(court,me.At,foe.At);
-                    }
-                    aim=way[i];
-                }
-                var pose=new Sample {Yaw=(float)(Math.Atan2(aim.X-me.At.X,aim.Z-me.At.Z)*180/Math.PI),
-                    Pitch=shoot?(float)(Math.Atan2(foe.Eye-me.Eye,Math.Max(.01f,d))*180/Math.PI):0,
-                    Held=shoot?Held.Aim:Held.Sprint,Z=shoot?0:1};
-                if(shoot) {
-                    pose.Yaw-=s.RecoilYaw;
-                    pose.Pitch-=s.RecoilPitch;
-                    if(pose.Yaw<-180) pose.Yaw+=360;
-                    if(pose.Yaw>180) pose.Yaw-=360;
-                    if(me.Automatic) pose.Held|=Held.Automatic;
-                    else if(me.Cooldown<=1 && tap[i]<=s.Tick) {
-                        tap[i]=s.Tick+5;g.Press(Op.Fire,pose);
-                    }
-                    if(me.Rage>=100 && !g.Pending) g.Press(Op.Rage,pose);
-                    if(me.Reserve[me.Gun]==0 && me.Ammo[me.Gun]==0 && !g.Pending)
-                        g.Press(Op.Switch,pose,0);
-                }
+                var pose=paths[i].Input(g);
                 poses[i]=pose;
             }
         });

@@ -12,7 +12,25 @@ namespace Ac.Remix
         readonly Transform chest,head,gun,burst,signal,pack,shadow;
         readonly System.Collections.Generic.List<MeshRenderer> parts=new System.Collections.Generic.List<MeshRenderer>();
         readonly MaterialPropertyBlock tint=new MaterialPropertyBlock();
-        int coverage=-1;
+        int coverage=-1,side=-1,life;
+        Transform ribbon;
+        void Team(int next)
+        {
+            if(next==side) return;
+            side=next;coverage=-1;parts.Clear();
+            if(ribbon) ribbon.gameObject.SetActive(side>=0);
+            if(side<0) return;
+            int color=side==0?0xff3927:0x2e9dff;
+            var mesh=Cached("Team bands "+side,a=>{
+                for(int i=-1;i<=1;i+=2) {
+                    a.Box(At(.29f*i,.16f,0),At(.178f,.127f,.351f),Lit(color),.04f);
+                    a.Box(At(.29f*i,.167f,0),At(.185f,.024f,.355f),Cream,.008f);
+                    a.Box(At(i*.065f,.062f,-.408f),At(.168f,.055f,.025f),Lit(color),.008f,0,0,i*32);
+                }
+            });
+            if(ribbon) ribbon.GetComponent<MeshFilter>().sharedMesh=mesh;
+            else ribbon=Put(chest,mesh);
+        }
         readonly Transform[] thigh=new Transform[2], shin=new Transform[2], boot=new Transform[2],
             upper=new Transform[2], lower=new Transform[2], hand=new Transform[2];
         Transform outfit, model, mechanism, magazine, headgear;
@@ -145,7 +163,7 @@ namespace Ac.Remix
                 head.GetComponent<MeshFilter>().sharedMesh=role==0?defaultHead:Portrait(role);
                 WearSuit(suit,role);
                 if(outfit) {outfit.gameObject.SetActive(false);Object.Destroy(outfit.gameObject);}
-                int dye=skin==0?(role==0?TeamColors[seat]:role==1?0x995032:role==2?0x8f2540:0x684395):GearMesh.Paint[skin];
+                int dye=skin==0?(role==0?TeamColors[seat%4]:role==1?0x995032:role==2?0x8f2540:0x684395):GearMesh.Paint[skin];
                 outfit=Put(chest,suit!=0?Uniform.Jacket(suit,role):Cached("Jacket "+dye+"-"+role,a=>{
                     if(role>0) { Coat(a,role,dye);return; }
                     a.Box(V.zero,At(.535f,.602f,.408f),Fabric(dye),.081f);
@@ -186,11 +204,11 @@ namespace Ac.Remix
             float t=Mathf.Clamp01(V.Dot(point-grip,barrel)/Mathf.Max(.001f,barrel.sqrMagnitude));
             return Mathf.Min(gap,V.Distance(point,grip+t*barrel)-.17f);
         }
-        public bool ClearSight(Transform camera)
+        public bool ClearSight(Transform camera,bool friendly=true)
         {
             V eye=camera.position;
             int next=16;
-            if((eye-chest.position).sqrMagnitude<16) {
+            if(friendly && (eye-chest.position).sqrMagnitude<16) {
                 float gap=Mathf.Min(Clearance(eye),Clearance(eye+camera.forward*.72f));
                 next=Mathf.RoundToInt(Mathf.SmoothStep(2,16,(gap-.07f)/.74f));
             }
@@ -198,8 +216,9 @@ namespace Ac.Remix
                 coverage=next;
                 if(parts.Count==0) Root.GetComponentsInChildren(true,parts);
                 tint.SetColor("_BaseColor",new Color(1,1,1,coverage/16f));
+                tint.SetColor("_SquadRim",side<0?Color.clear:side==0?new Color(1,.05f,.026f,.84f):new Color(.04f,.48f,1,.87f));
                 foreach(var part in parts)
-                    if(part && part.transform!=signal && part.transform!=shadow) part.SetPropertyBlock(coverage==16?null:tint);
+                    if(part && part.transform!=signal && part.transform!=shadow) part.SetPropertyBlock(coverage==16 && side<0?null:tint);
             }
             return coverage<=3;
         }
@@ -219,24 +238,35 @@ namespace Ac.Remix
             if(id==4) burst.localPosition=Armory.Muzzle(id,0,step+1);
             return burst.position;
         }
-        public void Pose(Player p,float dt,float t,bool display=false)
+        public void Pose(Player p,float dt,float t,bool display=false,Court field=null,
+                         RemotePose previous=default,float blend=1)
         {
-            bool fresh=!Root.gameObject.activeSelf;
+            bool fresh=!Root.gameObject.activeSelf || p.Life!=life;
+            life=p.Life;
+            Team(field!=null?p.Side:-1);
             Root.gameObject.SetActive(true);
             int g=p.Gun;
             int mod=(p.Mods>>(2*g))&3;
             Dress(p.Skin,g,mod,p.Role,p.Kit);
             burst.localPosition=Armory.Muzzle(p.Weapon,mod,p.Weapon==4?shotStep+1:p.Shots);
             V pos=display?V.zero:XZ(p.At,p.Height);
-            float rate=fresh?1:1-Mathf.Exp(-dt*27);
+            float heading=p.Yaw;
+            if(field!=null && !fresh && previous.Life==p.Life && blend<1) {
+                V start=XZ(previous.At,previous.Y);
+                V guess=V.Lerp(start,pos,blend);
+                if((pos-start).sqrMagnitude<25 && field.Support(new Point(guess.x,guess.z),guess.y,
+                    p.Crouched?Data.LowHeight:Data.StandHeight,0,out _,out _)) pos=guess;
+                heading=Mathf.LerpAngle(previous.Heading,heading,blend);
+            }
+            float rate=fresh || field!=null?1:1-Mathf.Exp(-dt*27);
             V from=fresh?pos:Root.localPosition;
             Root.localPosition=V.Lerp(from,pos,rate);
-            if(fresh) {last=pos;turn=p.Yaw;}
+            if(fresh) {last=pos;turn=heading;crouch=p.Crouched?1:0;impact=motion=0;lastWound=0;}
             float speed=(Root.localPosition-last).magnitude/Mathf.Max(dt,.001f);
             last=Root.localPosition;
             motion=Mathf.Lerp(motion,Mathf.Clamp01(speed*.28f),dt*11);
             lean=Mathf.Lerp(lean,p.Dash>0?1:0,dt*17);
-            turn=Mathf.LerpAngle(turn,p.Yaw,rate);
+            turn=Mathf.LerpAngle(turn,heading,rate);
             Root.localRotation=Quaternion.Euler(0,turn,0);
             if(lastWound<p.LastHit) stagger=1;
             lastWound=p.LastHit;
@@ -318,12 +348,14 @@ namespace Ac.Remix
                 V shoulder=At(side*.285f,.16f,0);
                 V grip=i==1?(p.Melee?At(.021f,0,.025f):At(.018f,-.066f,-.038f)):offHand;
                 V wrist=gun.localPosition+gun.localRotation*(grip*1.47f);
-                wrist=V.Lerp(wrist,At(side*.245f,-.327f,.432f),kneel);
+                wrist=V.Lerp(wrist,At(side*.245f,-.327f,.432f),Mathf.Max(down,reviving));
                 V elbow=V.Lerp(shoulder,wrist,.49f)+At(side*.122f,-.228f,-.054f);
                 Limb(upper[i],shoulder,elbow);Limb(lower[i],elbow,wrist);
                 hand[i].localPosition=wrist;hand[i].localRotation=i==0?gun.localRotation*rotation:gun.localRotation;
             }
-            shadow.localPosition=V.up*(.024f-Root.localPosition.y);
+            float ground=0;
+            if(field!=null) field.Support(new Point(pos.x,pos.z),pos.y,Data.LowHeight,0,out ground,out _);
+            shadow.localPosition=V.up*(.024f+ground-Root.localPosition.y);
             shadow.gameObject.SetActive(!display);
             signal.gameObject.SetActive(p.Hp<=0);
             signal.localPosition=V.up*(1.57f+breath*4);

@@ -139,6 +139,9 @@ namespace Ac.Remix
             previousTick=State.Epoch==next.Epoch && next.Tick>State.Tick && next.Tick-State.Tick<=6?State.Tick:0;
             for(int i=0;i<previous.Length;i++) previous[i]=new RemotePose(State.Players[i]);
         }
-        uint RenderedTick=>previousTick==0?State.Tick:previousTick+(uint)Math.Round(Blend*(State.Tick-previousTick));
+        uint shownTick,shownPhase;
+        public void Presented() {shownPhase=State.Epoch;shownTick=InterpolatedTick;}
+        uint RenderedTick=>shownPhase==State.Epoch && shownTick>0?shownTick:InterpolatedTick;
+        uint InterpolatedTick=>previousTick==0?State.Tick:previousTick+(uint)Math.Round(Blend*(State.Tick-previousTick));
     }
 }

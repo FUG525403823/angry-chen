@@ -11,7 +11,7 @@ namespace Ac.Remix
         Sample pose;
         Armory weapon;
         SignatureView signature;
-        readonly Squad[] allies = new Squad[4];
+        readonly Squad[] allies = new Squad[8];
         readonly Transform[] danger = new Transform[28];
         readonly Dictionary<int,Flock> sheep = new Dictionary<int,Flock>();
         readonly Stack<Flock>[] pool = new Stack<Flock>[(int)Breed.Iridium+1];
@@ -20,6 +20,7 @@ namespace Ac.Remix
         V feet, dashDir, correction;
         float kick, swayClock, localDash, shotTime;
         uint resetOn;
+        int predictedLife;
         int poolMap=-1,poolBoss=-1;
         readonly V[] frameDelta = new V[128];
         readonly uint[] frameId = new uint[128];
@@ -42,7 +43,7 @@ namespace Ac.Remix
         {
             arenaRoot=Child(transform,"Field");
             for(int i=0;i<pool.Length;i++) pool[i]=new Stack<Flock>();
-            for(int i=0;i<4;i++) allies[i]=new Squad(arenaRoot,i);
+            for(int i=0;i<allies.Length;i++) allies[i]=new Squad(arenaRoot,i);
             weapon=new Armory(view.transform,arenaRoot,audioRig);
             signature=new SignatureView(arenaRoot,audioRig);
             combatLight=new CombatLight(arenaRoot);
@@ -85,6 +86,12 @@ namespace Ac.Remix
             HideAll(incoming);
             HideAll(missiles);
             ping.gameObject.SetActive(false);
+            HideAll(weak); HideAll(flights); HideAll(bottles); HideAll(dots); HideAll(guards);
+            HideAll(lockers); HideAll(drops); HideAll(caches);
+            if(bottle) bottle.gameObject.SetActive(false);
+            if(cart) cart.gameObject.SetActive(false);
+            if(objective) objective.gameObject.SetActive(false);
+            predictedLife=0;
             resetOn=0;
             kick=localDash=shotTime=bump=0;
             aim=default;
@@ -103,8 +110,17 @@ namespace Ac.Remix
                 delta=V.zero;
                 Array.Clear(frameId,0,frameId.Length);
             }
-            if (resetOn!=s.Instance)
+            if (resetOn!=s.Instance || predictedLife!=p.Life)
             {
+                if(s.PvP) {
+                    predictedLife=p.Life;
+                    weapon.Reset();weapon.Ready(p);
+                    kick=bump=localDash=response=shotTime=0;
+                    correction=delta=V.zero;
+                    Array.Clear(frameId,0,frameId.Length);
+                    pose=default;
+                    ui.ClearDuelDamage();
+                }
                 feet=latest;
                 ResetMotion(p);
                 resetOn=s.Instance;
@@ -158,7 +174,7 @@ namespace Ac.Remix
                 Press(Op.Extract,session.Me.WantsOut?0:1);
             if (HeldKey(Bind.Crouch)>0) pose.Held|=Held.Crouch;
             if (HeldKey(Bind.Sprint)>0) pose.Held|=Held.Sprint;
-            if (HeldKey(Bind.Use)>0) pose.Held|=Held.Use;
+            if (!session.State.PvP && HeldKey(Bind.Use)>0) pose.Held|=Held.Use;
             bool sword=session.Me.Weapon==5;
             if (!session.Me.Melee && HeldKey(Bind.Aim)>0) pose.Held|=Held.Aim;
             float sens=MouseSpeed*.01f*((pose.Held&Held.Aim)!=0?(session.Me.Weapon==7?.63f:1.24f)*AimSpeed*.01f:2.37f);
@@ -200,8 +216,8 @@ namespace Ac.Remix
             if (Down(Bind.Ping)) Press(Op.Ping);
             if (Down(Bind.Reload)) Press(Op.Reload);
             if (Down(Bind.Rage)) Press(Op.Rage);
-            if (Down(Bind.Tool)) Press(Op.Tool);
-            if (Down(Bind.Gadget)) ActivateGadget();
+            if (!session.State.PvP && Down(Bind.Tool)) Press(Op.Tool);
+            if (!session.State.PvP && Down(Bind.Gadget)) ActivateGadget();
             if (Down(Bind.Next) || Input.mouseScrollDelta.y!=0)
                 Press(Op.Switch,(session.SelectedGun+(Input.mouseScrollDelta.y<0?2:1))%3);
             for(int i=0;i<3;i++) if (Down(Bind.Pistol+i)) Press(Op.Switch,i);
@@ -211,11 +227,12 @@ namespace Ac.Remix
             var p=session.Me;
             V start=feet;
             var origin=new Point(feet.x,feet.z);
-            contacts.Read(session.State,session.Herd,session.Slot,origin,localDash>0 || p.Dash>0);
+            var field=session.State.PvP?session.State.Court:null;
+            if(field==null) contacts.Read(session.State,session.Herd,session.Slot,origin,localDash>0 || p.Dash>0);
             if(p.Hp<=0 || p.Bound>0 || session.Resuming) { feet=XZ(p.At); correction=V.zero; return; }
             if(p.Hp>0 && p.Stagger==0 && page==Page.Battle && !session.Resuming)
             {
-                float speed=(pose.Held&Held.Crouch)!=0?Data.Walk*Data.CrouchScale:(pose.Held&Held.Aim)!=0?Data.Walk*(p.Role==3 && p.Fury>0?1f:.68f):(pose.Held&Held.Sprint)!=0?Data.Sprint:Data.Walk;
+                float speed=LowStance(p)?Data.Walk*Data.CrouchScale:(pose.Held&Held.Aim)!=0?Data.Walk*(p.Role==3 && p.Fury>0?1f:.68f):(pose.Held&Held.Sprint)!=0?Data.Sprint:Data.Walk;
                 V dir=Quaternion.Euler(0,pose.Yaw,0)*At(pose.X,0,pose.Z).normalized;
                 bool ice=session.State.Map==3 && Data.Maps[3].Special(origin.X,origin.Z);
                 var change=dir*speed*p.Speed*dt*(ice?Data.IceSpeed:1f);
@@ -225,7 +242,8 @@ namespace Ac.Remix
                     localDash=Mathf.Max(0,localDash-dt);
                 }
                 change+=XZ(session.State.Force)*dt;
-                feet=XZ(contacts.Move(origin,change.x,change.z,dt));
+                feet=XZ(field!=null?field.Move(origin,change.x,change.z,LowStance(p),!rising,ref predictedFeet):
+                    contacts.Move(origin,change.x,change.z,dt));
                 if(change.sqrMagnitude>.00001f && (feet-start).sqrMagnitude<change.sqrMagnitude*.2f &&
                     (p.Dash>0 || localDash>0)) bump=.85f;
             }
@@ -236,11 +254,14 @@ namespace Ac.Remix
                 frameDelta[frame%128]=delta; frameId[frame%128]=frame; delta=V.zero;
             }
             var adj=correction*(1-Mathf.Exp(-dt*17));
-            var moved=XZ(contacts.Move(new Point(feet.x,feet.z),adj.x,adj.z));
+            var end=new Point(feet.x,feet.z);
+            var moved=XZ(field!=null?field.Move(end,adj.x,adj.z,LowStance(p),!rising,ref predictedFeet):
+                contacts.Move(end,adj.x,adj.z));
             // Reconciliation must not interpolate through a wall. If a turn
             // stranded prediction on the wrong side, recover at the server pose.
             if(correction.sqrMagnitude>.36f && (moved-feet).sqrMagnitude<adj.sqrMagnitude*.01f &&
-                Data.Maps[session.State.Map].Free(p.At.X,p.At.Z,Data.PlayerRadius-.011f)) {
+                (field!=null || Data.Maps[session.State.Map].Free(p.At.X,p.At.Z,Data.PlayerRadius-.011f))) {
+                predictedFeet=p.Height;
                 moved=XZ(p.At);
                 correction=delta=V.zero;
                 Array.Clear(frameId,0,frameId.Length);
@@ -250,7 +271,8 @@ namespace Ac.Remix
         }
         void OnEffect(Effect e)
         {
-            if(e.Kind!=Fx.Roar) audioRig.Emit(e,session.Slot);
+            float baseY=session.State.Players[e.Slot].Height;
+            if(e.Kind!=Fx.Roar) audioRig.Emit(e,session.Slot,baseY);
             Notice(e);
             if(e.Kind==Fx.Damage && e.Slot==session.Slot) {ui.Hurt(e);ObserveAbility(e);}
             if(e.Kind==Fx.Snort) {
@@ -261,7 +283,7 @@ namespace Ac.Remix
             if(e.Kind==Fx.Ability && e.Slot==session.Slot && e.Flags==3)
                 ui.PulseCore(e.Amount,true);
             if(e.Kind==Fx.Tool || e.Kind==Fx.Heal || e.Kind==Fx.Dodge) {
-                combatLight.Utility(e,e.Slot==session.Slot);
+                combatLight.Utility(e,e.Slot==session.Slot,baseY);
                 ObserveAbility(e);
             }
             if(e.Kind==Fx.Pickup && e.Slot==session.Slot && e.Flags>0 && e.Flags<SupplyNames.Length) {
@@ -279,7 +301,7 @@ namespace Ac.Remix
                 bool own=e.Slot==session.Slot;
                 if(own) { kick=Mathf.Max(kick,1.32f); response=1;tilt=-1.24f; }
                 V to=XZ(e.Dest)-XZ(e.At);
-                V center=XZ(e.At,own?1.52f:1.31f)+to.normalized*Mathf.Min(.65f,to.magnitude*.5f);
+                V center=XZ(e.At,baseY+(own?1.52f:1.31f))+to.normalized*Mathf.Min(.65f,to.magnitude*.5f);
                 if(own) center=V.Lerp(center,view.transform.position+view.transform.forward*.61f,.74f);
                 combatLight.Parry(center,own);
             }
@@ -322,6 +344,7 @@ namespace Ac.Remix
         // driven by Fx.Hit and never leaves a floating hole or a second burst.
         void MarkSurface(V point,bool own,bool primary)
         {
+            if(session.State.PvP) {DuelSurface(point,own,primary);return;}
             var map=Data.Maps[session.State.Map];
             if(Mathf.Max(Mathf.Abs(point.x),Mathf.Abs(point.z))>map.Limit) return;
             if(point.y==0) {
@@ -467,9 +490,19 @@ namespace Ac.Remix
             kick=Mathf.MoveTowards(kick,0,dt*8);
             float fov=(pose.Held&Held.Aim)!=0 && p.Reload==0 && !s.Carrying && p.Hp>0?Fov*(p.Weapon==7?.37f:.7324f):p.Dash>0?Fov+15:p.Fury>0 && (p.Role==0 || p.Role==2)?Fov+6:Fov;
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,dt*17);
-            if(page==Page.Battle && !s.Carrying) weapon.Animate(p,pose,dt,Clock,view.fieldOfView);
+            if(page==Page.Battle && !s.Carrying && (!s.PvP || p.Hp>0)) weapon.Animate(p,pose,dt,Clock,view.fieldOfView);
             else weapon.Stow();
             weapon.StepImpact(landingDip);
+            if(s.PvP) DrawDuel(s,dt);
+            else DrawCoop(s,dt);
+            ping.gameObject.SetActive(s.PingTime>0 && !s.PvP);
+            if(s.PingTime>0) { ping.position=XZ(s.Ping,s.PvP?s.PingY:0); ping.rotation=Quaternion.Euler(0,Clock*90,0); }
+            DrawParticles(dt);
+            combatLight.Draw(view.transform,dt);
+            scenery.Animate(s.Elapsed/(float)Data.Hz);
+        }
+        void DrawCoop(State s,float dt)
+        {
             DrawGoal(s);
             DrawSupplies(s);
             Flocks(dt);
@@ -492,8 +525,9 @@ namespace Ac.Remix
                 }
             }
             signature.Draw(session,view.transform,caster,dt);
-            ping.gameObject.SetActive(s.PingTime>0);
-            if(s.PingTime>0) { ping.position=XZ(s.Ping); ping.rotation=Quaternion.Euler(0,Clock*90,0); }
+        }
+        void DrawParticles(float dt)
+        {
             for(int i=0;i<pops.Length;i++)
             {
                 ref Pop fx=ref pops[i];
@@ -510,8 +544,6 @@ namespace Ac.Remix
                 if(!spark) fx.Mesh.Rotate(0,dt*180,dt*160);
                 fx.Mesh.localScale=V.one*Mathf.Min(1,fx.Life*(spark?8:4));
             }
-            combatLight.Draw(view.transform,dt);
-            scenery.Animate(s.Elapsed/(float)Data.Hz);
         }
     }
 }

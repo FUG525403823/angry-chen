@@ -11,15 +11,17 @@ namespace Ac.Remix
     {
         public readonly Transform Root;
         public readonly int Map;
+        public readonly Court Field;
         readonly Material sky;
         readonly List<Action<float>> movers = new List<Action<float>>();
         readonly System.Random rng;
         float R(float low, float high) => low + (high-low)*(float)rng.NextDouble();
         readonly Light key;
-        public Scenery(Transform parent, int map)
+        public Scenery(Transform parent, int map,Court field=null)
         {
             Map = map;
-            Root = Child(parent, Data.Maps[map].Name);
+            Field=field;
+            Root = Child(parent, field?.Name??Data.Maps[map].Name);
             key = Child(Root, "Afternoon").gameObject.AddComponent<Light>();
             key.type = LightType.Directional;
             key.transform.localRotation = Quaternion.Euler(46,-38,0);
@@ -30,6 +32,7 @@ namespace Ac.Remix
             key.shadowNearPlane = .15f;
             sky = new Material(Resources.Load<Material>("RemixSky"));
             rng = new System.Random(map + 4608);
+            if(field!=null) {BuildCourt(field);return;}
             switch (map)
             {
                 case 1: Fairground(); break;
