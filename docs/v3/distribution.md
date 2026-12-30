@@ -27,7 +27,7 @@ node tools/v3/release.mjs quick $release $installed
 
 3.4.0 正式版的更新器在同一次确认内最多尝试下载五次安装包，直连与 GitHub 公开附件 API 交替使用。连接中断后按已写入的字节数请求余下部分，核对起止位置和签名清单中的总长度。服务器忽略范围并返回完整包时，从零开始重下。清单始终从头读取，取消或退出后不保留半包。最终大小、哈希和安装目录校验不变。旧版更新器需先完成一次升级才具有此能力。
 
-独立预览包保持 `player` 目录名。3.5.0 独立预览首次运行会从正式版档案或备份导入进度，写入游戏数据目录下的 `preview-3.5.0/career-v1.json`。后续不与正式档案同步。画面、音量和按键沿用本机设置。
+独立预览包保持 `player` 目录名。3.6.0 独立预览首次运行会从正式版档案或备份导入进度，写入游戏数据目录下的 `preview-3.6.0/career-v1.json`。后续不与正式档案同步。画面、音量和按键沿用本机设置。
 
 主菜单、ESC 和结算的「意见反馈」打开[公开 Issues](https://github.com/FUG525403823/angry-chen/issues) 的新建页。浏览器负责登录和提交。反馈类别是标题前缀，维护者可按标题检索并回复。草稿只使用游戏版本和内置地图、角色、难度名称。游戏不会读取日志、上传附件、提交 Issue 或携带令牌。
 
@@ -53,20 +53,21 @@ node tools/v3/release.mjs quick $release $installed
 
 第一条命令通过临时测试密钥验证签名、篡改、目录穿越、损坏及回滚，CI 无需访问发布密钥。最后一条命令用真正的发行签名和安装包，在全新隔离目录先模拟启动失败，再执行成功升级并启动 Windows 播放器。验收会暂存并恢复 Windows 显示首选项。
 
-## 3.5.0 正式构建与验收
+## 3.6.0 正式构建与验收
 
-请使用有签名身份的构建机，保留原账户及密钥。以下示例沿用[构建环境](../../README.md#从源码构建)，另需 Pillow、Python cryptography 和 Inno Setup 6.7。将 `$previous` 指向上次打包后保留的目录，里面有 installed.json 和对应的游戏文件。输出目录每次换新。
+请使用有签名身份的构建机，保留原账户及密钥。以下示例沿用[构建环境](../../README.md#从源码构建)，另需 Pillow、Python cryptography 和 Inno Setup 6.7。将 `$previous` 指向上次打包后保留的目录，里面有 installed.json 和对应的「游戏文件」「游戏说明」。也可以按 installed.json 从仍在使用的正式版复制这些文件。`$priorSigned` 放上一版的签名清单和同名英文安装包。输出目录每次换新。
 
 ```powershell
-$name = 'release350a'
+$name = 'release360a'
 $package = "build/v3/packages/$name"
-$checks = "E:/dev/angry-chen/3.5.0/checks350a"
+$checks = "E:/dev/angry-chen/3.6.0/checks360a"
 $installerBuild = "build/v3/installer/$name"
-$acceptance = 'E:/dev/angry-chen/3.5.0/release350a'
+$acceptance = 'E:/dev/angry-chen/3.6.0/release360a'
 $release = "$acceptance/signed"
 $compiler = 'build/v3/installer-tools/inno673/tools/ISCC.exe'
-$previous = 'build/v3/installer/release340a'
-$releaseNotes = 'docs/v3/release-3.5.0.md'
+$previous = 'build/v3/installer/release350b'
+$priorSigned = 'E:/dev/angry-chen/3.5.0/release350b/signed'
+$releaseNotes = 'docs/v3/release-3.6.0.md'
 
 ./tools/v3/build.ps1 -Run $name -Release
 ./tools/v3/tests/player.ps1 -Player "$package/player" -Output "$checks/menus" -Case Menus -Silent
@@ -85,7 +86,7 @@ node tools/v3/release.mjs check $release
 
 ## 公开发布
 
-先确认远端 main 指向该提交，CI 成功，且已完成[线上切换和公网联测](online.md#现有服务升级)。执行 `node tools/v3/release.mjs stage $release`。它校验发布公钥、标签版本、提交、说明和安装程序摘要，原子推送源码标签与一个只含两份资产的临时无父提交。暂存使用 Git 原始字节，主分支与工作区索引不包含二进制文件。记录输出的 transport 提交号。
+先确认远端 main 指向该提交，CI 成功，且已完成[公网联测](online.md#现有服务升级)。3.6.0 沿用 3.5.0 的服务端，协议与内容标识均相同，保留现有服务。执行 `node tools/v3/release.mjs stage $release`。它校验发布公钥、标签版本、提交、说明和安装程序摘要，原子推送源码标签与一个只含两份资产的临时无父提交。暂存使用 Git 原始字节，主分支与工作区索引不包含二进制文件。记录输出的 transport 提交号。
 
 [发布工作流](../../.github/workflows/release.yml)只从源码标签运行。它确认标签和 main 的提交及对应 CI，再次验签，创建 GitHub 草稿，逐个上传、下载并逐字节比较，最后公开为最新正式版。发布密钥始终留在 Windows 构建机。若连接中断，检查相同标签的草稿后重跑任务。脚本只接管同版本、同说明且名称一致的草稿，会忽略已上传且回读正确的附件，拒绝修改已发布版本。
 
@@ -110,7 +111,7 @@ node tools/v3/release.mjs quick $release $installed
 确认正式附件可用后，使用先前记录的 `$transport` 确认临时分支仍是同一提交，再清理临时引用。源码标签和 Releases 附件保留。
 
 ```powershell
-$ref = 'refs/heads/release-assets/v3.5.0'
+$ref = 'refs/heads/release-assets/v3.6.0'
 git push "--force-with-lease=${ref}:$transport" origin ":${ref}"
-git ls-remote origin refs/heads/main refs/tags/v3.5.0 $ref
+git ls-remote origin refs/heads/main refs/tags/v3.6.0 $ref
 ```
