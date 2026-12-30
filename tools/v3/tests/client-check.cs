@@ -75,6 +75,17 @@ internal static class Check
     static void Courts()
     {
         foreach(var field in Data.Courts) {
+            float edge=field.Width-Data.PlayerRadius, end=field.Depth-Data.PlayerRadius;
+            foreach(int sign in new[]{-1,1}) {
+                Assert(!field.Support(new Point(sign*(edge+.00005f),0),0,Data.StandHeight,0,out _,out _),"X limit drift");
+                Assert(!field.Support(new Point(0,sign*(end+.00005f)),0,Data.StandHeight,0,out _,out _),"Z limit drift");
+                float floor=0;
+                Point here=new Point(sign*edge,0);
+                if(field.Support(here,0,Data.StandHeight,0,out _,out _)) {
+                    Point slide=field.Move(here,sign*.00005f,.1f,false,true,ref floor);
+                    Assert(slide.X==here.X && slide.Z>.099f,"tangent slide at boundary");
+                }
+            }
             foreach(var spawn in field.Starts) {
                 Assert(field.Support(spawn,0,Data.StandHeight,0,out _,out _),"blocked start");
                 Assert(!field.Visible(spawn,1.55f,new Point(-spawn.X,-spawn.Z),1.55f),"spawn fire");

@@ -41,13 +41,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/v3/tests/preview.p
 foreach ($map in 0,1) {
     foreach ($n in 2,4,6,8) {
         ./tools/v3/tests/versus.ps1 -Server $server -Players $n -Map $map -Full -Loss:($n -eq 8)
-        ./tools/v3/tests/duel-player.ps1 -Player $player -Output "$checks/round-$map-$n" -Map $map -Players $n -Reconnect
+        ./tools/v3/tests/duel-player.ps1 -Player $player -Output "$checks/round-$map-$n" -Map $map -Players $n -Reconnect -Loss:($n -eq 8)
     }
     ./tools/v3/tests/duel-player.ps1 -Player $player -Output "$checks/travel-$map" -Map $map -Players 2 -Traversal
     ./tools/v3/tests/duel-player.ps1 -Player $player -Output "$checks/perf-$map" -Map $map -Players 8 -Timing
 }
 ./tools/v3/tests/duel-player.ps1 -Player $player -Output "$checks/draw" -Map 1 -Players 2 -Draw
 ./tools/v3/tests/versus.ps1 -Server $server -Players 8 -Loss
+./tools/v3/tests/versus.ps1 -Server $server -Players 8 -Expiry
 python -B tools/v3/tests/duel-gateway.py $server --map 1 --full
 foreach ($map in 0..5) {
     ./tools/v3/tests/player.ps1 -Player $player -Output "$checks/jump-$map" -Map $map -Case Movement -Silent
@@ -57,7 +58,7 @@ foreach ($map in 0..5) {
 ./tools/v3/tests/party.ps1 -Player $player -Output "$checks/party" -Players 4 -Mode Endless -MixedRoles -Shop -Reconnect
 ```
 
-- `versus.ps1` 用实际客户端会话协议和普通操作。短测覆盖切换阵营、全员施法、跳蹲、断线恢复和房主交接。整局检查双方比分、每席统计、再次开战和离场判负。网络扰动为每包延迟 18–71 毫秒、独立 10% 丢包及由延迟差产生的乱序。
-- `duel-player.ps1` 默认每个席位启动一个完整播放器，从主菜单进入、连续对战两局并回读独立生涯。加 `-Images` 可采集首席画面。加 `-Draw` 后首局保持零击杀，实测完整的五分钟、三十秒加时和平局入档，第二局恢复正常交火。路线测试按服务器实际落脚点和客户端预测位置检查箱顶、楼板、坡道和低通道。
+- `versus.ps1` 用实际客户端会话协议和普通操作。短测覆盖切换阵营、全员施法、跳蹲、断线恢复和房主交接。整局检查双方比分、每席统计、再次开战和离场判负。加 `-Expiry` 后在同一服务上并开四人合作房，实测房主掉线、29 秒原席重连、第二次断线超时判负和合作房主移交。网络扰动为每包延迟 18–71 毫秒、独立 10% 丢包及由延迟差产生的乱序。
+- `duel-player.ps1` 默认每个席位启动一个完整播放器，从主菜单进入、连续对战两局并回读独立生涯。加 `-Images` 可采集首席画面。加 `-Loss` 后每个播放器独立模拟相同网络扰动，允许叠加指定席位的掉线测试。加 `-Draw` 后首局保持零击杀，实测完整的五分钟、三十秒加时和平局入档，第二局恢复正常交火。路线测试按服务器实际落脚点和客户端预测位置检查箱顶、楼板、坡道和低通道。
 - `-Timing` 使用一个 1920×1080 高画质播放器和七个网络席位。七名远端角色均在视野内后连续采样 30 秒，要求同屏比例至少 95%、P95 ≤ 20 毫秒、P99 ≤ 33 毫秒。与八个独立渲染窗口的整局测试分开执行。
 - 加密测试使用回环网关与临时凭据，依赖部署测试所需的 Python 环境。公网链路质量、真人平衡和不同硬件需另行试玩。正式发行时再走[分发与回滚流程](distribution.md)。

@@ -53,7 +53,9 @@ namespace Ac.Remix
             var league=new VersusCareer();
             var s=new State(true) {Phase=Phase.Fight,Winner=0,Run=61,Instance=1};
             var p=s.Players[7];
-            p.Present=true;p.Kills=5;p.Deaths=3;p.Assists=2;p.Damage=850;p.Best=4;
+            p.Present=true;
+            Check(s.MVP==-1);
+            p.Kills=5;p.Deaths=3;p.Assists=2;p.Damage=850;p.Best=4;
             Check(!league.Record(s,7,1212));
             s.Phase=Phase.Result;
             p.Departed=true;

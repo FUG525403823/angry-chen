@@ -6,11 +6,13 @@ param(
     [ValidateRange(0,1)][int]$Map=0,
     [switch]$Timing,
     [switch]$Draw,
+    [switch]$Loss,
     [switch]$Traversal,
     [switch]$Images,
     [switch]$Reconnect
 )
 $ErrorActionPreference='Stop'
+if($Loss -and $Timing){throw 'Apply loss to a match with all Windows players'}
 if($Draw -and ($Timing -or $Traversal)){throw 'Draw requires a normal two-round test'}
 if($Traversal -and ($Players -ne 2 -or $Reconnect -or $Timing)){throw 'Traversal requires two clients'}
 if($Timing -and ($Players -ne 8 -or $Images -or $Reconnect)){throw 'Timing requires 8 seats without screenshots or outages'}
@@ -21,6 +23,7 @@ if(Test-Path -LiteralPath $Output){throw "Existing output $Output"}
 $root=(New-Item -ItemType Directory -Path $Output -Force).FullName
 $processes=@()
 $service=$null
+$links=$null
 $load=$null
 function Wait-DuelFile([string]$File,[Diagnostics.Process]$Owner) {
     $until=[datetime]::UtcNow.AddSeconds(48)
@@ -41,15 +44,20 @@ try {
     $hello=Wait-DuelFile $greeting $service
     if($hello -notmatch '^AC4 (\d+) [0-9a-f]{8}$'){throw "Bad greeting $hello"}
     $port=$Matches[1]
+    if($Loss) {
+        if(!('Ac.Tests.DuelLinks' -as [type])) {Add-Type -Path (Join-Path $PSScriptRoot 'DuelLink.cs')}
+        $links=[Ac.Tests.DuelLinks]::new($port,$Players)
+    }
     $code=0
     $renders=if($Timing){1}else{$Players}
     for($i=0;$i -lt $renders;$i++) {
         $path=(New-Item -ItemType Directory -Path (Join-Path $root "seat-$i")).FullName
+        $connect=if($Loss){$links.Port($i)}else{$port}
         $width=if($Timing){1920}elseif($i -eq 0){1280}else{800}
         $height=[int]($width*9/16)
         $options=@('-screen-fullscreen','0','-screen-width',$width,'-screen-height',$height,
             '-force-d3d11','-logFile',('"'+$path+'\player.log"'),'-remixProof',('"'+$path+'"'),
-            '-acserver',"127.0.0.1:$port",'-proofParty',$port,'-proofRoom',$code,'-proofSeat',$i,'-proofMap',$Map,
+            '-acserver',"127.0.0.1:$connect",'-proofParty',$connect,'-proofRoom',$code,'-proofSeat',$i,'-proofMap',$Map,
             '-proofSize',$Players,'-proofMute',1,'-proofDuel',1)
         if($Images -and $i -eq 0){$options+=@('-proofImages',1)}
         if($Traversal){$options+=@('-proofTravel',1)}
@@ -72,6 +80,7 @@ try {
     }
     $until=[datetime]::UtcNow.AddSeconds($(if($Timing){145}else{750}))
     do {
+        if($links){$links.Check()}
         if($service.HasExited -or [datetime]::UtcNow -gt $until){throw 'Duel timeout or server stopped'}
         if($load -and $load.HasExited -and $load.ExitCode -ne 0){throw "Load clients failed. See $root"}
         $left=0
@@ -88,14 +97,16 @@ try {
         if(!($lines -match '\[duel\] PASS') -or $lines -match 'Exception:|Shader error|Failed to create|IndexOutOfRange'){throw "Bad player log $i"}
         if($Traversal){$lines|Where-Object {$_ -match '\[motion\]|PASS traversal'};continue}
         if($Timing){Get-Content "$root/seat-$i/timing.txt";continue}
-        $scores=@($lines|ForEach-Object {if($_ -match '\[duel\] result (\d+-\d+ mvp=\d+ run=\d+)'){ $Matches[1] }})
+        $scores=@($lines|ForEach-Object {if($_ -match '\[duel\] result (\d+-\d+ mvp=-?\d+ run=\d+)'){ $Matches[1] }})
         if($Draw -and !($lines -match '\[duel\] full draw seconds=')){throw "No verified draw $i"}
         if($scores.Count -ne 2){throw "Missing match $i"}
         if($i -eq 0){$first=$scores -join ' / '}
         elseif($first -ne ($scores -join ' / ')){throw "Scoreboard mismatch $i"}
     }
+    if($links){Write-Output $links.Report()}
     Write-Output "PVP PLAYER PASS clients=$renders seats=$Players map=$Map $first"
 } finally {
+    if($links){$links.Dispose()}
     foreach($p in $processes+@($load,$service)) {
         if($p -and !$p.HasExited){$p.Kill();$p.WaitForExit()}
         if($p){$p.Dispose()}

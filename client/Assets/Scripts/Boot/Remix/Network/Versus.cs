@@ -82,6 +82,9 @@ namespace Ac.Remix
                 for(int i=0;i<Players.Length;i++) {
                     var p=Players[i];
                     if(!p.Present && !p.Departed) continue;
+                    // An idle draw or pre-combat forfeit has no contribution
+                    // to reward. Never give the host a free career MVP.
+                    if(p.Kills==0 && p.Assists==0 && p.Damage==0) continue;
                     if(best<0) {best=i;continue;}
                     var q=Players[best];
                     if(p.Kills!=q.Kills?p.Kills>q.Kills:p.Assists!=q.Assists?p.Assists>q.Assists:p.Damage>q.Damage) best=i;

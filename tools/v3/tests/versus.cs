@@ -3,7 +3,7 @@ using System;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using System.Collections.Generic;
+using Link=Ac.Tests.DuelLink;
 using System.Linq;
 using System.Threading;
 
@@ -15,49 +15,10 @@ internal static class VersusTrial
     static Session[] team;
     static Sample[] poses;
     static Link[] links;
-    static bool muted;
+    static int interrupted=-1;
     static int effects,maxSeat;
     static void Check(bool condition,string reason) {
         if(!condition) throw new Exception(reason);
-    }
-    sealed class Link : IDisposable
-    {
-        readonly UdpClient relay=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
-        readonly IPEndPoint server;
-        readonly Random rng;
-        readonly List<(double due,byte[] data,int dest,int serial)> queue=new List<(double,byte[],int,int)>();
-        public int Drops,Packets,Reordered;
-        readonly int[] last=new int[2];
-        public IPEndPoint Local=>(IPEndPoint)relay.Client.LocalEndPoint;
-        public Link(IPEndPoint target,int seat) {server=target;rng=new Random(317+seat*83);}
-        public void Pump(Session game,bool cut) {
-            var now=Now;
-            while(relay.Available>0) {
-                IPEndPoint address=null;
-                var bytes=relay.Receive(ref address);
-                if(cut) continue;
-                if(game==null) {
-                    if(address.Port!=server.Port) relay.Send(bytes,bytes.Length,server);
-                    continue;
-                }
-                int dest=address.Port==server.Port?game.LocalPort:server.Port;
-                Check(bytes.Length+40<=1200,"envelope");
-                ++Packets;
-                if(rng.Next(100)<10) {++Drops;continue;}
-                queue.Add((now+.018+rng.NextDouble()*.053,bytes,dest,Packets));
-            }
-            for(int j=queue.Count-1;j>=0;--j) {
-                var msg=queue[j];
-                if(msg.due>now) continue;
-                queue.RemoveAt(j);
-                if(cut || game==null || (msg.dest!=server.Port && msg.dest!=game.LocalPort)) continue;
-                int side=msg.dest==server.Port?0:1;
-                if(msg.serial<last[side]) ++Reordered;
-                last[side]=msg.serial;
-                relay.Send(msg.data,msg.data.Length,new IPEndPoint(IPAddress.Loopback,msg.dest));
-            }
-        }
-        public void Dispose()=>relay.Close();
     }
     static void Wait(string name,Func<bool> done,double timeout=12,Action step=null) {
         double end=Now+timeout;
@@ -66,8 +27,8 @@ internal static class VersusTrial
             for(int i=0;i<team.Length;i++) {
                 var g=team[i];
                 if(g==null) continue;
-                bool cut=muted && i==team.Length-1;
-                links[i]?.Pump(g,cut);
+                bool cut=i==interrupted;
+                if(links[i]!=null) links[i].Pump(g.LocalPort,cut);
                 if(cut) continue;
                 g.Poll(Now);
                 if(g.Error!=null) throw new Exception(g.Error);
@@ -114,9 +75,9 @@ internal static class VersusTrial
                 low[i]|=me.Shots>0 && me.Crouched;
             }
         });
-        muted=true;double resume=Now+2.55;
+        interrupted=team.Length-1;double resume=Now+2.55;
         Wait("silent seat",()=>!team[0].State.Players[team.Length-1].Online && Now>=resume);
-        muted=false;
+        interrupted=-1;
         Wait("resume",()=>tail.Connected && !tail.Resuming && tail.LocalPort!=port &&
               team[0].State.Players[tail.Slot].Online && tail.State.Tick>start+100);
         Check(tail.Slot==team.Length-1 && tail.Me.Life==1 && tail.Reconnections==1,"resume identity");
@@ -131,6 +92,67 @@ internal static class VersusTrial
         });
         Check(effects>0 && maxSeat==team.Length-1,"remote events");
         Console.WriteLine("PVP actions PASS all seats jumped, crouched, shot, switched, cast and reconnected");
+    }
+    // Real-time seat retention and host hand-off, with a simultaneous co-op
+    // room using the same UDP service and the same four-digit code space.
+    static void Expiry(IPEndPoint endpoint) {
+        var friends=new Session[4];
+        var lead=team[0];var witness=team[1];
+        void Pump() {
+            foreach(var f in friends) if(f!=null) {
+                f.Poll(Now);
+                Check(f.Error==null,"co-op disconnected");
+                f.Send(Now,default);
+            }
+        }
+        void Until(string name,Func<bool> done,double timeout=6)=>Wait(name,done,timeout,Pump);
+        try {
+            for(int i=0;i<friends.Length;i++) {
+                var f=friends[i]=new Session(endpoint,"合作"+i,i==0?0:friends[0].Code,Mode.Endless,0,1,Now);
+                Until("co-op seat",()=>f.Connected);
+                Check(f.Slot==i && f.Code!=lead.Code && f.State.Players.Length==4,"room isolation");
+            }
+            int code=friends[0].Code;
+            Until("co-op roster",()=>friends.All(f=>f.State.Players.All(p=>p.Present && p.Online)));
+            int port=lead.LocalPort,life=lead.Me.Life,side=lead.Me.Side,role=lead.Me.Role;
+            uint run=lead.State.Run,tick=witness.State.Tick;
+            interrupted=0;
+            double start=Now;
+            Until("absent host",()=>witness.State.Host!=0 && !witness.State.Players[0].Online);
+            int host=witness.State.Host;
+            Until("29s hold",()=>Now-start>=29,31);
+            Check(witness.State.Players[0].Present && witness.State.Phase==Phase.Fight,"seat released early");
+            double hz=(witness.State.Tick-tick)/(Now-start);
+            Check(Math.Abs(hz-Data.Hz)<.5,"server tick rate");
+            interrupted=-1;
+            Until("late resume",()=>!lead.Resuming && lead.LocalPort!=port && lead.State.Tick>tick+1400 &&
+                  witness.State.Players[0].Online);
+            Check(lead.State.Run==run && lead.Slot==0 && lead.Me.Role==role && lead.Me.Side==side &&
+                  lead.Me.Life==life && lead.State.Host==host && lead.Reconnections==1,"seat changed");
+            Console.WriteLine("PVP late return PASS seconds="+(Now-start).ToString("F2")+
+                              " Hz="+hz.ToString("F2")+" host="+host+" life="+life);
+            for(int i=1;i<team.Length;i++) if(team[i].Me.Side==side) {
+                team[i].Dispose();team[i]=null;
+            }
+            Until("last seat",()=>witness.State.CountSide(side)==1);
+            friends[0].Dispose();friends[0]=null;
+            Until("co-op migration",()=>friends.Skip(1).All(f=>f.State.Host==1 && !f.State.Players[0].Present));
+            interrupted=0;
+            start=Now;
+            Until("expiry",()=>witness.State.Phase==Phase.Result,32);
+            double elapsed=Now-start;
+            Check(elapsed>=29.85 && elapsed<=30.45 && witness.State.Forfeit &&
+                witness.State.Winner==1-side && !witness.State.Players[0].Present,"timeout forfeit");
+            Until("late socket",()=>Now-start>30.3);
+            lead.Poll(Now);
+            Check(lead.Error!=null && lead.Error.Contains("30"),"late socket accepted");
+            Check(friends.Skip(1).All(f=>f.Code==code && f.State.Phase==Phase.Lobby &&
+                  f.State.Players.Count(p=>p.Present)==3 && !f.State.PvP && f.Reconnections==0),"co-op affected");
+            Console.WriteLine("PVP expiry PASS seconds="+elapsed.ToString("F2")+" forfeit, rejected resume, independent co-op");
+        } finally {
+            interrupted=-1;
+            foreach(var f in friends) f?.Dispose();
+        }
     }
     static void Lineup(int port,int code) {
         team=new Session[7];links=new Link[7];poses=new Sample[7];
@@ -240,6 +262,7 @@ internal static class VersusTrial
             All("loadouts",g=>!g.Pending && g.Me.Role==g.Slot/2 && g.Me.Kit.Suit==6 && g.Me.Kit.Upgrades==0);
             Match();
             if(secure==null) Denied(endpoint,Mode.Versus,team[0].Code,"已经开战");
+            if(args.Contains("--expiry")) {Expiry(endpoint);return;}
             if(full) FinishByFire();
             else Stress();
             if(full) {
@@ -255,7 +278,7 @@ internal static class VersusTrial
             int defeated=team[0].Me.Side;
             for(int i=0;i<n;i++) if(team[i].Me.Side==defeated) {
                 team[i].Dispose();team[i]=null;
-                links[i]?.Pump(null,false);
+                links[i]?.Pump(0,false);
             }
             Wait("forfeit",()=>team.All(g=>g==null || g.State.Phase==Phase.Result &&
                  g.State.Forfeit && g.State.Winner==1-defeated && g.State.Host!=0),36);

@@ -140,6 +140,7 @@ namespace Ac.Remix
                     if(nilDraw) {
                         double seconds=(WatchTime.GetTimestamp()-matchStart)/(double)WatchTime.Frequency;
                         if(!sawExtra || !s.Overtime || s.Winner!=2 || s.Red+s.Blue!=0 || Duels.total.tied!=1 ||
+                           s.MVP!=-1 || Duels.total.mvps!=0 ||
                            Math.Abs(seconds-Data.PvMatchSeconds-Data.PvExtraSeconds)>2) {
                             DuelFail("draw clock or record "+seconds);return;
                         }
@@ -154,7 +155,8 @@ namespace Ac.Remix
                         DuelFail("missing actions "+jumped+" "+knelt+" "+exercised+" "+dropVerified);return;
                     }
                     Debug.Log("[duel] result "+s.Red+"-"+s.Blue+" mvp="+s.MVP+" run="+s.Run+
-                        " kills="+me.Kills+" deaths="+me.Deaths+" shots="+me.Shots+" max="+session.PeakPacket);
+                        " kills="+me.Kills+" deaths="+me.Deaths+" shots="+me.Shots+" max="+session.PeakPacket+
+                        " assists="+me.Assists+" damage="+me.Damage+" best="+me.Best+" overtime="+s.Overtime);
                     if(!replayed) DuelFrame("result");
                     resumeAt=Clock+.93f;
                 }

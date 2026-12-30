@@ -69,7 +69,9 @@ namespace Ac.Remix
         public bool Support(Point p,float y,float size,float step,out float floor,out float cap) {
             const float r=Data.PlayerRadius;
             floor=0;cap=100;
-            if(Math.Abs(p.X)+r>Width+.0001f || Math.Abs(p.Z)+r>Depth+.0001f) return false;
+            // Use the authority's exact playable extent. A horizontal slide
+            // checks both axes, so even a small excess can block the next step.
+            if(Math.Abs(p.X)+r>Width || Math.Abs(p.Z)+r>Depth) return false;
             foreach(var s in Solids) {
                 if(Math.Abs(p.X-s.X)>=s.W+r || Math.Abs(p.Z-s.Z)>=s.D+r) continue;
                 float top=s.Roof(p.X,p.Z);
@@ -86,7 +88,8 @@ namespace Ac.Remix
         public Point Move(Point p,float dx,float dz,bool crouched,bool grounded,ref float y) {
             float size=crouched?Data.LowHeight:Data.StandHeight,rise=grounded?Data.StepUp:0;
             int steps=1+(int)((float)Math.Sqrt(dx*dx+dz*dz)/Data.TravelStep);
-            dx/=steps;dz/=steps;
+            float scale=1f/steps;
+            dx*=scale;dz*=scale;
             for(int i=0;i<steps;i++) {
                 if(dx!=0) Slide(ref p,new Point(p.X+dx,p.Z),size,rise,ref y);
                 if(dz!=0) Slide(ref p,new Point(p.X,p.Z+dz),size,rise,ref y);

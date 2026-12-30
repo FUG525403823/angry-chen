@@ -95,7 +95,8 @@ namespace Ac.Remix
             Label(page,"VS",0,-361,32,Sub,115,TextAnchor.MiddleCenter,true);
             Digits(page,s.Blue.ToString(),139,-367,66,BlueInk,177);
             Label(page,s.Court.Name+"    /    "+(s.Forfeit?"一方离场":s.Overtime?"加时决胜":"团队击杀赛"),459,-383,21,Paper,441,TextAnchor.MiddleRight);
-            Label(page,"个人最高连杀  "+me.Best+"      造成伤害  "+me.Damage,459,-340,19,Sub,441,TextAnchor.MiddleRight);
+            Label(page,(s.MVP<0?"本局无 MVP     ":"")+"个人最高连杀  "+me.Best+"      造成伤害  "+me.Damage,
+                427,-340,19,Sub,505,TextAnchor.MiddleRight);
             board=new DuelBoard(page,-33,true);
             board.Render(link);
             resultHint=Label(page,"",0,252,21,Aqua,1190);

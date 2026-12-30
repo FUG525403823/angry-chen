@@ -57,3 +57,6 @@ jobs:
       - name: Exercise production UDP sessions, rejoin and host migration
         shell: powershell
         run: ./tools/v3/tests/smoke.ps1 -Server build/server-windows/Release/ac_server.exe
+      - name: Exercise eight PvP seats with packet loss and reordering
+        shell: powershell
+        run: ./tools/v3/tests/versus.ps1 -Server build/server-windows/Release/ac_server.exe -Players 8 -Loss
