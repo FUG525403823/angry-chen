@@ -71,7 +71,7 @@ namespace Ac.Remix
             CancelInspect();
             Firing=false;fireball.Hide();
             pendingId=-1;
-            slash=0;
+            slash=casting=0;
             bladeLight.Hide();
             hands.gameObject.SetActive(false);
         }
@@ -80,7 +80,7 @@ namespace Ac.Remix
             bladeLight.Hide();
             brass.Clear();ejectAt=-1;sprint=0;shotAge=1;kickStep=firedRound=0;
             Firing=false;fireball.Hide();
-            active=activeId=pendingId=-1;slash=parryPose=miss=0;loader=default;ads=inspect=0;
+            active=activeId=pendingId=-1;slash=casting=parryPose=miss=0;loader=default;ads=inspect=0;
             lower=bob=sway=lean=swaySpeed=0;
             System.Array.Clear(quickNext,0,quickNext.Length);
         }
@@ -133,7 +133,7 @@ namespace Ac.Remix
             int mod=(p.Mods>>(g*2))&3;
             if(active!=g) {
                 Rig(g,p.Skin,mod,p.Role,p.Kit);active=g; activeId=p.Weapon;
-                slash=parryPose=miss=0;slashStep=0;bladeLight.Hide();
+                slash=casting=parryPose=miss=0;slashStep=0;bladeLight.Hide();
                 for(int i=0;i<3;++i) if(gun[i]) gun[i].gameObject.SetActive(i==g);
                 lower=1;loader=default;inspect=ads=0;shotAge=1;kickStep=firedRound=0;ejectAt=-1;
             }

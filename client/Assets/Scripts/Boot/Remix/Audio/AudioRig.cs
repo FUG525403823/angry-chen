@@ -155,7 +155,11 @@ namespace Ac.Remix
                     Play(e.Flags==5 || e.Flags==8?59:e.Flags==7?62:e.Flags==9?63:6,at,own,.55f); break;
                 case Fx.Heal: Play(6,at,own,.61f);break;
                 case Fx.Tool: Play(e.Amount==1?58:e.Amount==2?63:6,at,own,.58f);break;
-                case Fx.Roar: Play(62,at,own,.62f); break;
+                case Fx.Roar:
+                    if((uint)e.Amount<4)
+                        Play(65+e.Amount+(e.Flags==0?0:4),at,own,
+                            e.Flags==0?(own?.65f:.43f):e.Amount==2?.48f:.29f);
+                    break;
                 case Fx.Hazard: Play(12,at,false,.35f); break;
             }
         }

@@ -40,6 +40,7 @@ namespace Ac.Remix
             reviewStrikes=Arg("-proofStrikes")=="1";
             reviewSkill=Arg("-proofSkill")=="1";
             preferTactic=Arg("-proofTactic")=="1";
+            if(reviewSkill && !audioRig.CheckImpactClips()) { Debug.LogError("[proof] skill clips"); Application.Quit(4); }
             if(int.TryParse(Arg("-proofSchool"),out int school) && school>=0 && school<4) {
                 proofSchool=school;
                 if(!audioRig.CheckImpactClips()) { Debug.LogError("[proof] impact clips"); Application.Quit(4); }

@@ -8,7 +8,7 @@ namespace Ac.Remix
     // the same impulse at the same age is identical at 30, 60 or 144 Hz.
     internal sealed partial class CombatLight
     {
-        enum Kind { Hit, Slam, Parry, Break, Smoke, Chip, Wave, Fracture, Dash }
+        enum Kind { Hit, Slam, Parry, Break, Smoke, Chip, Wave, Fracture, Dash, Skill }
         struct Burst
         {
             public V At,Axis;
@@ -76,6 +76,7 @@ namespace Ac.Remix
             eye=camera.position;x=camera.right;y=camera.up;
             V forward=camera.forward;
             Illuminate(actions,nextAction,dt,forward);
+            DrawSurvey(forward);
             Tracers(dt,forward);
             Illuminate(strikes,nextStrike,dt,forward);
             Illuminate(debris,nextDebris,dt,forward);
@@ -92,6 +93,7 @@ namespace Ac.Remix
                 if(t>=1) {b.Life=0;continue;}
                 V gap=b.At-eye;
                 if(V.Dot(forward,gap)<-b.Scale || gap.sqrMagnitude>82*82) continue;
+                if(b.Type==Kind.Skill) { RenderSkill(b,t);continue; }
                 if(b.Type==Kind.Wave) { Radiate(b,t);continue; }
                 if(b.Type==Kind.Fracture) { Rupture(b,t);continue; }
                 if(b.Type==Kind.Dash) { Gust(b,t);continue; }

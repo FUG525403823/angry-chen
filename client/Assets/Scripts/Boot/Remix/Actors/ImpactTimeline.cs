@@ -57,6 +57,24 @@ namespace Ac.Remix
                 }
                 Schedule(new Contact {Event=e,Point=point,Due=when,Step=-1});
             }
+            // A finishing stroke launches its wave at hand contact. Keep
+            // the cast, all of its hits and the death cue on one timeline.
+            if(e.Kind==Fx.Roar) {
+                bool cut=e.Amount==2;
+                bool follow=cut && e.Flags==1 && actionId!=0 && actionSlot==e.Slot &&
+                    actionStep>=0 && actionStep<=3 && e.Id==previousFx+1 && impactTime<=actionExpires;
+                float start=follow?Mathf.Max(impactTime,actionDue):impactTime;
+                Schedule(new Contact {Event=e,Due=start,Step=-1,Point=XZ(e.At)});
+                previousFx=e.Id;
+                actionId=cut?e.Id:0;
+                if(cut) {
+                    if(own && e.Flags==0 && p.Melee) weapon.CastBlade();
+                    actionStep=4; actionSlot=e.Slot;
+                    actionOrigin=XZ(e.At); actionEnd=XZ(e.Dest);
+                    actionDue=start; actionExpires=start+.21f;
+                }
+                return;
+            }
             if(e.Id!=previousFx+1 || actionSlot!=e.Slot || impactTime>actionExpires ||
                !hit && !(e.Kind==Fx.Pickup && e.Flags==4)) actionId=0;
             previousFx=e.Id;
@@ -77,7 +95,7 @@ namespace Ac.Remix
                 }
             }
             if(hit) {
-                if(actionId!=0 && actionStep>=0 && actionDue>impactTime &&
+                if(actionId!=0 && actionStep>=0 && actionStep!=4 && actionDue>impactTime &&
                    (e.Id==actionId+1 || e.Id==actionId+2)) AlignPerks(e);
                 V point=XZ(e.At);
                 V from=actionId!=0?actionOrigin:XZ(p.At);
@@ -89,8 +107,10 @@ namespace Ac.Remix
                 if(actionId!=0 && step<0 && (point-actionEnd).sqrMagnitude<(size+.72f)*(size+.72f))
                     point=actionEnd-push*.1f;
                 else point-=push*Mathf.Min(size*.91f,V.Distance(from,XZ(e.At))*.57f);
+                float when=actionId==0?impactTime:actionDue;
+                if(step==4) when+=CombatLight.CutDelay(actionOrigin,actionEnd,XZ(e.At));
                 Schedule(new Contact { Event=e, Point=point,Direction=push,Surface=surface,
-                    Victim=victim,Step=step,Attack=actionId==0?e.Id:actionId,Due=actionId==0?impactTime:actionDue });
+                    Victim=victim,Step=step,Attack=actionId==0?e.Id:actionId,Due=when });
             }
             if(e.Kind==Fx.Pulse) {
                 // Pulse carries the victim id. Reconcile a lethal hit before
@@ -203,6 +223,13 @@ namespace Ac.Remix
         {
             var e=c.Event;
             bool own=e.Slot==session.Slot;
+            if(e.Kind==Fx.Roar) {
+                audioRig.Emit(e,session.Slot);
+                combatLight.Utility(e,own);
+                StudyRoleFx(e);
+                ObserveAbility(e);
+                return;
+            }
             if(e.Kind==Fx.Shatter) {
                 combatLight.Break(c.Point,Surface.Shield,true);
                 V shell=c.Point;
@@ -261,7 +288,7 @@ namespace Ac.Remix
                 return;
             }
             bool weak=(e.Flags&1)!=0, kill=(e.Flags&2)!=0;
-            float force=c.Step==0?1.36f:c.Step==3?1.15f:c.Step>0?.87f:weak?.87f:.54f;
+            float force=c.Step==0?1.36f:c.Step>=3?1.15f:c.Step>0?.87f:weak?.87f:.54f;
             if(sheep.TryGetValue(c.Victim,out var model)) {
                 c.Point=model.VisibleContact(view.transform,c.Point,c.Step>=0,own);
                 if(!model.Retiring) model.Stumble(c.Direction,force);
@@ -274,6 +301,10 @@ namespace Ac.Remix
             if(reviewStrikes) ObserveHit(c);
             if(Testing && report==null && session.State.Mode==Mode.Challenge && c.Step>=0) Capture("contact-"+c.Step);
             audioRig.Contact(c.Surface,c.Step,weak,kill,c.Point);
+            if(c.Step==4) {
+                kick=Mathf.Max(kick,.54f);
+                return;
+            }
             if(c.Step>=0 && session.Me.Melee && (c.Step==0)==(session.Me.Weapon==6) &&
                session.Me.Hp>0 && page==Page.Battle) {
                 weapon.Catch(c.Step,weak || kill?1.1f:1);

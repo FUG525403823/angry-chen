@@ -5,8 +5,10 @@ namespace Ac.Remix
 {
     internal sealed partial class AudioRig
     {
-        const int ImpactClipCount=65;
-        static float ContactLength(int id) => id>=56?(id==56?.119f:id==60?.51f:id==64?.24f:.407f):id==48?.35f:id<=47?.219f:id==54?.42f:id==55?.12f:.279f;
+        const int ImpactClipCount=73;
+        static float ContactLength(int id) =>
+            id>=69?(id==71?.287f:.201f):id>=65?(id==67?.506f:.44f):
+            id>=56?(id==56?.119f:id==60?.51f:id==64?.24f:.407f):id==48?.35f:id<=47?.219f:id==54?.42f:id==55?.12f:.279f;
         static double ImpactNoise(int id,double t,double q,double air,double bass)
         {
             // Decouple air displacement from contact. The first transient is
@@ -59,13 +61,33 @@ namespace Ac.Remix
                         +(.56*bass+.21*air)*Math.Exp(-Math.Abs(t-.149)*21);
                 case 61: // Coolant valve and pressure hiss.
                     return .9*slam+.34*Wave(963*t)*snap+(air-bass)*.91*Math.Exp(-Math.Abs(t-.063)*11);
-                case 62: // Rage ignition.
+                case 62: // Energy cell ignition.
                     return (1.57*bass+.84*Wave(71*t+165*t*t)+.22*air)*Math.Exp(-Math.Abs(t-.064)*9);
                 case 63: // Supply clamp locks in two steps.
                     return (.83*air+.55*Wave(861*t))*snap+.55*slam+
                         (.48*air+.66*Wave(1276*t))*Math.Exp(-Math.Abs(t-.139)*51);
                 case 64: // Armour takes all the incoming damage.
                     return .49*slam+(.71*Wave(538*t-346*t*t)+.41*Wave(881*t)+.58*air)*Math.Exp(-t*21);
+                case 65: // The two magazines seat at different instants.
+                    return (.82*air+.59*Wave(1282*t))*snap+.71*slam+
+                        (.89*air+.54*Wave(787*t)+.97*bass)*Math.Exp(-Math.Abs(t-.091)*79)+
+                        (.44*Wave(307*t+927*t*t)+.32*air)*Math.Exp(-Math.Abs(t-.159)*13);
+                case 66: // A low actuator followed by a ringing armoured stop.
+                    return 1.13*slam+(.53*bass+.27*air)*Math.Exp(-Math.Abs(t-.077)*26)+
+                        (.58*Wave(181*t)+.23*Wave(826*t)+.38*air)*Math.Exp(-Math.Abs(t-.127)*13);
+                case 67: // Sword unsheathing, displacement, then a pressure crack.
+                    double edge=Math.Exp(-Math.Abs(t-.095)*29);
+                    return (.59*air+.54*Wave(2441*t))*snap+
+                        (2.37*bass+.47*Wave(t*(1220-849*q))+.45*air)*edge+
+                        (.65*Wave(92*t-54*t*t)+.28*air)*Math.Exp(-Math.Abs(t-.165)*13);
+                case 68: // Optical aperture opens, scans and clicks shut.
+                    return (.37*air+.29*Wave(2217*t))*snap+
+                        (.49*Wave(617*t+1713*t*t)+.19*air)*Math.Exp(-Math.Abs(t-.089)*14)+
+                        (.42*Wave(2110*t)+.31*air)*Math.Exp(-Math.Abs(t-.226)*61);
+                case 69: return (air+.77*Wave(1252*t))*snap+.56*slam;
+                case 70: return (bass+.82*Wave(167*t-215*t*t)+air*.41)*Math.Exp(-t*17);
+                case 71: return (1.77*bass+.47*air+.39*Wave(1350*t-1725*t*t))*Math.Exp(-Math.Abs(t-.058)*23);
+                case 72: return (.39*air+.67*Wave(1985*t-2641*t*t))*Math.Exp(-t*24);
                 default: // Weak-point latch.
                     return (Wave(1949*t)*.66+Wave(2987*t)*.38+air*.54)*Math.Exp(-39*t);
             }

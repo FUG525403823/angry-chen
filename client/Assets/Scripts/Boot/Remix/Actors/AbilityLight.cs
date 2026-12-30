@@ -33,7 +33,7 @@ namespace Ac.Remix
                 if(dir.sqrMagnitude>.01f)
                     Add(new Burst { Type=Kind.Dash,At=p,Life=.269f,Axis=dir,Power=own?.67f:.51f,Scale=3.2f });
             } else if(e.Kind==Fx.Heal) Pulse(p,Wave.Heal,Mint,2.35f,own);
-            else if(e.Kind==Fx.Roar) Pulse(p,Wave.Rage,0xff653a,2.8f,own);
+            else if(e.Kind==Fx.Roar) SkillBurst(e,p,own);
             else if(e.Amount==0) Pulse(p,Wave.Heal,0x3cffab,7,own);
             else if(e.Amount==1) Pulse(p,Wave.Ice,0x63eaff,7,own);
             else if(e.Amount==2) Pulse(p,Wave.Supply,0x42bfff,7,own);

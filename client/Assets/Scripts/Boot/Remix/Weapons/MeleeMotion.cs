@@ -32,9 +32,17 @@ namespace Ac.Remix
         public int StrikeStep => slash>0?slashStep:-1;
         public float StrikePhase {get;private set;}
         public void Dispose() { bladeLight.Dispose();fireball.Dispose(); }
+        float casting;
+        public void CastBlade()
+        {
+            if(activeId!=5 && activeId!=6) return;
+            CancelInspect();
+            if(slash<=0) casting=1;
+        }
         void BeginStrike(Player p,bool predicted)
         {
             CancelInspect();
+            casting=0;
             // The local edge starts immediately. A snapshot already includes
             // the advanced combo, even when we missed the corresponding FX.
             slashStep=activeId==6?0:predicted?p.Combo%3+1:Mathf.Clamp(p.Combo,1,3);
@@ -67,6 +75,18 @@ namespace Ac.Remix
             V angle=blade?At(-31,-6,22):At(-30,13,8);
             var rest=new Strike.Pose(pos,angle);
             var strike=slash>0?Strike.Sample(slashStep,t,strikeOrigin,rest):rest;
+            if(casting>0) {
+                // Two-handed thrust independent of the normal swing. Any
+                // subsequent cut can blend out of this pose immediately.
+                if(p.Hp<=0 || p.Parry>0 || p.Stagger>0) casting=0;
+                float phase=1-casting;
+                float draw=Hold(phase,0,.08f,.115f,.26f);
+                float push=Hold(phase,.095f,.245f,.39f,1);
+                var tucked=new Strike.Pose(At(.267f,-.116f,.337f),At(-42,4,42));
+                var extended=new Strike.Pose(At(.086f,-.162f,.602f),blade?At(-14,-6,58):At(-16,6,22));
+                strike=Strike.Pose.Blend(Strike.Pose.Blend(strike,tucked,draw),extended,push);
+                casting=Mathf.Max(0,casting-dt/.393f);
+            }
             var block=new Strike.Pose(At(.274f,-.091f,.432f),At(-9,-68,6));
             strike=Strike.Pose.Blend(strike,block,guard);
             hands.localPosition=strike.Position+At(.003f*drop,-.072f*drop-.23f*lower,.021f*drop);

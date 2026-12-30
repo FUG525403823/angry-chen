@@ -243,8 +243,7 @@ namespace Ac.Remix
         }
         void OnEffect(Effect e)
         {
-            audioRig.Emit(e,session.Slot);
-            StudyRoleFx(e);
+            if(e.Kind!=Fx.Roar) audioRig.Emit(e,session.Slot);
             Notice(e);
             if(e.Kind==Fx.Damage && e.Slot==session.Slot) {ui.Hurt(e);ObserveAbility(e);}
             if(e.Kind==Fx.Snort) {
@@ -254,7 +253,7 @@ namespace Ac.Remix
             }
             if(e.Kind==Fx.Ability && e.Slot==session.Slot && e.Flags==3)
                 ui.PulseCore(e.Amount,true);
-            if(e.Kind==Fx.Tool || e.Kind==Fx.Heal || e.Kind==Fx.Roar || e.Kind==Fx.Dodge) {
+            if(e.Kind==Fx.Tool || e.Kind==Fx.Heal || e.Kind==Fx.Dodge) {
                 combatLight.Utility(e,e.Slot==session.Slot);
                 ObserveAbility(e);
             }
@@ -405,6 +404,7 @@ namespace Ac.Remix
         void Flocks(float dt)
         {
             var h=session.Herd;
+            combatLight.BeginSurvey(session.State.Players);
             gone.Clear();
             foreach(var kv in sheep)
             {
@@ -431,6 +431,8 @@ namespace Ac.Remix
                 }
                 model.Place(row,dt,Clock,eye:view.transform.position,snap:h);
                 if(row.Breed==Breed.Boss) model.Plates(session.State);
+                if((row.Flags&8)!=0 && row.Hp>0 && row.Intent!=Intent.Burrow)
+                    combatLight.Track(model.AimPoint,row.Radius);
                 if(Testing && report==null && row.Breed==Breed.Boss && model.CloseToCamera)
                     Capture("boss-contact");
             }
