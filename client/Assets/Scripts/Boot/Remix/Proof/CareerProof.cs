@@ -35,7 +35,12 @@ namespace Ac.Remix
             LoadBindings(restored,(key,fallback)=>key=="ac4.key.5"?(int)KeyCode.H:fallback);
             if(restored[(int)Bind.Dash]!=KeyCode.H || restored[(int)Bind.Gadget]==KeyCode.H)
                 throw new InvalidOperationException("new gadget key replaced a custom binding");
-            LoadBindings(restored,(key,fallback)=>fallback);
+            LoadBindings(restored,(key,fallback)=>key=="ac4.key.5"?(int)KeyCode.Space:
+                key=="ac4.key.16"?(int)KeyCode.C:key=="ac4.key.19"?(int)KeyCode.Tab:fallback);
+            if(restored[(int)Bind.Tool]!=KeyCode.C || restored[(int)Bind.Gadget]!=KeyCode.Tab ||
+               restored[(int)Bind.Jump]!=KeyCode.Space || restored[(int)Bind.Dash]==KeyCode.C ||
+               restored[(int)Bind.Scores]==KeyCode.Tab) throw new InvalidOperationException("movement collision");
+            LoadBindings(restored,(key,fallback)=>key=="ac4.key.5"?(int)KeyCode.Space:fallback);
             for(int i=0;i<restored.Length;++i)
                 if(restored[i]!=DefaultKeys[i]) throw new InvalidOperationException("new bindings");
             Debug.Log("[proof] default slots, legacy upgrade and custom bindings verified");

@@ -52,7 +52,9 @@ void Run::parryStep() {
 Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<Sheep> herd) {
   const bool blade = gun == 1;
   const auto& weapon = spec(gun);
-  const auto origin = history.rewind(now, a.seen, at);
+  const auto pose=history.past(now,a.seen,at,height,crouched);
+  const auto origin = pose.at;
+  const float chest=pose.height+(pose.crouched?.73f:1.1f);
   const auto axis = forward(a.yaw);
   const float reach = weapon.range + (blade ? bladeReach : hammerReach) + .55f * static_cast<float>(tune.pierce);
   Shot report{weaponId(gun),origin,origin+axis*reach,{}};
@@ -81,7 +83,7 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
       const Vec offset=atHit-origin;
       float dist=offset.len();
       if(dist>=d || dist>reach+size || (blade && dist>.1f && offset.unit().dot(axis)<threshold)) return;
-      if(arena.trace(origin,offset.unit(),dist,1.1f)<dist-.05f) return;
+      if(arena.trace(origin,offset.unit(),dist,chest,(1.1f-chest)/std::max(.01f,dist))<dist-.05f) return;
       d=dist;gap=offset;link=index;
     };
     if(s.lift()<=1.65f) candidate(s.history.rewind(now,a.seen,s.at),-1,s.radius);

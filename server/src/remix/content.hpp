@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0x90509500u;
+inline constexpr std::uint32_t kContent = 0x529a2359u;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -17,6 +17,16 @@ inline constexpr int kParryCooldown = 45;
 inline constexpr int kStaggerTicks = 20;
 inline constexpr int kGazeTicks = 150;
 inline constexpr int kBindTicks = 250;
+inline constexpr float kJumpSpeed = 6.5f;
+inline constexpr float kGravity = 20;
+inline constexpr float kTuck = 0.31f;
+inline constexpr float kStepUp = 0.24f;
+inline constexpr float kStandHeight = 1.8f;
+inline constexpr float kLowHeight = 1.19f;
+inline constexpr float kStandEye = 1.55f;
+inline constexpr float kLowEye = 0.99f;
+inline constexpr float kCrouchScale = 0.5f;
+inline constexpr int kLandingTicks = 8;
 inline constexpr float kPlayerRadius = 0.38f;
 inline constexpr float kTravelStep = 0.15f;
 inline constexpr float kAllyPush = 2.4f;

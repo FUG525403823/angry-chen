@@ -50,7 +50,7 @@ void Run::evacuate() {
   for (int i = 0; i < 4; ++i) {
     auto& p = players[i];
     int item = -1;
-    if (p.online && p.body.hp > 0 && !p.body.stagger && p.revive == 0 && (p.input.controls.held & Use)) {
+    if (p.online && p.body.hp > 0 && p.body.grounded && !p.body.stagger && p.revive == 0 && (p.input.controls.held & Use)) {
       for (int j = 0; j < 4; ++j)
         if (!(picked & (1 << j)) && (p.body.at - layout().nodes[1+j]).len() < 2.5f) item = j;
     }
@@ -128,7 +128,7 @@ void Run::volcano() {
   if (cycle < 425) return;
   for (int i = 0; i < 4; ++i) {
     auto& p = players[i];
-    if (!p.online || p.body.hp <= 0 || p.body.stagger || !(p.input.controls.held & Use) || p.revive) continue;
+    if (!p.online || p.body.hp <= 0 || !p.body.grounded || p.body.stagger || !(p.input.controls.held & Use) || p.revive) continue;
     for (int index : {1,4}) {
       const auto vent = layout().nodes[index];
       if ((vent - p.body.at).len() > 2.75f) continue;

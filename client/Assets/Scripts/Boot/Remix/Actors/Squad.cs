@@ -25,7 +25,7 @@ namespace Ac.Remix
         readonly MuzzleBloom plume;
         public void Dispose() { strokeLight?.Dispose();plume.Dispose(); }
         int marks=-1,lastWeapon=-1;
-        float cycle,motion,lean,down,reviving,stagger,lastWound,turn,air;
+        float cycle,motion,lean,down,reviving,stagger,lastWound,turn,air,crouch,impact;
         V last;
         readonly int seat;
         readonly Mesh defaultHead,defaultPack,defaultSleeve,defaultBracer,defaultShin;
@@ -243,12 +243,14 @@ namespace Ac.Remix
             stagger=Mathf.MoveTowards(stagger,0,dt*6);
             down=Mathf.MoveTowards(down,p.Hp<=0?1:0,dt*5);
             reviving=Mathf.MoveTowards(reviving,p.Revive>0 && p.Hp>0?1:0,dt*6);
-            air=Mathf.Lerp(air,p.Height>.13f?1:0,dt*9);
+            air=Mathf.Lerp(air,p.Grounded?0:1,dt*14);
+            crouch=Mathf.MoveTowards(crouch,p.Crouched?1:0,dt*9);
+            impact=Mathf.MoveTowards(impact,p.Landing>4?1:0,dt*15);
             cycle+=dt*(7+Mathf.Clamp(speed,0,11));
             float pace=Mathf.Sin(cycle)*motion*(1-down-reviving);
             float breath=.012f*Mathf.Sin(3.4f*t+seat);
-            float kneel=Mathf.Max(down,reviving*.74f);
-            float height=1.097f+breath+.059f*Mathf.Abs(pace)-.18f*lean-.56f*kneel;
+            float kneel=Mathf.Max(Mathf.Max(down,reviving*.74f),crouch);
+            float height=1.097f+breath+.059f*Mathf.Abs(pace)-.18f*lean-.56f*kneel-.074f*impact;
             chest.localPosition=At(0,height,0);
             chest.localRotation=Quaternion.Euler(5+lean*18+down*49+reviving*17-stagger*16,
                 2*pace,-pace*3-stagger*7);
@@ -285,7 +287,7 @@ namespace Ac.Remix
                     strike=Strike.Sample(cutStep,phase,startStrike,stance,true,p.Pitch);
                     if(cutStep>0) {
                         if(strokeLight==null) strokeLight=new BladeStroke(Root.parent);
-                        if(cut==1) strokeLight.Begin(cutStep,Root.position+V.up*1.55f,
+                        if(cut==1) strokeLight.Begin(cutStep,Root.position+V.up*(p.Eye-p.Height),
                             Quaternion.Euler(-p.Pitch,p.Yaw,0),Strike.Reach(p),true);
                         strokeLight.Draw(phase);
                     }
@@ -306,7 +308,7 @@ namespace Ac.Remix
                 int side=2*i-1;
                 float walk=side*pace;
                 V foot=At(side*(.169f+.119f*kneel),.13f+Mathf.Max(0,side*Mathf.Cos(cycle))*.146f*motion+
-                    air*(i==1?.261f:.06f),walk*.286f+side*.07f-.344f*kneel);
+                    air*(i==1?.261f:.06f)*(1-crouch),walk*.286f+side*.07f-.344f*kneel);
                 V hip=At(.163f*side,height-.206f,0);
                 V knee=V.Lerp(foot,hip,.55f)+At(side*.02f,-.08f*kneel,.093f+.221f*kneel+Mathf.Abs(walk)*.093f);
                 if(kneel>0) knee.y=Mathf.Lerp(knee.y,.139f,kneel);

@@ -1,5 +1,10 @@
 {
   "protocol": 4,
+  "movement": {
+    "jumpSpeed": 6.5, "gravity": 20, "tuck": 0.31, "stepUp": 0.24,
+    "standHeight": 1.8, "lowHeight": 1.19, "standEye": 1.55, "lowEye": 0.99,
+    "crouchScale": 0.5, "landingTicks": 8
+  },
   "hz": 50,
   "gazeTicks": 150,
   "bindTicks": 250,
@@ -739,7 +744,7 @@
       "援护工程"
     ]
   ],
-  "wireRevision": 17,
+  "wireRevision": 18,
   "mods": [
     [
       "重弹",

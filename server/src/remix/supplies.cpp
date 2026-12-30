@@ -11,7 +11,7 @@ void Run::supplies(int slot) {
   auto& p = players[slot];
   for (int& ticks : p.stationLock) if (ticks > 0) --ticks;
   const auto& f = p.body;
-  if (f.hp <= 0 || f.role == 2) return;
+  if (!f.grounded || f.hp <= 0 || f.role == 2) return;
   for (auto& pack : packs) {
     const int mask = 1 << slot;
     if ((pack.collected & mask) || (pack.at - f.at).len() > 1.65f) continue;

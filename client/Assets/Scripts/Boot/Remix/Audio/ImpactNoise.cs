@@ -5,7 +5,7 @@ namespace Ac.Remix
 {
     internal sealed partial class AudioRig
     {
-        const int ImpactClipCount=73;
+        const int ImpactClipCount=77;
         static float ContactLength(int id) =>
             id>=69?(id==71?.287f:.201f):id>=65?(id==67?.506f:.44f):
             id>=56?(id==56?.119f:id==60?.51f:id==64?.24f:.407f):id==48?.35f:id<=47?.219f:id==54?.42f:id==55?.12f:.279f;
@@ -87,6 +87,10 @@ namespace Ac.Remix
                 case 69: return (air+.77*Wave(1252*t))*snap+.56*slam;
                 case 70: return (bass+.82*Wave(167*t-215*t*t)+air*.41)*Math.Exp(-t*17);
                 case 71: return (1.77*bass+.47*air+.39*Wave(1350*t-1725*t*t))*Math.Exp(-Math.Abs(t-.058)*23);
+                case 73: return (Wave(87*t)*.53+bass+air*.21)*Math.Exp(-t*46)+.4*air*Math.Exp(-Math.Abs(t-.052)*92);
+                case 74: return .74*air*Math.Exp(-Math.Abs(t-.043)*33)+.62*bass*Math.Exp(-t*25);
+                case 75: return (.96*Wave(82*t-92*t*t)+1.57*bass)*Math.Exp(-18*t)+.67*air*Math.Exp(-Math.Abs(t-.045)*52);
+                case 76: return (Wave(136*t)*.43+.96*bass+.25*air)*Math.Exp(-t*37)+.6*air*Math.Exp(-Math.Abs(t-.043)*66);
                 case 72: return (.39*air+.67*Wave(1985*t-2641*t*t))*Math.Exp(-t*24);
                 default: // Weak-point latch.
                     return (Wave(1949*t)*.66+Wave(2987*t)*.38+air*.54)*Math.Exp(-39*t);

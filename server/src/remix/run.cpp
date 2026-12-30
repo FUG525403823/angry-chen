@@ -190,7 +190,7 @@ void Run::load() {
     f.force = {};
     f.recoil = {};
     f.aimed = false;
-    f.air = 0; f.height = 0;
+    f.land();
     f.immune = 2 * kHz;
     // Bank unused energy and active skill time during a map or wave change.
     if (p.build.tactic==Tactic::Ready) { f.fury=0; f.rage=100; }
@@ -389,14 +389,14 @@ void Run::wound(int slot, int damage, Vec source, Vec impulse) {
   p.lastHit = 18;
   f.immune = 25;
   if (!f.hp && p.card(17) && !p.endured) { f.hp = 1; f.immune = 2 * kHz; p.endured = true; }
-  if (!f.hp) { f.recoil = {}; f.bound=0; cast.gauge[slot]=0; }
+  if (!f.hp) { f.recoil = {}; f.bound=0; f.land(); cast.gauge[slot]=0; }
   if(!f.bound) f.force = f.force + impulse;
   event(Fx::Damage, slot, source, f.at, damage - absorbed);
 }
 void Run::rescue(int slot) {
   auto& p = players[slot];
   int target = -1;
-  if (!p.body.stagger && (p.input.controls.held & Use)) {
+  if (p.body.grounded && !p.body.stagger && (p.input.controls.held & Use)) {
     for (int j = 0; j < 4; ++j) {
       const auto& o = players[j];
       if (!o.online || o.body.hp > 0) continue;
@@ -561,7 +561,7 @@ void Run::step() {
       enemies();
       if (mode == Mode::Endless) endless();
       mechanisms();
-      for(auto& p:players) if(p.online && p.body.hp>0) p.body.history.record(now,p.body.at,p.body.height);
+      for(auto& p:players) if(p.online && p.body.hp>0) p.body.history.record(now,p.body.at,p.body.height,p.body.crouched);
       hazardsStep();
       parryStep();
       if (bossRound()) signatureStep();

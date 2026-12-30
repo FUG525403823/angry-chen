@@ -18,6 +18,8 @@ void member(Writer& w, const Member& p) {
   if (!p.present) return;
   w.str(p.name);
   w.pos(f.at); w.fixed(f.height); w.fixed(f.yaw); w.fixed(f.pitch);
+  w.u8(int(f.grounded) | (int(f.crouched)<<1) | (int(f.tucked)<<2) | (f.landing<<3));
+  w.fixed(f.vertical);
   w.u16(f.hp); w.u16(f.maxHp); w.u16(f.shield);
   w.u8(p.role); w.u8(f.parry); w.u8(f.parryLock); w.u8(f.stagger);
   w.u8(f.riposte); w.u8(f.combo); w.u8(f.sustained);
@@ -88,12 +90,17 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u8(self.body.styleLock);
   w.u8(self.gadgetUses); w.u16(self.gadgetLock);
   for (int cooldown : r.players[slot].stationLock) w.u16(cooldown);
-  int visible = 0;
-  for (const auto& pack : r.packs) if (!(pack.collected & (1 << slot))) ++visible;
-  w.u8(visible);
-  for (const auto& pack : r.packs) if (!(pack.collected & (1 << slot))) {
-    w.pos(pack.at); w.u8(pack.large);
+  // Pack size flags as a bitset to make room for airborne poses in the
+  // largest four-player boss packet without dropping hazards or supplies.
+  static_assert(kMaxPacks<=24);
+  int visible=0,large=0;
+  for(const auto& pack:r.packs) if(!(pack.collected&(1<<slot))) {
+    if(pack.large) large|=1<<visible;
+    ++visible;
   }
+  w.u8(visible);
+  for(int bit=0;bit<visible;bit+=8) w.u8(large>>bit);
+  for(const auto& pack:r.packs) if(!(pack.collected&(1<<slot))) w.pos(pack.at);
   const auto count = static_cast<int>(std::min<std::size_t>(r.hazards.size(), 28));
   w.u8(count);
   for (int i = 0; i < count; ++i) {

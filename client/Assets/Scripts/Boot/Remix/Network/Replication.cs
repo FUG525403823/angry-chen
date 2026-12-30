@@ -48,7 +48,17 @@ namespace Ac.Remix
         public bool Present, Online, Ready, Loaded, SelfSave, Aiming, WantsOut, BackToLobby;
         public string Name;
         public Point At;
-        public float Yaw, Pitch, Speed, Height;
+        public float Yaw, Pitch, Speed, Height, Vertical;
+        public bool Grounded=true, Crouched, Tucked;
+        public int Landing;
+        public float Eye => Height+(Crouched?Data.LowEye:Data.StandEye);
+        public void ReadMotion(Reader r) {
+            int motion=r.Byte();
+            Grounded=(motion&1)!=0; Crouched=(motion&2)!=0; Tucked=(motion&4)!=0;
+            Landing=motion>>3;
+            Vertical=r.Fixed();
+            if(Landing>Data.LandingTicks || Math.Abs(Vertical)>50) throw new InvalidDataException("Invalid motion");
+        }
         public int Role, Parry, ParryLock, Stagger, Riposte, Combo, Sustained, Bound;
         public int Weapon => Data.Loadouts[Role,Gun];
         public FieldKit Kit;
@@ -81,7 +91,7 @@ namespace Ac.Remix
             Loaded = (f & 8) != 0; SelfSave = (f & 16) != 0; Aiming = (f & 64) != 0; WantsOut = (f & 128) != 0;
             BackToLobby = (f & 32) != 0;
             if (!Present) { Name = null; return; }
-            Name = r.Text(); At = r.Pos(); Height = r.Fixed(); Yaw = r.Fixed(); Pitch = r.Fixed();
+            Name = r.Text(); At = r.Pos(); Height = r.Fixed(); Yaw = r.Fixed(); Pitch = r.Fixed(); ReadMotion(r);
             Hp = r.U16(); MaxHp = r.U16(); Shield = r.U16();
             Role=r.Byte(); Parry=r.Byte(); ParryLock=r.Byte(); Stagger=r.Byte();
             Riposte=r.Byte(); Combo=r.Byte(); Sustained=r.Byte();
@@ -262,8 +272,10 @@ namespace Ac.Remix
             StationLock[0] = r.U16(); StationLock[1] = r.U16();
             PackCount = r.Byte();
             if (PackCount > Packs.Length) return false;
+            int large=0;
+            for(int bit=0;bit<PackCount;bit+=8) large|=r.Byte()<<bit;
             for (int i = 0; i < PackCount; ++i)
-                Packs[i] = new AmmoPack { At = r.Pos(), Large = r.Byte() != 0 };
+                Packs[i] = new AmmoPack { At = r.Pos(), Large = (large&(1<<i))!=0 };
             Count = r.Byte();
             if (Count > Threats.Length) return false;
             for (int i = 0; i < Count; i++)

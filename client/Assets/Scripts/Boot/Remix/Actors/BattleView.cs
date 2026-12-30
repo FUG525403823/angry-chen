@@ -56,6 +56,7 @@ namespace Ac.Remix
         void ResetView()
         {
             weapon.Reset();
+            Array.Clear(strides,0,strides.Length);
             signature.Reset();
             ResetImpacts();
             supplyUntil=0;
@@ -105,12 +106,14 @@ namespace Ac.Remix
             if (resetOn!=s.Instance)
             {
                 feet=latest;
+                ResetMotion(p);
                 resetOn=s.Instance;
                 pose.Yaw=p.Yaw; pose.Pitch=p.Pitch;
                 shotsPredicted=p.Shots;
                 aim=default;
                 arenaRoot.gameObject.SetActive(true);
             }
+            SyncMotion(p);
             V unconfirmed=delta;
             for(uint i=0;i<frameId.Length;++i) if(frameId[i]>s.Frame) unconfirmed+=frameDelta[i];
             correction=latest+unconfirmed-feet;
@@ -153,6 +156,7 @@ namespace Ac.Remix
             pose.Z=HeldKey(Bind.Forward)-HeldKey(Bind.Back);
             if (Down(Bind.Extract) && session.State.Mode==Mode.Endless)
                 Press(Op.Extract,session.Me.WantsOut?0:1);
+            if (HeldKey(Bind.Crouch)>0) pose.Held|=Held.Crouch;
             if (HeldKey(Bind.Sprint)>0) pose.Held|=Held.Sprint;
             if (HeldKey(Bind.Use)>0) pose.Held|=Held.Use;
             bool sword=session.Me.Weapon==5;
@@ -173,7 +177,10 @@ namespace Ac.Remix
             if(sword && Down(Bind.Aim) && !session.State.Carrying && p.ParryLock==0) {
                 Press(Op.Parry);return;
             }
-            if (Down(Bind.Dash) && p.Bound==0 && p.DashLock==0 && localDash<=0)
+            if(Down(Bind.Jump) && p.Grounded && p.Landing<=Data.LandingTicks/2 && p.Dash==0 && p.Bound==0) {
+                if(session.Press(Op.Jump,pose)) BeginJump();
+            }
+            if (Down(Bind.Dash) && p.Grounded && !Down(Bind.Jump) && p.Bound==0 && p.DashLock==0 && localDash<=0)
             {
                 Press(Op.Dash);
                 dashDir=Quaternion.Euler(0,pose.Yaw,0)*(pose.X==0&&pose.Z==0?V.forward:At(pose.X,0,pose.Z).normalized);
@@ -208,7 +215,7 @@ namespace Ac.Remix
             if(p.Hp<=0 || p.Bound>0 || session.Resuming) { feet=XZ(p.At); correction=V.zero; return; }
             if(p.Hp>0 && p.Stagger==0 && page==Page.Battle && !session.Resuming)
             {
-                float speed=(pose.Held&Held.Aim)!=0?Data.Walk*(p.Role==3 && p.Fury>0?1f:.68f):(pose.Held&Held.Sprint)!=0?Data.Sprint:Data.Walk;
+                float speed=(pose.Held&Held.Crouch)!=0?Data.Walk*Data.CrouchScale:(pose.Held&Held.Aim)!=0?Data.Walk*(p.Role==3 && p.Fury>0?1f:.68f):(pose.Held&Held.Sprint)!=0?Data.Sprint:Data.Walk;
                 V dir=Quaternion.Euler(0,pose.Yaw,0)*At(pose.X,0,pose.Z).normalized;
                 bool ice=session.State.Map==3 && Data.Maps[3].Special(origin.X,origin.Z);
                 var change=dir*speed*p.Speed*dt*(ice?Data.IceSpeed:1f);
@@ -296,7 +303,7 @@ namespace Ac.Remix
             {
                 var owner=session.State.Players[e.Slot];
                 V start=e.Slot==session.Slot ? weapon.ShotOrigin(e.Amount,e.ShotStep):allies[e.Slot].Root.gameObject.activeSelf?
-                    allies[e.Slot].Fire(e.Amount,e.ShotStep):XZ(e.At,1.32f+owner.Height);
+                    allies[e.Slot].Fire(e.Amount,e.ShotStep):XZ(e.At,owner.Eye-.23f);
                 bool own=e.Slot==session.Slot;
                 TraceRound(start,XZ(e.Dest,e.Height),e.Flags>0,e.Amount,own,true);
                 for(int i=0;i<e.Count;++i) {
@@ -443,11 +450,12 @@ namespace Ac.Remix
             var s=session.State;
             if (s.Paused) return;
             Predict(dt);
+            StepMotion(p:session.Me,dt:dt);
             StepImpacts(dt);
             var p=session.Me;
             bool moving=pose.X!=0 || pose.Z!=0;
             swayClock+=dt*(moving?11:2.7f);
-            view.transform.position=feet+V.up*((p.Hp<=0?.64f:1.55f+p.Height)+Mathf.Sin(swayClock)*(moving?.019f:.005f));
+            view.transform.position=feet+V.up*((p.Hp<=0?.64f+p.Height:eyeLevel)+Mathf.Sin(swayClock)*(moving?.019f:.005f));
             aim.Step(s,p,dt);
             float pitch=Mathf.Clamp(pose.Pitch+aim.Offset.y,-85,85);
             if(!p.Melee || p.Hp<=0 || page!=Page.Battle) response=0;
@@ -461,6 +469,7 @@ namespace Ac.Remix
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,dt*17);
             if(page==Page.Battle && !s.Carrying) weapon.Animate(p,pose,dt,Clock,view.fieldOfView);
             else weapon.Stow();
+            weapon.StepImpact(landingDip);
             DrawGoal(s);
             DrawSupplies(s);
             Flocks(dt);

@@ -52,13 +52,15 @@ float Fighter::cone(bool afterShot) const {
   const auto& w = spec(gun);
   const auto& pattern = kPatterns[id];
   const float bloom = afterShot ? std::min(w.maxBloom, recoil.bloom + w.bloom) : recoil.bloom;
-  if (bloom == 0 && recoil.motion == 0 &&
+  if (grounded && !landing && bloom == 0 && recoil.motion == 0 &&
       (pattern.firstShot == Precision::Steady || (aimed && pattern.firstShot == Precision::Aimed))) return 0;
   const int braced = afterShot && id == 3 ? std::min(12, sustained+1) : sustained;
   const float brace = 1.f - kBraceStep * static_cast<float>(braced);
   const float aim = aimed ? w.aimScale * (tune.focus ? .5f : 1.f) : 1.f;
   const float motion = recoil.motion * pattern.motionScale;
-  return (w.spread * (1.f + motion) + bloom) * brace * tune.spread * tune.dispersion[gun] * aim * (active(1) ? .5f : 1.f);
+  const float stance=grounded ? (crouched?.76f:1.f) : 1.75f;
+  const float penalty=grounded ? .55f*static_cast<float>(landing)/kLandingTicks : (id==7?5.5f:1.05f);
+  return (w.spread * (1.f + motion) + bloom) * brace * tune.spread * tune.dispersion[gun] * aim * (active(1) ? .5f : 1.f)*stance+penalty;
 }
 
 Fighter::Fighter() { choose(0); }
@@ -110,14 +112,20 @@ bool Fighter::press(const Action& a) {
       cooldown=std::max(cooldown,recovery[gun]);
       return true;
     case Op::Reload: return startReload();
+    case Op::Jump:
+      if (bound || !grounded || air || dash || landing>kLandingTicks/2) return false;
+      vertical=kJumpSpeed;
+      grounded=false;
+      tucked=false;
+      return true;
     case Op::Dash:
-      if (dashLock > 0 || bound) return false;
+      if (dashLock > 0 || bound || !grounded || air) return false;
       dashDir = forward(a.yaw);
       if (a.x || a.z) dashDir = (dashDir * static_cast<float>(a.z) +
                                   dashDir.right() * static_cast<float>(a.x)).unit();
       dash = tune.dashTicks;
       dashLock = tune.dashCooldown;
-      immune = std::max(immune, dash + 2);
+      if(!competitive) immune = std::max(immune, dash + 2);
       shield = std::min(100, shield + tune.onDash);
       return true;
     case Op::Rage:
@@ -135,19 +143,58 @@ bool Fighter::press(const Action& a) {
   }
 }
 
+// Holding crouch in a jump tucks the feet only once. Crouching does
+// not lower the model origin or move the camera through the floor.
+void Fighter::climb(const Arena& arena, Vec delta, bool low) {
+  reduce(landing);
+  const float body=low?kLowHeight:kStandHeight;
+  if(arena.layered()) at=arena.travel(at,delta,kPlayerRadius,body,height,grounded?kStepUp:0.f);
+  else if(!bound) at=arena.move(at,delta,kPlayerRadius);
+  if(air>0) {
+    --air;
+    grounded=air==0;
+    height=1.36f*std::sin(static_cast<float>(air)*(3.14159265f/48));
+    vertical=0;
+    if(grounded) landing=kLandingTicks;
+    return;
+  }
+  float floor=0,cap=100;
+  if(arena.layered()) arena.support(at,kPlayerRadius,height,body,0,floor,cap);
+  if(grounded && height<=floor+.001f) {height=floor;return;}
+  if(grounded) { grounded=false; tucked=true; }
+  if(low && !tucked && vertical>0) {
+    height=std::min(height+kTuck,cap-body);
+    tucked=true;
+  }
+  height+=(vertical-.5f*kGravity/kHz)/kHz;
+  vertical-=kGravity/kHz;
+  if(height+body>cap) {height=cap-body;vertical=std::min(0.f,vertical);}
+  if(height<=floor) {
+    height=floor;
+    grounded=true;
+    tucked=false;
+    if(vertical < -2.f) landing=kLandingTicks;
+    vertical=0;
+  }
+}
+
 void Fighter::walk(const Controls& c, const Arena& arena, float speedScale) {
   aimed = !stagger && (c.held & Aim) != 0;
   yaw = c.yaw;
   pitch = c.pitch;
-  const float speed = (c.held & Aim) ? kWalk * (active(3) ? 1.f : .68f) : (c.held & Sprint) ? kSprint : kWalk;
+  bool low=(c.held&Crouch)!=0;
+  if(!low && crouched && arena.layered()) {
+    float floor=0,cap=0;
+    low=!arena.support(at,kPlayerRadius,height,kStandHeight,0,floor,cap);
+  }
+  crouched=low;
+  const float speed = crouched ? kWalk*kCrouchScale : (c.held & Aim) ? kWalk * (active(3) ? 1.f : .68f) : (c.held & Sprint) ? kSprint : kWalk;
   Vec delta = c.direction() * (speed * tune.speed * speedScale / kHz);
   if (bound) { dash = 0; force = {}; }
   if (stagger || bound) delta = {};
   else if (dash > 0) delta = dashDir * (static_cast<float>(kDashMeters) / kDashTicks);
-  if (!bound) at = arena.move(at, delta + force * (1.f / kHz), kPlayerRadius);
+  climb(arena,delta+force*(1.f/kHz),low);
   force = force * (air > 0 ? .95f : .84f);
-  reduce(air);
-  height = air > 0 ? 1.36f * std::sin(static_cast<float>(air) * (3.14159265f / 48)) : 0.f;
   reduce(dash);
   reduce(dashLock);
   reduce(immune);
@@ -158,7 +205,7 @@ std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& 
   if (hp <= 0) { clicks.clear(); recoil = {}; return {}; }
   recoil.settle(kPatterns[weaponId(gun)], input, dash > 0);
   walk(input, arena, speedScale);
-  history.record(now, at, height);
+  history.record(now, at, height,crouched);
   reduce(cooldown);
   for (int& remaining:recovery) reduce(remaining);
   skillStep(input);
@@ -198,7 +245,7 @@ std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& 
   auto shot = shoot(now, a, arena, herd);
   // Use the pre-shot aim for the entire pattern. Kick belongs to the next round.
   lastFired=gun;
-  recoil.kick(weaponId(gun), aimed, sustained, active(1)?.5f:1.f);
+  recoil.kick(weaponId(gun), aimed, sustained, (active(1)?.5f:1.f)*(grounded && crouched?.8f:1.f));
   if (weaponId(gun) == 3) { sustained = std::min(12, sustained+1); streakTime = 15; }
   return shot;
 }
@@ -256,8 +303,8 @@ void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report, int part, 
 
 Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<Sheep> herd) {
   const auto& weapon = spec(gun);
-  const auto pose = history.past(now, a.seen, at, height);
-  const float eye = 1.55f + pose.height;
+  const auto pose = history.past(now, a.seen, at, height,crouched);
+  const float eye = pose.eye();
   const Vec origin = pose.at;
   const bool focus = tune.focus && aimed;
   float power = followup * tune.damage * tune.gunDamage[gun] * (focus ? 1.3f : 1.f);
@@ -351,8 +398,8 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         const float side = offset.dot(dir.right());
         const float above = eye + slope * along - s.centerY() - poseAtHit.height;
         const float radius = s.radius + .09f;
-        const float vertical=s.boss()?above*radius/(shape.halfHeight+.09f):above;
-        if (along <= after || along >= nearest || side * side + vertical * vertical > radius * radius) continue;
+        const float offsetY=s.boss()?above*radius/(shape.halfHeight+.09f):above;
+        if (along <= after || along >= nearest || side * side + offsetY * offsetY > radius * radius) continue;
         if (victim==&s && ((part>=0 && !s.worm()) || crit)) continue;
         nearest = along;
         part = -1;

@@ -8,15 +8,16 @@ namespace Ac.Remix
     internal enum Bind {
         Forward, Back, Left, Right, Sprint, Dash,
         Shoot, Aim, Reload, Next, Inspect, Ping,
-        Pistol, Primary, Secondary, Rage, Tool, Use, Extract, Gadget
+        Pistol, Primary, Secondary, Rage, Tool, Use, Extract, Gadget, Jump, Crouch, Scores
     }
 
     internal sealed partial class RemixGame
     {
         static readonly KeyCode[] DefaultKeys={
-            KeyCode.W,KeyCode.S,KeyCode.A,KeyCode.D,KeyCode.LeftShift,KeyCode.Space,
+            KeyCode.W,KeyCode.S,KeyCode.A,KeyCode.D,KeyCode.LeftShift,KeyCode.C,
             KeyCode.Mouse0,KeyCode.Mouse1,KeyCode.R,KeyCode.Q,KeyCode.V,KeyCode.Mouse2,
-            KeyCode.Alpha3,KeyCode.Alpha1,KeyCode.Alpha2,KeyCode.F,KeyCode.G,KeyCode.E,KeyCode.X,KeyCode.H
+            KeyCode.Alpha3,KeyCode.Alpha1,KeyCode.Alpha2,KeyCode.F,KeyCode.G,KeyCode.E,KeyCode.X,KeyCode.H,
+            KeyCode.Space,KeyCode.LeftControl,KeyCode.Tab
         };
         static readonly KeyCode[] Candidates=(KeyCode[])Enum.GetValues(typeof(KeyCode));
         readonly KeyCode[] keys=(KeyCode[])DefaultKeys.Clone();
@@ -33,18 +34,27 @@ namespace Ac.Remix
         }
         static void LoadBindings(KeyCode[] target,Func<string,int,int> read)
         {
+            // Reserve every explicitly saved key before assigning the three
+            // new actions. One conflict must never reset the entire profile.
+            Array.Clear(target,0,target.Length);
+            bool legacy=read("ac4.movement",0)==0;
             for(int i=0;i<target.Length;++i) {
-                var fallback=DefaultKeys[i];
-                if(i==(int)Bind.Gadget && Array.IndexOf(target,fallback,0,i)>=0) {
-                    // A pre-shop profile may already use H. Keep all its bindings.
-                    for(var candidate=KeyCode.A;candidate<=KeyCode.Z;++candidate)
-                        if(Array.IndexOf(target,candidate,0,i)<0) { fallback=candidate; break; }
+                var key=(KeyCode)read("ac4.key."+i,0);
+                if(legacy && i==(int)Bind.Dash && key==KeyCode.Space) continue;
+                if(ValidKey(key) && Array.IndexOf(target,key)<0) target[i]=key;
+            }
+            for(int i=0;i<target.Length;++i) if(target[i]==KeyCode.None) {
+                var key=DefaultKeys[i];
+                if(Array.IndexOf(target,key)>=0) {
+                    foreach(var candidate in Candidates) {
+                        if(!ValidKey(candidate) || (candidate<KeyCode.A || candidate>KeyCode.Z) &&
+                            (candidate<KeyCode.F1 || candidate>KeyCode.F15)) continue;
+                        if(Array.IndexOf(target,candidate)<0 && Array.IndexOf(DefaultKeys,candidate)<0) {
+                            key=candidate; break;
+                        }
+                    }
                 }
-                var k=(KeyCode)read("ac4.key."+i,(int)fallback);
-                if(!ValidKey(k) || Array.IndexOf(target,k,0,i)>=0) {
-                    Array.Copy(DefaultKeys,target,target.Length);return;
-                }
-                target[i]=k;
+                target[i]=key;
             }
             // Preserve stored action indices and intentional choices in newer saves.
             int slot=(int)Bind.Pistol;
@@ -86,6 +96,7 @@ namespace Ac.Remix
         {
             if(Testing) return;
             PlayerPrefs.SetInt("ac4.slotOrder",1);
+            PlayerPrefs.SetInt("ac4.movement",1);
             for(int i=0;i<keys.Length;++i) PlayerPrefs.SetInt("ac4.key."+i,(int)keys[i]);
             PlayerPrefs.SetInt("ac4.speed",MouseSpeed); PlayerPrefs.SetInt("ac4.aim",AimSpeed);
             PlayerPrefs.SetInt("ac4.invert",Invert?1:0);PlayerPrefs.SetInt("ac4.fov",Fov);
@@ -143,7 +154,7 @@ namespace Ac.Remix
     {
         static readonly string[] BindNames={
             "向前","后退","向左","向右","冲刺","闪避","攻击","瞄准 / 弹反","装填","换枪","检视","标记",
-            "小手枪","主武器","第二武器","角色技能","工具","交互 / 救援","撤离投票","随身道具"
+            "小手枪","主武器","第二武器","角色技能","工具","交互 / 救援","撤离投票","随身道具","跳跃","下蹲（按住）","对战计分板"
         };
         static readonly string[] SettingsTabs={"声音","画面","鼠标","按键"};
         static readonly Icon[] TabIcons={Icon.Speaker,Icon.Spark,Icon.Target,Icon.Space};
@@ -190,8 +201,7 @@ namespace Ac.Remix
             } else {
                 for(int i=0;i<BindNames.Length;i++) {
                     int bind=i>=12 && i<=14 ? 12+(i-11)%3 : i;
-                    float x=(i/6-1)*473,y=-228+i%6*83;
-                    if(i>=18) { x=(19-i)*473;y=270; }
+                    float x=(i/8-1)*473,y=-233+i%8*72;
                     Label(page,BindNames[bind],x-103,y,22,Paper,186,TextAnchor.MiddleLeft);
                     string key=game.Key((Bind)bind);
                     ActionButton(page,key,x+85,y,204,52,Slate,()=>game.Listen(bind),false,key.Length>10?16:21);

@@ -170,7 +170,7 @@ namespace Ac.Remix
             bottle.position=cam.TransformPoint(At(.26f,-.23f,.55f));
             bottle.rotation=cam.rotation*Quaternion.Euler(16,0,-27);
             // Match the 50 Hz semi-implicit integration on the host, including cover.
-            V point=feet+V.up*(1.55f+session.Me.Height);
+            V point=feet+V.up*(session.Me.Eye);
             V v=Quaternion.Euler(-Mathf.Clamp(pose.Pitch,-60,60),pose.Yaw,0)*V.forward*20+V.up*5;
             for(int tick=1;tick<=100;tick++) {
                 v.y-=16f/Data.Hz; point+=v/Data.Hz;

@@ -188,7 +188,7 @@ void Run::resolveSignature(Sheep& boss) {
       case 12: {
         // No involuntary failures from ally separation, enemy knockback
         // or the body of a worm pushing a stationary player.
-        const bool moving=p.input.controls.x || p.input.controls.z || f.dash;
+        const bool moving=p.input.controls.x || p.input.controls.z || f.dash || (!f.grounded && f.vertical>0);
         if(tick>=period-38 && moving) {
           strike(hot?17:13,f.at,beat+1);
         }

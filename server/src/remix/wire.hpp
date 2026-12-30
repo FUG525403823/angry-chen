@@ -71,7 +71,7 @@ inline bool acceptInput(Reader& r, Tick now, Tick phase, Inbox& inbox) {
   r.pose(c);
   c.held = r.u8();
   const int count = r.u8();
-  if (count > kBurst || c.held > 15 || c.seen > now || c.frame == 0) return false;
+  if (count > kBurst || c.held > 31 || c.seen > now || c.frame == 0) return false;
   std::array<Action, kBurst> actions{};
   for (int i = 0; i < count; ++i) {
     auto& a = actions[i];

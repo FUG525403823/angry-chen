@@ -277,7 +277,7 @@ namespace Ac.Remix
                     }
                     if(!captured.Contains("swapped")) {
                         Settings();ConfigTab=3;
-                        bool swap=Key(Bind.Dash)=="F" && Key(Bind.Rage)=="Space";
+                        bool swap=Key(Bind.Dash)=="F" && Key(Bind.Rage)=="C";
                         Listen((int)Bind.Use);Assign(KeyCode.Escape);
                         bool cancel=Key(Bind.Use)=="E";
                         Muted=true;Mix();
@@ -353,7 +353,7 @@ namespace Ac.Remix
             if(page==Page.Settings) {
                 if(Binding>=0 && captured.Contains("binding")) {
                     Assign(KeyCode.F);
-                    if(Key(Bind.Dash)!="F" || Key(Bind.Rage)!="Space") {
+                    if(Key(Bind.Dash)!="F" || Key(Bind.Rage)!="C") {
                         Debug.LogError("[proof] binding failed"); Application.Quit(4);
                     }
                     return;

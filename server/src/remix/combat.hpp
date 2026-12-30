@@ -7,11 +7,13 @@ namespace ac::remix {
 
 constexpr int kRewind = kHz / 5;
 struct History {
-  struct Pose { Tick time = 0; Vec at{}; float height = 0; };
+  struct Pose { Tick time = 0; Vec at{}; float height = 0; bool crouched = false;
+    float eye() const { return height+(crouched?kLowEye:kStandEye); }
+  };
   std::array<Pose, kRewind + 1> samples{};
-  void record(Tick now, Vec at, float height = 0) { samples[now % samples.size()] = {now, at, height}; }
-  Pose past(Tick now, Tick seen, Vec at, float height = 0) const {
-    const Pose fallback{now, at, height};
+  void record(Tick now, Vec at, float height = 0, bool low=false) { samples[now % samples.size()] = {now, at, height,low}; }
+  Pose past(Tick now, Tick seen, Vec at, float height = 0, bool low=false) const {
+    const Pose fallback{now, at, height,low};
     if (seen == 0 || seen >= now) return fallback;
     const Tick when = now - std::min<Tick>(now - seen, kRewind);
     const auto& p = samples[when % samples.size()];
@@ -139,7 +141,15 @@ struct Fighter {
   int bound = 0;  // Stops locomotion only. Firing and turning still work.
   int air = 0, owner = -1, refundHits = 0;
   bool aimed = false, switched = false;
-  float height = 0;
+  float height = 0, vertical = 0;
+  bool grounded = true, crouched = false, tucked = false, competitive = false;
+  int landing = 0;
+  float eye() const { return height+(crouched?kLowEye:kStandEye); }
+  float torso() const { return height+(crouched?.73f:1.1f); }
+  void land(float y=0) {
+    height=y; vertical=0; grounded=true; crouched=tucked=false; air=landing=0;
+  }
+  void climb(const Arena& arena, Vec delta, bool low);
   Recoil recoil{};
   float cone(bool afterShot = false) const;
   int role = 0, parry = 0, parryLock = 0, stagger = 0, riposte = 0;

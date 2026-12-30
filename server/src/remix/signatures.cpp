@@ -48,9 +48,9 @@ bool Run::watching(int slot,const Sheep& boss) const {
   if(!alive(player) || now-player.input.lastInput>15 || boss.hp<=0) return false;
   const auto& c=player.input.controls;
   const auto& f=player.body;
-  const auto from=f.history.past(now,c.seen,f.at,f.height);
+  const auto from=f.history.past(now,c.seen,f.at,f.height,f.crouched);
   const Vec ray=forward(c.yaw+f.recoil.yaw);
-  const float eye=1.55f+from.height;
+  const float eye=from.eye();
   const float slope=std::tan(std::clamp(c.pitch+f.recoil.pitch,-85.f,85.f)*kRad);
   float stop=arena().trace(from.at,ray,layout().limit*3.f,eye,slope);
   const auto project=[&](Vec at,float y,float radius,float height) {

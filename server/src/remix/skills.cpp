@@ -91,7 +91,7 @@ void Run::cutLine(int slot,Vec origin,Vec axis,bool first) {
   auto& f=p.body;
   std::array<Disc,kMaxHerd+8> blockers{};
   const auto field=movement(slot,blockers);
-  constexpr float y=1.1f,halfWidth=1.2f;
+  const float y=f.torso(),halfWidth=1.2f;
   const float reach=field.trace(origin,axis,kSlashMeters,y);
   const auto end=origin+axis*reach;
   event(Fx::Roar,slot,origin,end,f.role,first?0:1);

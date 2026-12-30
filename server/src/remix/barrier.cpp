@@ -157,7 +157,7 @@ void Run::throwCan(int slot, const Action& action) {
   auto& can = cans[slot];
   if (can.life || !usesCans()) return;
   const float pitch = std::clamp(action.pitch, -60.f, 60.f) * kRad;
-  can = {p.body.at, forward(action.yaw) * (20.f*std::cos(pitch)), 1.55f+p.body.height,
+  can = {p.body.at, forward(action.yaw) * (20.f*std::cos(pitch)), p.body.eye(),
          5.f+20.f*std::sin(pitch), slot, 2*kHz};
   p.carrying = false;
   p.body.cooldown = std::max(14,p.body.cooldown);
@@ -191,7 +191,7 @@ void Run::canisters() {
       }
     }
     if (p.body.hp <= 0 || !p.online) { p.carrying = false; continue; }
-    if (can.life || p.carrying || p.body.stagger || p.body.parry || p.revive || !(p.input.controls.held & Use)) continue;
+    if (can.life || p.carrying || !p.body.grounded || p.body.stagger || p.body.parry || p.revive || !(p.input.controls.held & Use)) continue;
     for (int j = 0; j < 2; ++j) {
       const auto pos = layout().nodes[2+j];
       if (canLocks[j] || (pos-p.body.at).len() > 2.5f) continue;

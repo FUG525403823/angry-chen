@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x90509500u;
+    public const uint Content = 0x529a2359u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -14,6 +14,16 @@ internal static class Data {
     public const int StaggerTicks = 20;
     public const int GazeTicks = 150;
     public const int BindTicks = 250;
+    public const float JumpSpeed = 6.5f;
+    public const float Gravity = 20;
+    public const float Tuck = 0.31f;
+    public const float StepUp = 0.24f;
+    public const float StandHeight = 1.8f;
+    public const float LowHeight = 1.19f;
+    public const float StandEye = 1.55f;
+    public const float LowEye = 0.99f;
+    public const float CrouchScale = 0.5f;
+    public const int LandingTicks = 8;
     public const float PlayerRadius = 0.38f;
     public const float TravelStep = 0.15f;
     public const float AllyPush = 2.4f;

@@ -30,6 +30,14 @@ for (const key of nums) {
   cpp += 'inline constexpr '+type+' k'+tail;
   cs += '    public const '+type+' '+tail;
 }
+for(const [key,value] of Object.entries(d.movement)) {
+  assert(Number.isFinite(value) && value>0);
+  const type = key==='landingTicks'?'int':'float';
+  const definition = cap(key)+' = '+literal(value)+';\n';
+  cpp += 'inline constexpr '+type+' k'+definition;
+  cs += '    public const '+type+' '+definition;
+}
+assert(d.movement.standHeight>d.movement.standEye && d.movement.lowHeight>d.movement.lowEye);
 assert(d.ballistics.braceStep * 12 < 1 && d.ballistics.recoilTaper * d.ballistics.pitchLimit < 1);
 for (const [key,value] of Object.entries({...d.collision,...d.ballistics})) {
   assert(Number.isFinite(value) && value>0);

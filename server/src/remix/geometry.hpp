@@ -27,11 +27,57 @@ struct Box {
 };
 // A zero height disc is a live actor. Only physical props stop a shot.
 struct Disc { Vec center; float radius, height = 0; };
+// Solid volume with an optional inclined top. The two gradients are the
+// height change per horizontal metre. Overlapping floors share an XZ footprint.
+struct Volume {
+  Vec center, half;
+  float bottom, top;
+  Vec grade;
+  int material;
+  bool near(Vec at, float radius) const {
+    return std::abs(at.x-center.x)<half.x+radius && std::abs(at.z-center.z)<half.z+radius;
+  }
+  float roof(Vec at) const {
+    auto v=at-center;
+    return top+std::clamp(v.x,-half.x,half.x)*grade.x+std::clamp(v.z,-half.z,half.z)*grade.z;
+  }
+};
 struct Arena {
   float limit = 24;
   std::span<const Box> boxes{};
   std::span<const Disc> contacts{};
   float step = .15f;
+  std::span<const Volume> volumes{};
+  float endZone=0;
+  bool layered() const { return endZone>0; }
+  // Test the complete body, including overhead clearance after a step up.
+  bool support(Vec at, float radius, float feet, float body, float rise,
+               float& floor, float& ceiling) const {
+    if(std::abs(at.x)+radius>limit || std::abs(at.z)+radius> endZone) return false;
+    floor=0; ceiling=100;
+    for(const auto& b:volumes) {
+      if(!b.near(at,radius)) continue;
+      const float y=b.roof(at);
+      if(y<=feet+rise+.001f) floor=std::max(floor,y);
+      else ceiling=std::min(ceiling,b.bottom);
+    }
+    return std::max(floor,feet)+body<=ceiling+.001f;
+  }
+  Vec travel(Vec p, Vec delta, float radius,float body,float& feet,float rise) const {
+    const int steps=1+static_cast<int>(delta.len()/step);
+    delta=delta*(1.f/static_cast<float>(steps));
+    auto advance=[&](Vec dest) {
+      float bottom=0,top=0;
+      if(!support(dest,radius,feet,body,rise,bottom,top)) return;
+      p=dest;
+      if(bottom>feet || (rise>0 && feet-bottom<=rise)) feet=bottom;
+    };
+    for(int i=0;i<steps;++i) {
+      if(delta.x!=0) advance({p.x+delta.x,p.z});
+      if(delta.z!=0) advance({p.x,p.z+delta.z});
+    }
+    return p;
+  }
   bool free(Vec p, float r) const {
     if (std::max(std::abs(p.x), std::abs(p.z)) + r > limit) return false;
     for (const auto& b : boxes)
@@ -85,6 +131,21 @@ struct Arena {
           slab(p.z, dir.z, b.half.z + pad, nearT, farT) &&
           slab(y - b.height * .5f, slope, b.height * .5f, nearT, farT))
         distance = nearT;
+    }
+    for(const auto& b:volumes) {
+      float lo=0,hi=distance;
+      const Vec v=origin-b.center;
+      if(!slab(v.x,dir.x,b.half.x+pad,lo,hi) ||
+         !slab(v.z,dir.z,b.half.z+pad,lo,hi)) continue;
+      // Clip against y>=bottom and y<=top+grade.(p-center).
+      auto clip=[&](float h,float dh) {
+        if(std::abs(dh)<.00001f) return h>=0;
+        if(dh>0) lo=std::max(lo,-h/dh);
+        else hi=std::min(hi,-h/dh);
+        return lo<=hi;
+      };
+      if(clip(y-b.bottom,slope) && clip(b.top+b.grade.dot(v)-y,b.grade.dot(dir)-slope))
+        distance=lo;
     }
     for (const auto& body:contacts) {
       if (body.height<=0) continue;
