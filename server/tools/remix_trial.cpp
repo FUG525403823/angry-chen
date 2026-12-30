@@ -16,7 +16,8 @@ struct Trial {
   int route = 0, exitAfter = 1, hero = 0, pistolShots = 0, shieldTicks = 0, shieldStarts = 0;
   bool shielding = false;
   int skillCasts = 0, styleAwards = 0;
-  const bool practice=std::getenv("AC_TRIAL_STYLE")!=nullptr;
+  explicit Trial(bool useStyle) : practice(useStyle) {}
+  const bool practice;
   std::size_t peak = 0;
   std::array<Tick,4> seq{};
   std::vector<int> micros;
@@ -209,7 +210,8 @@ struct Trial {
 
 int main(int argc,char** argv) {
   if (argc==2 && std::string_view(argv[1])=="--key") {
-    // One representative run per mode. Keep the single-case CLI for reproductions.
+    // The release suite must exercise role-specific actions on every host.
+    // Keep unassisted input available in the single-case CLI for comparisons.
     struct Scenario { Mode mode; int map, team, hero, seed; };
     constexpr Scenario cases[] = {
       {Mode::Ranch,0,1,0,15008}, {Mode::Tour,0,4,3,23565},
@@ -219,15 +221,15 @@ int main(int argc,char** argv) {
     };
     int failed=0;
     for (auto c : cases) {
-      Trial t;
+      Trial t{true};
       t.hero=c.hero; t.route=c.mode==Mode::Tour?7:0; t.exitAfter=5;
-      if(!t.play(c.mode,c.map,c.team,1,c.seed) ||
+      if(!t.play(c.mode,c.map,c.team,1,c.seed) || !t.skillCasts || !t.styleAwards ||
          (c.mode==Mode::Tour && (t.run.stage!=5 || t.run.route!=7)) ||
          (c.mode==Mode::Endless && (t.run.defeated[c.map]!=1 || !t.shieldStarts))) ++failed;
     }
     for(int boss=0;boss<kBossCount;++boss) {
-      Trial t;
-      if(!t.play(Mode::Challenge,boss,1,1,65431) ||
+      Trial t{true};
+      if(!t.play(Mode::Challenge,boss,1,1,65431) || !t.skillCasts || !t.styleAwards ||
          t.run.map!=kBossHome[boss] || t.run.defeated[boss]!=1 || t.run.quota!=0) ++failed;
     }
     std::printf("KEY cases=%d failed=%d\n",7+kBossCount,failed);
@@ -238,7 +240,7 @@ int main(int argc,char** argv) {
     return 2;
   }
   const int mode=std::atoi(argv[1]),map=std::atoi(argv[2]),team=std::atoi(argv[3]),level=std::atoi(argv[4]);
-  Trial t;
+  Trial t{std::getenv("AC_TRIAL_STYLE")!=nullptr};
   t.route=std::atoi(argv[6]);t.exitAfter=std::atoi(argv[7]);
   if(argc==9) t.hero=std::atoi(argv[8]);
   if(t.hero<0 || t.hero>3 || mode<0 || mode>7 || map<0 || map>=(mode==7?kBossCount:6) || team<1 || team>4 || level<0 || level>3 ||

@@ -58,11 +58,11 @@ node tools/v3/release.mjs quick $release $installed
 请使用有签名身份的构建机，保留原账户及密钥。以下示例沿用[构建环境](../../README.md#从源码构建)，另需 Pillow、Python cryptography 和 Inno Setup 6.7。将 `$previous` 指向上次打包后保留的目录，里面有 installed.json 和对应的「游戏文件」「游戏说明」。也可以按 installed.json 从仍在使用的正式版复制这些文件。`$priorSigned` 放上一版的签名清单和同名英文安装包。输出目录每次换新。
 
 ```powershell
-$name = 'release370a'
+$name = 'release370b'
 $package = "build/v3/packages/$name"
-$checks = "E:/dev/angry-chen/3.7.0/checks370a"
+$checks = "E:/dev/angry-chen/3.7.0/checks370b"
 $installerBuild = "build/v3/installer/$name"
-$acceptance = 'E:/dev/angry-chen/3.7.0/release370a'
+$acceptance = 'E:/dev/angry-chen/3.7.0/release370b'
 $release = "$acceptance/signed"
 $compiler = 'build/v3/installer-tools/inno673/tools/ISCC.exe'
 $previous = 'E:/dev/angry-chen/3.7.0/previous'
