@@ -14,6 +14,7 @@ namespace Ac.Remix
         Transform holder;
         float yaw=72, pitch, released, zoom=1, zoomGoal=1, shotAt=-5, baseSize;
         Transform mechanism, flash, shell;
+        MuzzleBloom plume;
         V extents;
         int kind, variant, rounds, id, gadget;
         bool melee;
@@ -64,7 +65,8 @@ namespace Ac.Remix
                 extents=bounds.extents;
                 weapon.localPosition=-bounds.center;
                 if(!melee) {
-                    flash=Put(weapon,Armory.FlashMesh(),default,false);
+                    flash=Child(weapon,"Muzzle");
+                    plume=new MuzzleBloom(flash);
                     shell=Put(weapon,Brass.Model(kind),default,false);
                     shell.GetComponent<MeshRenderer>().sharedMaterial=Resources.Load<Material>("RemixGear");
                 }
@@ -148,10 +150,8 @@ namespace Ac.Remix
         void PreviewMotion(float age,ShotMotion shot) {
             if(melee) return;
             shot.Cycle(mechanism);
-            flash.gameObject.SetActive(shot.Flash>.12f);
             flash.localPosition=Armory.Muzzle(id,variant,rounds);
-            flash.localRotation=Quaternion.Euler(0,0,age*1240);
-            flash.localScale=V.one*((kind==0?.35f:.56f)*shot.Flash);
+            plume.Draw(id,rounds,shot.Flash,0,kind==0?.46f:.65f);
             float flight=age-ShotMotion.EjectAt(id);
             shell.gameObject.SetActive(flight>=0 && flight<.43f);
             if(shell.gameObject.activeSelf) {
@@ -207,6 +207,7 @@ namespace Ac.Remix
         void OnDestroy()
         {
             actor?.Dispose();
+            plume?.Dispose();
             if(lens) lens.targetTexture=null;
             if(studio) Destroy(studio.gameObject);
             if(canvas) RenderTexture.ReleaseTemporary(canvas);

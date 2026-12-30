@@ -22,7 +22,8 @@ namespace Ac.Remix
         int cutStep;
         BladeStroke strokeLight;
         Strike.Pose startStrike;
-        public void Dispose() => strokeLight?.Dispose();
+        readonly MuzzleBloom plume;
+        public void Dispose() { strokeLight?.Dispose();plume.Dispose(); }
         int marks=-1,lastWeapon=-1;
         float cycle,motion,lean,down,reviving,stagger,lastWound,turn,air;
         V last;
@@ -79,11 +80,8 @@ namespace Ac.Remix
             defaultPack=pack.GetComponent<MeshFilter>().sharedMesh;
             gun=Child(chest,"Long gun");
             gun.localScale=V.one*1.47f;
-            burst=Put(gun,Cached("Squad flash",a=>{
-                for(int k=0;k<6;k++)
-                    a.Tube(V.zero,Quaternion.AngleAxis(k*60,V.forward)*V.up*.091f+V.forward*.066f,.024f,0,Lit(Gold));
-                a.Tube(V.zero,V.forward*.19f,.054f,0,Lit(Cream));
-            }),default,false);
+            burst=Child(gun,"Muzzle");
+            plume=new MuzzleBloom(burst);
             shadow=Put(Root,Cached("Ranger shadow",a=>a.Ball(V.zero,At(.516f,.016f,.422f),0x303753,12,4)),V.up*.028f,false);
             signal=Put(Root,Cached("Rescue sign",a=>{
                 a.Box(V.zero,At(.33f,.11f,.11f),Lit(Mint),.023f);
@@ -287,7 +285,8 @@ namespace Ac.Remix
                 chest.localRotation*=Quaternion.Euler(16*miss,0,9*miss);
             }
             model.gameObject.SetActive(p.Hp>0 && reviving<.83f);
-            burst.gameObject.SetActive(!p.Melee && shot.Flash>.18f && model.gameObject.activeSelf);
+            if(p.Melee || !model.gameObject.activeSelf || coverage>0 && coverage<=3) plume.Hide();
+            else plume.Draw(p.Weapon,p.Shots,shot.Flash,0,.77f);
             shotAge=Mathf.Min(1,shotAge+dt);
             for(int i=0;i<2;++i) {
                 int side=2*i-1;

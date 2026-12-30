@@ -16,6 +16,7 @@ Shader "Ac/RemixInk"
             half4 _BaseColor;
         CBUFFER_END
         #include "CloseCoverage.hlsl"
+        #include "RemixFlash.hlsl"
         ENDHLSL
 
         Pass
@@ -90,6 +91,7 @@ Shader "Ac/RemixInk"
                 half3 eye = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 half rim = pow(saturate(1-dot(normalWS, eye)), 4) * saturate(normalWS.y + .45);
                 half3 lit = albedo * lighting + rim * .12 * mainLight.color;
+                lit += FlashLighting(input.positionWS,normalWS,albedo,0);
                 half3 col = lerp(albedo, lit, input.color.a);
                 return half4(MixFog(col, input.fogFactor), 1);
             }

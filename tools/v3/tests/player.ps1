@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Bosses','Challenge','Signature','Inspect','Arsenal','Strikes','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
+    [ValidateSet('Bosses','Challenge','Signature','Inspect','Arsenal','Strikes','Volley','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,14)][int]$Boss=12,
     [ValidateRange(0,3)][int]$Role=0,
@@ -62,6 +62,11 @@ $extra=switch($Case) {
             $expected=@('hip-1','guard','stagger','fire-1','view-1','hip-2','fire-2','view-2','hip-0','case-0','in-0')
         }
         @('-proofMode','2','-proofArsenal','1')
+    }
+    'Volley' {
+        if($Role -eq 2){ throw 'Volley requires a role with an automatic weapon' }
+        $expected=@('loaded','volley','half','low','empty','refilled')
+        @('-proofMode','2','-proofVolley','1')
     }
     'Strikes' {
         $Role=2
@@ -243,6 +248,9 @@ try {
             }
             if(!($lines -match "interrupted weapon=$id$")){throw "Inspection $id was not interrupted"}
         }
+    }
+    if($Case -eq 'Volley' -and !($lines -match 'volley complete gun=[138] shots=[1-9]')){
+        throw 'Missing automatic fire and reload cycle'
     }
     if($Case -eq 'Strikes' -and !($lines -match 'three straight cuts and hammer complete hits=[1-9]')){
         throw 'Melee hit or swing missing'

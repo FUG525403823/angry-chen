@@ -7,6 +7,8 @@ namespace Ac.Remix
     internal sealed partial class Armory
     {
         readonly Transform hands,flash;
+        readonly MuzzleBloom fireball;
+        static readonly int Magazine=Shader.PropertyToID("_RemixMagazine");
         readonly Brass brass;
         readonly AudioRig audio;
         float ejectAt=-1, sprint, shotAge=1;
@@ -16,7 +18,7 @@ namespace Ac.Remix
         int ejectedGun;
         bool reloadClack;
         public int ShellCount => brass.Count;
-        public bool Firing => flash.gameObject.activeSelf;
+        public bool Firing { get;private set; }
         public float LoadFraction => loader.Fraction;
         public bool Inspecting => inspect>0;
         readonly Transform[] gun=new Transform[3], slide=new Transform[3], feed=new Transform[3], accessory=new Transform[3],
@@ -36,23 +38,9 @@ namespace Ac.Remix
             brass=new Brass(world,rig);
             bladeLight=new BladeStroke(world);
             hands=Child(parent,"View model");
-            flash=Put(hands,FlashMesh(),default,false);
-            flash.gameObject.SetActive(false);
+            flash=Child(hands,"Muzzle");
+            fireball=new MuzzleBloom(flash,true);
         }
-        public static Mesh FlashMesh() => Cached("Flash",a=>{
-                a.Round(V.zero,.037f,Lit(0xfffacc));
-                a.Tube(V.zero,V.forward*.185f,.044f,0,Lit(0xfffce1),8);
-                for(int k=0;k<8;k++) {
-                    V dir=Quaternion.AngleAxis(45*k,V.forward)*V.up;
-                    a.Tube(V.forward*.014f,dir*(k%2==0?.067f:.046f)+V.forward*(.15f+k*.011f),.014f,0,Lit(0xff8c21),4);
-                    a.Tube(dir*.09f+V.forward*.17f,dir*.11f+V.forward*.23f,.005f,0,Lit(Gold),4);
-                }
-                for(int j=0;j<7;++j) {
-                    var t=Quaternion.Euler(0,0,j*360/7)*V.up;
-                    a.Tube(V.zero,t*(j%2==0?.124f:.078f)+V.forward*.04f,.022f,0,Lit(Gold),6);
-                    a.Tube(V.zero,t*.07f+V.forward*.025f,.028f,0,Lit(0xfff7bd),5);
-                }
-            });
         public static V Muzzle(int g,int mod,int shots=0) =>
             g==3?At(0,.007f,.601f):g==4?At((shots&1)==1?.026f:-.026f,.009f,.383f):
             g==7?At(0,.007f,.718f):g==8?At(0,.007f,.397f):
@@ -81,6 +69,7 @@ namespace Ac.Remix
         }
         public void Stow() {
             CancelInspect();
+            Firing=false;fireball.Hide();
             pendingId=-1;
             slash=0;
             bladeLight.Hide();
@@ -90,10 +79,18 @@ namespace Ac.Remix
             hands.gameObject.SetActive(false);
             bladeLight.Hide();
             brass.Clear();ejectAt=-1;sprint=0;shotAge=1;kickStep=firedRound=0;
-            flash.gameObject.SetActive(false);
+            Firing=false;fireball.Hide();
             active=activeId=pendingId=-1;slash=parryPose=miss=0;loader=default;ads=inspect=0;
             lower=bob=sway=lean=swaySpeed=0;
             System.Array.Clear(quickNext,0,quickNext.Length);
+        }
+        // A slow render frame can receive several shot counts before the
+        // previous bolt has cleared. Account for the spent cases once, without
+        // replaying the camera kick or the report. Bound reconnect catch-up.
+        public void CatchUpBrass(Player p,int count)
+        {
+            if(!p.Automatic || activeId!=p.Weapon || p.Hp==0 || !hands.gameObject.activeInHierarchy) return;
+            for(int j=0;j<Mathf.Min(count,4);j++) brass.Eject(hands,1);
         }
         public void Fire(Player p,bool predicted,int step)
         {
@@ -105,6 +102,7 @@ namespace Ac.Remix
                 BeginStrike(p,predicted);
                 return;
             }
+            if(ejectAt>=0 && ejectedGun==active) CatchUpBrass(p,1);
             shotAge=inspect=sprint=0;
             ejectedGun=active;ejectAt=ShotMotion.EjectAt(activeId);
             kickStep=step;
@@ -147,6 +145,8 @@ namespace Ac.Remix
             RestoreParts(g);
             if(p.Melee) { AnimateMelee(p,pose,dt,time); return; }
             int rig=p.Weapon==8?1:g;
+            float capacity=Mathf.Max(1,p.Capacity[g]);
+            Shader.SetGlobalFloat(Magazine,Mathf.Clamp01(p.Ammo[g]/capacity));
             flash.localPosition=Muzzle(p.Weapon,mod,firedRound);
             if(loader.Step(rig,p.Reload,dt)) {
                 reloadClack=false;
@@ -190,9 +190,8 @@ namespace Ac.Remix
                 if(ejectedGun==active) brass.Eject(hands,rig);
                 ejectAt=-1;
             }
-            flash.gameObject.SetActive(shot.Flash>.24f);
-            flash.localRotation=Quaternion.Euler(0,0,time*2371);
-            flash.localScale=V.one*((.26f+.78f*shot.Flash)*(g==0?.72f:1)*(1-.67f*focus));
+            Firing=shot.Flash>.24f;
+            fireball.Draw(p.Weapon,firedRound,shot.Flash,focus);
             shot.Cycle(slide[g],g==0 && p.Ammo[0]==0 && q<.84f?.042f:0);
             if(activeId==3) Pivot(mechanic[g],At(-.05f,0,.085f),Quaternion.Euler(0,0,-shot.Slide*180));
             if(activeId==8) accessory[g].localPosition=V.forward*shot.Slide*2.6f;

@@ -115,7 +115,11 @@ namespace Ac.Remix
             for(uint i=0;i<frameId.Length;++i) if(frameId[i]>s.Frame) unconfirmed+=frameDelta[i];
             correction=latest+unconfirmed-feet;
             if (correction.sqrMagnitude>12 || p.Hp==0 || p.Bound>0) { feet=latest; correction=V.zero; }
-            if (p.Shots>shotsPredicted) { PredictShot(); shotsPredicted=p.Shots; }
+            if (p.Shots>shotsPredicted) {
+                if(p.Shots>shotsPredicted+1 && !session.Resuming) weapon.CatchUpBrass(p,p.Shots-shotsPredicted-1);
+                PredictShot();
+                shotsPredicted=p.Shots;
+            }
             if (p.Cooldown==0 && Clock-shotTime>.32f) shotsPredicted=p.Shots;
         }
         void PredictShot(bool predicted=false)
@@ -244,8 +248,7 @@ namespace Ac.Remix
             if(e.Kind==Fx.Split) {
                 var cut=XZ(e.At,.81f);
                 for(int j=0;j<24;j++) Particle(cut,Radius(j*137,4+j%5)+V.up*(j%7),Trail.Spark);
-                Particle(cut+At(-.7f,-.48f,0),At(1.5f,1.6f,0),Trail.Line);
-                Particle(cut+At(0,-.48f,-.7f),At(0,1.6f,1.5f),Trail.Line);
+                combatLight.Break(cut,Surface.Shell,true);
             }
             if(e.Kind==Fx.Snort) {
                 if(e.Amount==4) LaunchGlob(e);
@@ -303,36 +306,29 @@ namespace Ac.Remix
                 var owner=session.State.Players[e.Slot];
                 V start=e.Slot==session.Slot ? weapon.ShotOrigin(e.Amount,e.ShotStep):allies[e.Slot].Root.gameObject.activeSelf?
                     allies[e.Slot].Fire(e.Amount,e.ShotStep):XZ(e.At,1.32f+owner.Height);
-                TraceRound(start,XZ(e.Dest,e.Height),e.Flags>0,5,e.Slot==session.Slot);
+                bool own=e.Slot==session.Slot;
+                TraceRound(start,XZ(e.Dest,e.Height),e.Flags>0,e.Amount,own,true);
                 for(int i=0;i<e.Count;++i) {
                     var pellet=e.Extra[i];
-                    TraceRound(start,XZ(pellet.At,pellet.Height),pellet.Solid,1,e.Slot==session.Slot);
+                    TraceRound(start,XZ(pellet.At,pellet.Height),pellet.Solid,e.Amount,own,false);
                 }
             }
         }
-        void TraceRound(V start,V end,bool impact,int sparks,bool own)
+        void TraceRound(V start,V end,bool impact,int id,bool own,bool primary)
         {
-            V line=end-start;
-            if(line.sqrMagnitude<.004f) return;
-            Particle(start,line,Trail.Line);
-            if(!impact) return;
-            if(own) MarkSurface(end);
-            var back=-line.normalized;
-            for(int i=0;i<sparks;++i) {
-                V dir=UnityEngine.Random.insideUnitSphere*3.2f+back*2.1f;
-                if(end.y<.16f) dir.y=Mathf.Abs(dir.y);
-                Particle(end+back*.04f,dir,Trail.Spark);
-            }
+            if((end-start).sqrMagnitude<.004f) return;
+            combatLight.Round(start,end,id,own,primary);
+            if(impact) MarkSurface(end,own,primary);
         }
-
-        // Leave a short-lived grouping on fixed cover or the ground only.
-        // Enemy and moving prop contacts still have sparks, never floating holes.
-        void MarkSurface(V point)
+        // Solid scenery gets a spray of chips. A moving target's response is
+        // driven by Fx.Hit and never leaves a floating hole or a second burst.
+        void MarkSurface(V point,bool own,bool primary)
         {
             var map=Data.Maps[session.State.Map];
             if(Mathf.Max(Mathf.Abs(point.x),Mathf.Abs(point.z))>map.Limit) return;
             if(point.y==0) {
-                Particle(point+V.up*.027f,V.up,Trail.Mark);
+                if(own) Particle(point+V.up*.027f,V.up,Trail.Mark);
+                combatLight.Chip(point,V.up,session.State.Map,primary,own);
                 return;
             }
             foreach(var box in map.Boxes) {
@@ -344,12 +340,13 @@ namespace Ac.Remix
                 else if(Mathf.Abs(dx)<.01f) normal=V.right*Mathf.Sign(x);
                 else if(Mathf.Abs(dz)<.01f) normal=V.forward*Mathf.Sign(z);
                 else continue;
-                Particle(point+normal*.013f,normal,Trail.Mark);
+                if(own) Particle(point+normal*.013f,normal,Trail.Mark);
+                combatLight.Chip(point,normal,session.State.Map,primary,own);
                 return;
             }
         }
 
-        enum Trail { Line, Wool, Spark, Mark }
+        enum Trail { Wool, Spark, Mark }
         struct Pop
         {
             public Transform Mesh;
@@ -357,19 +354,17 @@ namespace Ac.Remix
             public float Life;
             public Trail Kind;
         }
-        const int Lines=48, Tufts=88, Sparks=116, Marks=64;
-        static readonly int[] trailStarts={0,Lines,Lines+Tufts,Lines+Tufts+Sparks,Lines+Tufts+Sparks+Marks};
-        readonly Pop[] pops=new Pop[Lines+Tufts+Sparks+Marks];
-        readonly int[] trailCursor=new int[4];
+        const int Tufts=88, Sparks=116, Marks=64;
+        static readonly int[] trailStarts={0,Tufts,Tufts+Sparks,Tufts+Sparks+Marks};
+        readonly Pop[] pops=new Pop[Tufts+Sparks+Marks];
+        readonly int[] trailCursor=new int[3];
         void Particle(V at,V motion,Trail kind)
         {
             int group=(int)kind;
             int begin=trailStarts[group],count=trailStarts[group+1]-begin;
             ref Pop p=ref pops[begin+trailCursor[group]++%count];
             if (!p.Mesh) {
-                Mesh mesh=kind==Trail.Line
-                    ?Cached("Tracer",a=>a.Tube(V.zero,V.forward,.0036f,.018f,Lit(0xffeba5),5))
-                    :kind==Trail.Mark
+                Mesh mesh=kind==Trail.Mark
                     ?Cached("Bullet mark",a=>{
                         a.Tube(V.zero,V.forward*.003f,.056f,.047f,0xd89146,9);
                         a.Tube(V.forward*.003f,V.forward*.006f,.04f,.038f,Ink,9);
@@ -389,8 +384,8 @@ namespace Ac.Remix
             p.Mesh.gameObject.SetActive(true); p.Mesh.position=at;
             p.Motion=motion;
             p.Kind=kind;
-            p.Life=kind==Trail.Line?.058f:kind==Trail.Spark?.165f:kind==Trail.Mark?3.5f:.53f;
-            p.Mesh.localScale=kind==Trail.Line?At(1,1,motion.magnitude):V.one;
+            p.Life=kind==Trail.Spark?.165f:kind==Trail.Mark?3.5f:.53f;
+            p.Mesh.localScale=V.one;
             if(motion.sqrMagnitude>.0001f)
                 p.Mesh.rotation=Quaternion.LookRotation(motion,Mathf.Abs(motion.normalized.y)>.99f?V.forward:V.up);
         }
@@ -502,7 +497,6 @@ namespace Ac.Remix
                 if(!fx.Mesh || !fx.Mesh.gameObject.activeSelf || fx.Life<=0) continue;
                 fx.Life-=dt;
                 if(fx.Life<=0) { fx.Mesh.gameObject.SetActive(false); continue; }
-                if(fx.Kind==Trail.Line) continue;
                 if(fx.Kind==Trail.Mark) {
                     fx.Mesh.localScale=V.one*Mathf.Min(1,fx.Life*4);
                     continue;

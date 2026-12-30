@@ -15,7 +15,7 @@ namespace Ac.Remix
         string proof;
         PlaybackReport report;
         // Optional, silent gameplay capture. Never used in the timing probe.
-        bool recordClip;
+        bool recordClip,reviewGear;
         float clipStart;
         int recordedFrame=-1;
         readonly HashSet<string> captured=new HashSet<string>();
@@ -43,7 +43,9 @@ namespace Ac.Remix
                 VerifyShop();
                 shopWalk=ShopWalk();
             }
-            recordClip=Arg("-proofClip")=="1" && Arg("-proofArsenal")=="1" && !partyProof && Arg("-proofDuration")==null;
+            reviewGear=Arg("-proofArsenal")=="1";
+            reviewVolley=Arg("-proofVolley")=="1";
+            recordClip=Arg("-proofClip")=="1" && reviewGear && !partyProof && Arg("-proofDuration")==null;
             if(int.TryParse(Arg("-proofDuration"),out int seconds) && seconds>=1 && seconds<=120) {
                 Mode=Mode.Endless; report=new PlaybackReport(proof,seconds);
             }
@@ -55,10 +57,34 @@ namespace Ac.Remix
             if(captureName!=null || !captured.Add(name)) return;
             if(report==null && !recordClip) captureName=name;
         }
+        // Two full-size PNG compressions can outlast a shell insertion. Read
+        // these poses on the target frames and encode later in the same cycle.
+        readonly Queue<(Texture2D Image,string Name)> delayedPng=new Queue<(Texture2D,string)>();
+        void SavePose() {
+            var frame=delayedPng.Dequeue();
+            File.WriteAllBytes(Path.Combine(proof,frame.Name+".png"),frame.Image.EncodeToPNG());
+            Destroy(frame.Image);
+            Debug.Log("[proof] screenshot "+frame.Name);
+        }
+        void GearFrame() {
+            int t=session.State.Elapsed-gearStart;
+            int g=session.Me.Gun;
+            if(session.Me.Melee) return;
+            if(t>=81 && t<101 && weapon.Firing) Capture("fire-"+g);
+            if(t>=(g==2?94:87) && t<114 && weapon.ShellCount>(Record.role==2?0:lastCycle)) Capture("case-"+g);
+            if(t>=101 && weapon.LoadFraction>0) {
+                if(weapon.LoadFraction>=.12f) Capture("load-"+g);
+                if(weapon.LoadFraction>=.43f) Capture("out-"+g);
+                if(weapon.LoadFraction>=.68f) Capture("in-"+g);
+            }
+            if(t>=150 && delayedPng.Count>0 && captureName==null) SavePose();
+        }
         string captureName;
         void LateUpdate()
         {
             if(reviewStrikes && page==Page.Battle) CaptureStrike();
+            if(reviewGear && page==Page.Battle) GearFrame();
+            if(reviewVolley && page==Page.Battle) CaptureMagazine();
             if(recordClip && page==Page.Battle) {
                 if(recordedFrame<0) clipStart=Clock;
                 int frame=Mathf.FloorToInt((Clock-clipStart)*30);
@@ -83,6 +109,9 @@ namespace Ac.Remix
                     File.WriteAllBytes(Path.Combine(proof,captureName+".jpg"),image.EncodeToJPG(91));
                 } else if(recordClip) {
                     File.WriteAllBytes(Path.Combine(proof,"frame-"+recordedFrame.ToString("0000")+".jpg"),image.EncodeToJPG(94));
+                } else if(reviewGear && (captureName.StartsWith("load-") || captureName.StartsWith("out-"))) {
+                    delayedPng.Enqueue((image,captureName));
+                    image=null;
                 } else {
                     File.WriteAllBytes(Path.Combine(proof,captureName+".png"),image.EncodeToPNG());
                     Debug.Log("[proof] screenshot "+captureName);
@@ -94,7 +123,7 @@ namespace Ac.Remix
                 RenderTexture.active=old;
                 canvas.renderMode=RenderMode.ScreenSpaceOverlay;
                 RenderTexture.ReleaseTemporary(tex);
-                Destroy(image);
+                if(image) Destroy(image);
                 captureName=null;
             }
         }
@@ -367,7 +396,8 @@ namespace Ac.Remix
             }
             if(reviewStrikes) { ReviewStrikes(s);return; }
             if (Arg("-proofInspect")=="1") { ReviewInspection(s);return; }
-            if (Arg("-proofArsenal")=="1") { ReviewGear(s); return; }
+            if(reviewGear) { ReviewGear(s); return; }
+            if(reviewVolley) { ReviewVolley(s);return; }
             if(s.Mode==Mode.Endless)
             {
                 if(!int.TryParse(Arg("-proofWaves"),out int limit)) limit=3;
@@ -547,12 +577,20 @@ namespace Ac.Remix
             Capture("inspect-"+p.Weapon+"-"+(checkedFull?"quick":"full")+"-"+sample.ToString("00"));
         }
 
-        int lastCycle=-1;
+        int lastCycle=-1,gearStart;
         void ReviewGear(State s)
         {
-            const int cycleTicks=312;
-            int cycle=s.Elapsed/cycleTicks;
+            int t=s.Elapsed-gearStart;
+            int cycle=Mathf.Max(0,lastCycle);
+            // An extended belt can still be reloading when a pistol has already
+            // been inspected. Finish the actual pose before switching weapons.
+            int current=(cycle+1)%3;
+            if(recordClip?t>=312:t>=232 && captured.Contains("view-"+current) || t>=408) {
+                Debug.Log("[proof] reviewed gun="+current+" ticks="+t+" hp="+session.Me.Hp);
+                gearStart=s.Elapsed;t=0;++cycle;
+            }
             if(cycle>=3) {
+                while(delayedPng.Count>0) SavePose();
                 int shells=weapon.ShellCount;
                 bool match=Record.role==2 ? shells==1 && session.Me.Shots==3 :
                     shells==session.Me.Shots && (recordClip?shells>=5:shells==3);
@@ -560,7 +598,6 @@ namespace Ac.Remix
                 Application.Quit(match?0:4);return;
             }
             int gun=(cycle+1)%3;
-            int t=s.Elapsed%cycleTicks;
             pose.Pitch=-2;if(s.Elapsed<=104) pose.Yaw=0;
             // Strafe across the open lane while examining the weapons. Aim back
             // into the arena if a charging enemy knocks us towards a fence.
@@ -571,7 +608,17 @@ namespace Ac.Remix
             pose.Z=feet.z<baseline-1?1:feet.z>baseline+2?-1:0;
             if(s.Elapsed>104)
                 pose.Yaw=Mathf.MoveTowardsAngle(pose.Yaw,-feet.x*2.9f,Time.unscaledDeltaTime*97);
-            if(lastCycle!=cycle) {lastCycle=cycle;Press(Op.Switch,gun);}
+            if(lastCycle!=cycle) {
+                lastCycle=cycle;Press(Op.Switch,gun);
+                if(!recordClip && cycle>0 && session.Me.DashLock==0) {
+                    pose.X=feet.x>0?-1:1;
+                    pose.Z=feet.z>baseline-2?-1:0;
+                    Press(Op.Dash);
+                }
+            }
+            if(!recordClip && cycle>0 && t>12 && t<70 && feet.z>baseline-4) pose.Z=-1;
+            if(!recordClip && session.Me.Hp<session.Me.MaxHp*.76f && session.Me.ToolLock==0 && t>120 &&
+                captured.Add("tool"+cycle)) Press(Op.Tool);
             if(t>=22) Capture("hip-"+gun);
             if(Record.role==2 && gun!=0) {
                 if(gun==1 && t>=33 && captured.Add("guardInput")) Press(Op.Parry);
@@ -579,7 +626,7 @@ namespace Ac.Remix
                 if(session.Me.Stagger>0 && session.Me.Stagger<=15) Capture("stagger");
                 if(t>=81 && captured.Add("swing"+gun)) Press(Op.Fire);
                 if(t>=85 && session.Me.Shots>cycle) Capture("fire-"+gun);
-                if(t>=210 && session.Me.Reload==0 && !weapon.Inspecting) weapon.Inspect();
+                if(t>=(recordClip?210:155) && session.Me.Reload==0 && !weapon.Inspecting) weapon.Inspect();
                 if(weapon.InspectFrame>=30) Capture("view-"+gun);
                 return;
             }
@@ -587,15 +634,8 @@ namespace Ac.Remix
             if(t>=59) Capture("aim-"+gun);
             if(t>=81 && captured.Add("shoot"+gun)) Press(Op.Fire);
             if(recordClip && gun==1 && t>=81 && t<98) pose.Held|=Held.Automatic;
-            if(t>=81 && t<101 && weapon.Firing) Capture("fire-"+gun);
-            if(t>=(gun==2?94:87) && t<114 && weapon.ShellCount>(Record.role==2?0:cycle)) Capture("case-"+gun);
             if(t>=101 && captured.Add("load"+gun)) Press(Op.Reload);
-            if(t>=101 && weapon.LoadFraction>0) {
-                if(weapon.LoadFraction>=.12f) Capture("load-"+gun);
-                if(weapon.LoadFraction>=.43f) Capture("out-"+gun);
-                if(weapon.LoadFraction>=.68f) Capture("in-"+gun);
-            }
-            if(t>=210 && session.Me.Reload==0 && !weapon.Inspecting) weapon.Inspect();
+            if(t>=(recordClip?210:155) && session.Me.Reload==0 && !weapon.Inspecting) weapon.Inspect();
             if(weapon.InspectFrame>=30) Capture("view-"+gun);
         }
         void Pilot()

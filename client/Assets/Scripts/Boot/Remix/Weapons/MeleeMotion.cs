@@ -31,7 +31,7 @@ namespace Ac.Remix
         }
         public int StrikeStep => slash>0?slashStep:-1;
         public float StrikePhase {get;private set;}
-        public void Dispose() => bladeLight.Dispose();
+        public void Dispose() { bladeLight.Dispose();fireball.Dispose(); }
         void BeginStrike(Player p,bool predicted)
         {
             CancelInspect();
@@ -51,7 +51,7 @@ namespace Ac.Remix
         {
             int g=p.Gun;
             bool blade=g==1;
-            flash.gameObject.SetActive(false);
+            Firing=false;fireball.Hide();
             brass.Step(dt);
             lower=Mathf.MoveTowards(lower,0,dt*5);
             bob=Mathf.Lerp(bob,pose.X!=0 || pose.Z!=0?1:0,dt*10);

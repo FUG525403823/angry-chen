@@ -20,10 +20,12 @@ Shader "Ac/RemixGear"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CloseCoverage.hlsl"
+            #include "RemixFlash.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
                 float _FirstPerson;
             CBUFFER_END
+            float _RemixMagazine;
             struct Input { float3 pos : POSITION; half3 normal : NORMAL; half4 color : COLOR; };
             struct Vary {
                 float4 clip : SV_POSITION;
@@ -48,8 +50,31 @@ Shader "Ac/RemixGear"
                 half3 c=i.color.rgb;
                 half finish=i.color.a;
                 if(finish<.05h) return half4(c,1);
+                // The red channel is the starting fraction of a magazine
+                // segment. The bench and other players see a neutral readout.
+                if(abs(finish-224.0/255.0)<.004) {
+                    half amount=lerp(1.0,_RemixMagazine,_FirstPerson);
+                    half on=step(c.r+.001,amount);
+                    half3 lamp=amount<=.25?half3(1,.42,.11):half3(.21,1,.86);
+                    if(amount<=.001) return half4(.92,.12,.06,1);
+                    return half4(lerp(half3(.08,.14,.18),lamp,on),1);
+                }
                 half3 n=normalize(i.n);
                 half3 v=GetWorldSpaceNormalizeViewDir(i.world);
+                if(abs(finish-236.0/255.0)<.004) {
+                    // Concave ocular with a cool coating and a reflected strip
+                    // of sky. Crosshairs remain independent physical geometry.
+                    float2 q=(i.local.xy-float2(0,.106))/.029;
+                    half radius=dot(q,q);
+                    half2 axis=mul((float3x3)UNITY_MATRIX_V,n).xy;
+                    float stripe=q.y-.43*q.x+axis.y*.88-axis.x*.38;
+                    half shine=(1-smoothstep(.0,.25,abs(stripe-.54)))*.46;
+                    half core=1-smoothstep(.12,.95,radius);
+                    half3 glass=lerp(half3(.052,.089,.184),half3(.105,.415,.61),core);
+                    glass+=half3(.068,.072,.19)*saturate(.74-q.y);
+                    glass+=half3(.4,.81,1)*shine+smoothstep(.82,.97,radius)*half3(.12,.22,.21);
+                    return half4(glass,1);
+                }
                 half3 nView=mul((float3x3)UNITY_MATRIX_V,n);
                 half3 reflection=mul((float3x3)UNITY_MATRIX_V,reflect(-v,n));
                 Light light=GetMainLight();
@@ -70,9 +95,15 @@ Shader "Ac/RemixGear"
                 // Long milled reflections break up the broad faces of the castings.
                 half band=saturate(1-abs(reflection.y-.35)*3.5);
                 lit+=half3(.08,.1,.14)*band*metal;
-                float3 cell=floor(i.local*1650);
-                float grain=frac(52.982*frac(dot(cell,float3(.0671,.00584,.0347))))-.5;
-                lit+=grain*lerp(.048h,.014h,gloss);
+                // Brush marks run with the receiver. Fade at distance instead
+                // of letting subpixel scratches scintillate on a moving rig.
+                float3 p=i.local*float3(1360,1360,91);
+                float lod=1-smoothstep(.42,2.2,length(fwidth(p)));
+                float grain=frac(52.982*frac(dot(floor(p),float3(.0671,.00584,.0347))))-.5;
+                half ribbon=(1-smoothstep(.001,.027,abs(reflection.y-.55)))*metal;
+                lit+=lod*grain*lerp(.058h,.016h,gloss)+metal*lod*grain*.063;
+                lit+=half3(.092,.132,.198)*ribbon;
+                lit+=FlashLighting(i.world,n,c,metal);
                 return half4(saturate(lit),1);
             }
             ENDHLSL

@@ -13,7 +13,7 @@ namespace Ac.Remix
         {
             public Transform View;
             public V Speed, Spin;
-            public float Life;
+            public float Life,Radius;
             public bool Landed;
         }
         readonly Case[] cases=new Case[Size];
@@ -44,8 +44,10 @@ namespace Ac.Remix
                 a.Tube(p,p+V.forward*(gun==2?.014f:.005f),r*1.07f,r*1.07f,gold,14);
                 a.Tube(p-V.forward*.002f,p,r*1.23f,r*1.23f,rim,14);
                 a.Tube(p-V.forward*.0024f,p-V.forward*.002f,r*.58f,r*.56f,0x2a97848,10);
-                a.Tube(q,q+V.forward*.001f,r*.58f,r*.58f,Ink,10);
-                a.Tube(q-V.forward*.002f,q,r*.84f,r*.83f,rim,12);
+                a.Tube(p-V.forward*.00265f,p-V.forward*.0024f,r*.18f,r*.21f,0x2412b22,9);
+                float neck=gun==1?.72f:1;
+                a.Tube(q,q+V.forward*.0012f,r*.83f*neck,r*.82f*neck,Ink,16);
+                a.Tube(q-V.forward*.002f,q,r*neck,r*neck,rim,16);
             });
         public static V Port(int gun) =>
             gun==0?At(.031f,.047f,.037f):gun==1?At(.052f,.018f,.082f):At(.059f,.019f,.011f);
@@ -62,7 +64,8 @@ namespace Ac.Remix
             c.View.SetPositionAndRotation(hand.TransformPoint(Port(gun)),hand.rotation);
             float seed=Mathf.Sin(++Count*23.311f);
             c.Spin=At(410+seed*290,750+seed*260,430);
-            c.Landed=false;
+            c.Landed=false;c.Radius=gun==2?.014f:.008f;
+            c.View.localScale=V.one;
             c.Speed=hand.TransformDirection(At(1.53f+seed*.21f,2.12f+seed*.25f,-.34f+.23f*seed));
             c.Life=1.43f;
             if(gun==2) rig.Play(14,hand.position,true,.51f);
@@ -76,11 +79,16 @@ namespace Ac.Remix
                 if(c.Life<=0) {c.View.gameObject.SetActive(false);continue;}
                 c.Speed.y-=dt*9.81f;
                 var pos=c.View.position+c.Speed*dt;
-                if(pos.y<.014f) {
+                if(pos.y<c.Radius) {
                     if(!c.Landed) rig.Play(10,pos,false,.095f);
                     c.Landed=true;
-                    pos.y=.014f; c.Speed=At(c.Speed.x*.61f,-c.Speed.y*.3f,c.Speed.z*.59f);
+                    pos.y=c.Radius; c.Speed=At(c.Speed.x*.61f,-c.Speed.y*.3f,c.Speed.z*.59f);
                     c.Spin*=.49f;
+                    if(c.Speed.y<.24f) {
+                        var axis=c.View.forward;axis.y=0;
+                        if(axis.sqrMagnitude>.01f) c.View.rotation=Quaternion.LookRotation(axis);
+                        c.Speed=c.Spin=V.zero;
+                    }
                 }
                 c.View.position=pos;
                 c.View.Rotate(c.Spin*dt,Space.World);

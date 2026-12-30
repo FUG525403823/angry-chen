@@ -8,7 +8,7 @@ namespace Ac.Remix
     // the same impulse at the same age is identical at 30, 60 or 144 Hz.
     internal sealed partial class CombatLight
     {
-        enum Kind { Hit, Slam, Parry, Break }
+        enum Kind { Hit, Slam, Parry, Break, Smoke, Chip }
         struct Burst
         {
             public V At,Axis;
@@ -25,7 +25,8 @@ namespace Ac.Remix
         public void Dispose() => batch.Dispose();
         public void Clear() {
             System.Array.Clear(bursts,0,bursts.Length);
-            next=0;
+            System.Array.Clear(rays,0,rays.Length);
+            nextRay=next=0;
             batch.Hide();
         }
         void Add(Burst b) {
@@ -63,6 +64,8 @@ namespace Ac.Remix
         {
             batch.Begin();
             eye=camera.position;x=camera.right;y=camera.up;
+            V forward=camera.forward;
+            Tracers(dt,forward);
             for(int i=0;i<bursts.Length;i++) {
                 ref var b=ref bursts[i];
                 if(b.Life<=0) continue;
@@ -70,11 +73,13 @@ namespace Ac.Remix
                 b.Age+=dt;
                 if(t>=1) {b.Life=0;continue;}
                 V gap=b.At-eye;
-                if(V.Dot(camera.forward,gap)<-b.Scale || gap.sqrMagnitude>82*82) continue;
+                if(V.Dot(forward,gap)<-b.Scale || gap.sqrMagnitude>82*82) continue;
                 if(b.Type==Kind.Slam) { Fault(b,t);continue; }
+                if(b.Type==Kind.Smoke) { Smoke(b,t);continue; }
                 float scale=b.Scale*Mathf.Clamp(gap.magnitude*.31f,.44f,b.Type==Kind.Hit?1.68f:1);
                 float strength=b.Power*Mathf.SmoothStep(.13f,1,(gap.magnitude-.15f)/.91f);
                 if(b.Type==Kind.Break) Fragments(b,t,scale,strength);
+                else if(b.Type==Kind.Chip) Chips(b,t,scale,strength);
                 else StrikeLight(b,t,scale,strength);
             }
             batch.End();

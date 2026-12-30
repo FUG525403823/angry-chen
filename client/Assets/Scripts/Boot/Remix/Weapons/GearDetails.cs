@@ -101,7 +101,7 @@ namespace Ac.Remix
             Box(0,32,-99,38,39,7,Steel,3);
             Box(0,32,-103,32,34,5,Dark,2);
             Box(0,33,-106,24,14,2,Deep,1);
-            for(int i=-1;i<=1;i++) Box(i*6,33,-107.5f,4,4,1.5f,i<1?Glass:Heat,.5f);
+            for(int i=-1;i<=1;i++) Box(i*6,33,-107.5f,4,4,1.5f,Charge(i+1,3),.5f);
             for(int s=-1;s<=1;s+=2) {
                 Lathe(44,-107,-105,2.6f,2.6f,Void,9*s,10);
                 Lathe(44,-107.6f,-107,1.55f,1.7f,Edge,9*s,6);

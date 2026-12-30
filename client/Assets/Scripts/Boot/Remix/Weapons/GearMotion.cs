@@ -109,6 +109,21 @@ namespace Ac.Remix
             Box(0,66,63,47,4,44,Deep,2);
             for(int i=0;i<3;i++) Box((i-1)*10,69,63,6,3,24,i==2?Heat:Glass,1,-3,12);
             Box(-31,52,54,5,8,12,coat,2);
+            for(int s=-1;s<=1;s+=2) {
+                Box(20*s,68,63,3,3,39,Steel,.8f);
+                for(int k=0;k<2;k++) {
+                    var p=P(21*s,67,46+k*34);
+                    Tube(p,p+V.up*.003f,2.8f,2.5f,Brass,10);
+                    Tube(p+V.up*.003f,p+V.up*.004f,1.43f,1.35f,Deep,6);
+                }
+            }
+            // Strap stitching on the outside edge, away from the weapon.
+            for(int k=0;k<10;k++) {
+                float angle=36*k;
+                var radial=Quaternion.AngleAxis(angle,V.forward)*V.up;
+                a.Box(radial*.057f+P(0,0,39),P(16,3,2),Pin,.0006f,0,0,angle);
+                a.Box(radial*.058f+P(0,0,85),P(16,3,2),Pin,.0006f,0,0,angle);
+            }
         }
         void StrongHand(int gun)
         {
@@ -116,6 +131,13 @@ namespace Ac.Remix
             a.Ball(P(32,y-4,-46),P(38,45,44),Rubber,15,8);
             a.Ball(P(-11,y+18,-54),P(31,23,30),Rubber,10,7,-17);
             Link(P(17,y+6,-64),P(-33,y+21,-30),33,26,Rubber,7);
+            // Low-profile plates protect the knuckles without opening the grip.
+            for(int j=0;j<3;j++) {
+                float h=y+12-j*17;
+                Box(53,h,-63,19,13,35,Quiet,4,0,-27,-4);
+                Box(59,h+.6f,-67,11,7,22,0x4435267,2,0,-27,-4);
+                Box(45,h,-79,15,3,3,j==0?coat:Steel,1,0,-27,-4);
+            }
             Link(P(-32,y+22,-32),P(-29,y+31,-4),25,22,Quiet,6);
             for(int i=0;i<3;i++) {
                 float h=y+7-i*17,z=-15-i*4;
@@ -129,6 +151,8 @@ namespace Ac.Remix
             float y=gun==0?-76:-88;
             Link(P(32,y+21,-31),P(22,y+30,33),19,17,Quiet,6);
             Link(P(22,y+30,33),P(4,y+34,31),17,17,Deep,5);
+            Box(33,y+26,10,9,15,18,Steel,3,-8,-12);
+            for(int k=0;k<3;k++) Box(30,y+26,-20+6*k,20,18,2,Deep,1,-8,-9);
         }
         void SupportArm(int gun,bool fingers)
         {
@@ -143,6 +167,12 @@ namespace Ac.Remix
             Link(P(x-14,y+10,z-31),P(x-8,y+45,z+1),27,27,Rubber,8);
             Link(P(x-8,y+45,z-1),P(x+2,y+46,z+30),24,25,Quiet,8);
             a.Ball(P(x-6,y+43,z+1),P(14,15,14),Quiet,10,8);
+            for(int j=0;j<4;j++) {
+                float u=z-26+j*13;
+                Box(x-17,y+17,u,23,12,9,0x4314056,3,0,0,26);
+                Box(x-20,y+22,u,14,2,3,j==3?coat:Pin,.7f,0,0,26);
+            }
+            for(int k=0;k<5;k++) Box(x-28,y-7+k*6,z-32,7,3,3,Pin,1,0,11,17);
             Link(P(x-19,y+41,z+10),P(x-13,y+42,z+26),8,12,Dark,2);
         }
         void Curl(float x,float y,float z)
@@ -153,6 +183,9 @@ namespace Ac.Remix
                 Link(p,q,17,21,Rubber,5);
                 Link(q,t,16,20,Quiet,5);
                 Link(t,t+P(4,25,2),17,16,Deep,5);
+                a.Ball(t,P(10,11,9),Quiet,9,6);
+                a.Box(t+P(9,6,1),P(6,13,12),Steel,.0025f,0,0,-9);
+                a.Box(q+P(0,-10,0),P(18,4,13),Dark,.0018f,0,0,3);
             }
         }
     }

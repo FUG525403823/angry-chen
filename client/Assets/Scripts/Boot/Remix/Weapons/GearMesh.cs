@@ -46,6 +46,7 @@ namespace Ac.Remix
             string name="C"+role+"-"+(gun+1)+"-"+skin+"-"+shape+"-"+part+"-"+suit+"-"+series;
             var mesh=Cached(name,m=>{
                 var draw=new GearMesh(m,gun,skin,suit,series>0?kit.UpgradeId(role,gun):-1);
+                if(!melee) draw.Instrument(id,part,mod);
                 if(series==1) draw.Upgrade(id,mod,part);
                 if(series==2) draw.Endurance(id,mod,part);
                 if(part==Part.Accessory) { draw.Accessory(id);return; }
@@ -198,7 +199,7 @@ namespace Ac.Remix
             Box(0,y+29,z+depth/2,27,5,depth+2,Rubber,2);
             Box(0,y+28,z-4,13,3,2,Glass);
             Box(0,y-30,z-11,22,5,3,Void,1);
-            for(int i=-1;i<2;++i) Box(i*6,y-30,z-13,3,2,1,i==1?Heat:Glass);
+            for(int i=-1;i<2;++i) Box(i*6,y-30,z-13,3,2,1,Charge(i+1,3));
             for(int s=-1;s<=1;s+=2) {
                 Box(s*35,y,z-5,3,10,2,Glass);
                 Tube(P(s*36,y-12,z+depth*.5f),P(s*43,y-12,z+depth*.5f),9,9,Deep,18);

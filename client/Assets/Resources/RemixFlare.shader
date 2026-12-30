@@ -51,9 +51,15 @@ Shader "Ac/RemixFlare"
                     // A narrow, soft-edged travelling front.
                     float d=abs(length(q)-.87);
                     alpha=1-smoothstep(.012,.12,d);
-                } else {
+                } else if(mode<4.5) {
                     float v=saturate(1-y);
                     alpha=v*v;
+                } else {
+                    float u=q.x*.5+.5;
+                    float neck=.34+.62*smoothstep(0,.26,u);
+                    float width=neck*(1-u*u)+.014;
+                    float heat=saturate(1-y/width);
+                    alpha=heat*(1.58-.72*heat)*smoothstep(0,.09,u)*(1-smoothstep(.8,1,u));
                 }
                 alpha*=i.color.a;
                 // A modest additive component keeps the halo visible at night
