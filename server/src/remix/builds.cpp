@@ -149,6 +149,7 @@ void Run::useTool(int slot) {
   p.toolLock = (p.contract == 5 ? 27 : 18) * kHz;
   if (p.relic(5)) p.toolLock = p.toolLock * 3 / 4;
   if (p.tier(Aid,0)) p.toolLock = p.toolLock*(100-kToolDiscount)/100;
+  if (p.build.tactic==Tactic::Tools) p.toolLock /= 2;
   if (p.build.has(Aid)) shelter(slot,false);
   for (auto& other : players) {
     auto& body = other.body;

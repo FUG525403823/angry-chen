@@ -267,11 +267,13 @@ namespace Ac.Remix
             hpBar.Set((float)p.Hp/p.MaxHp,Mathf.Clamp(Mathf.RoundToInt(p.MaxHp/10f),5,16));
             shieldRoot.SetActive(p.Shield>0);
             if(p.Shield>0) shields.text=p.Shield.ToString();
-            float furySecs=(p.Cards & (1u<<5))!=0?11:8;
+            float furySecs=((p.Cards & (1u<<5))!=0?11:8)+(p.Tactic==3?2:0);
             rage.Set(p.Fury>0?p.Fury/(Data.Hz*furySecs):p.Rage*.01f,p.Fury,p.Fury>0);
             int moveLock=Math.Max(p.Bound,p.DashLock);
             dash.Set(p.Bound>0?0:1-moveLock/(float)Math.Max(1,p.DashCooldown),moveLock);
             float maxTool=Data.Hz*(p.Contract==5?27:18)*((p.Relics&32)!=0?.75f:1f);
+            if(p.Tactic==2) maxTool*=.5f;
+            if(p.Primary==3 && (p.Halfway || p.Count(3)>=1)) maxTool*=1-Data.ToolDiscount*.01f;
             tool.Set(1-p.ToolLock/maxTool,p.ToolLock);
             if(gadget!=null) {
                 gadget.Set(s.GadgetUses==0?0:1-s.GadgetLock/(float)Data.GadgetCooldown,s.GadgetLock);

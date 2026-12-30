@@ -63,6 +63,7 @@ namespace Ac.Remix
         public uint Cards;
         public int Primary=-1, Secondary=-1;
         public bool Halfway;
+        public int Tactic=-1;
         public int Count(int school)
         {
             int n=0;
@@ -93,7 +94,10 @@ namespace Ac.Remix
             Loot = r.Byte()-1; Channel = r.Byte();
             Rescues = r.U16(); Revive = r.Byte(); Target = r.Byte() - 1;
             Tool = r.Byte(); ToolLock = r.U16(); LastHit = r.Byte();
-            Cards = r.U32();
+            uint loadout = r.U32();
+            Tactic=(int)(loadout>>24)-1;
+            Cards=loadout&0x00ffffffu;
+            if(Tactic>=Data.Tactics.Length) throw new InvalidDataException("Invalid tactic");
             int build=r.Byte();
             Primary=(build&7)-1; Secondary=((build>>3)&7)-1; Halfway=(build&64)!=0;
             if(Primary>3 || Secondary>3 || (Secondary>=0 && (Secondary==Primary || Primary<0)))
@@ -101,11 +105,14 @@ namespace Ac.Remix
             Mods = r.Byte(); Contract = r.Byte(); Relics = r.Byte(); LastRelic = r.Byte() - 1;
             Bonus = (int)r.U32(); Skin = r.Byte(); Title = r.Byte(); Kit = new FieldKit(r.U16());
             Choice = r.Byte() - 1; Vote = r.Byte() - 1;
-            for (int i = 0; i < 3; ++i) Offer[i] = r.Byte();
+            for (int i = 0; i < 3; ++i) {
+                Offer[i] = r.Byte();
+                if(Offer[i]>=Data.Cards.Length+Data.Tactics.Length)
+                    throw new InvalidDataException("Invalid offer");
+            }
             Speed = r.Fixed(); DashTicks = r.Byte(); DashCooldown = r.U16();
             if (!Kit.Valid || Mods >= 64 || Contract >= Data.Contracts.Length || Tool >= Data.Tools.Length ||
-                LastRelic >= Data.Relics.Length || Skin >= 6 || Title >= 6 || Gun >= 3 || MaxHp <= 0 || Choice >= 4 || Target >= 4 || Vote >= 2 ||
-                Offer[0] >= Data.Cards.Length || Offer[1] >= Data.Cards.Length || Offer[2] >= Data.Cards.Length)
+                LastRelic >= Data.Relics.Length || Skin >= 6 || Title >= 6 || Gun >= 3 || MaxHp <= 0 || Choice >= 4 || Target >= 4 || Vote >= 2)
                 throw new InvalidDataException("Invalid player");
         }
     }

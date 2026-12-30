@@ -21,7 +21,11 @@ struct Event {
   ShotPattern pattern{};
 };
 enum School { Hunt, Surge, Frost, Aid };
+// Temporary choices follow the permanent ids on the wire, never in the save mask.
+enum class Tactic { None, Assault, Regen, Tools, Ready, Fortify, Agility };
+static_assert(static_cast<int>(Tactic::Agility)==kTactics && kCards==24);
 struct Build {
+  Tactic tactic = Tactic::None;
   int primary = -1, secondary = -1;
   bool halfway = false;
   int hunt = 0, surge = 0, frost = 0, emergency = 0, echo = 0;

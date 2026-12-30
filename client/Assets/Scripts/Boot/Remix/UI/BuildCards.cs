@@ -8,6 +8,7 @@ namespace Ac.Remix
     internal sealed partial class Overlay
     {
         static readonly Icon[] schoolIcons={Icon.Crosshair,Icon.Dash,Icon.Snow,Icon.Shield};
+        static readonly Icon[] tacticIcons={Icon.Bolt,Icon.Pulse,Icon.Gear,Icon.Spark,Icon.Shield,Icon.Wings};
         static Color SchoolColor(int id) => id==0?Sun:id==1?C(0xff805f):id==2?C(0xb6b4ff):Aqua;
         static string BuildName(Player p)
         {
@@ -32,16 +33,21 @@ namespace Ac.Remix
             bool opening=s.Phase==Phase.Opening;
             int count=opening?4:3;
             Panel(page,0,0,3600,2000,Alpha(Dark,.945f));
-            Label(page,opening?"选择核心能力":"选择强化",0,-371,48,Paper,900,TextAnchor.MiddleCenter,false,2,true);
+            bool endless=s.Mode==Mode.Endless;
+            string title=opening?"选择核心能力":endless?"第 "+s.Wave+" 波   ·   选择强化":"选择强化";
+            Label(page,title,0,-371,48,Paper,1000,TextAnchor.MiddleCenter,false,2,true);
             Label(page,opening?"每局选择一次，跨地图和波次保留":BuildName(me),0,-311,23,opening?Sub:SchoolColor(me.Primary));
             countdown=Label(page,"",0,-265,20,Aqua,1150);
             for(int i=0;i<count;i++) {
                 int pick=i;
-                int id=opening?-1:me.Offer[i], school=opening?i:Data.CardSchool[id];
-                int n=me.Count(school);
-                var group=Data.Schools[school];
-                var data=opening?group:AbilityCard(me.Role,id);
-                var accent=SchoolColor(school);
+                int id=opening?-1:me.Offer[i];
+                int tactic=id-Data.Cards.Length;
+                bool temporary=tactic>=0;
+                int school=opening?i:temporary?-1:Data.CardSchool[id];
+                int n=temporary?0:me.Count(school);
+                var group=temporary?null:Data.Schools[school];
+                var data=opening?group:temporary?Data.Tactics[tactic]:AbilityCard(me.Role,id);
+                var accent=temporary?(Color)C(0x82ef92):SchoolColor(school);
                 float w=opening?350:438;
                 float x=(i-(count-1)*.5f)*(w+26);
                 var card=Rect(page,"Build "+i,x,20,w,480);
@@ -51,15 +57,15 @@ namespace Ac.Remix
                 Panel(face,3,-158,w-3,159,Alpha(accent,.19f),9,.23f);
                 Panel(face,6,-236,w,7,accent,3);
                 Mark(face,Icon.Spark,0,-152,173,Alpha(accent,.12f));
-                Mark(face,opening?schoolIcons[i]:CardMarks[id],0,-149,91,accent);
+                Mark(face,opening?schoolIcons[i]:temporary?tacticIcons[tactic]:CardMarks[id],0,-149,91,accent);
                 Mark(face,Icon.Spark,-72,-121,21,accent);
                 Mark(face,Icon.Spark,69,-177,17,Paper);
                 Panel(face,-w/2+33,-202,40,34,accent,6);
                 Digits(face,(i+1).ToString(),-w/2+33,-203,22,Dark,40);
                 bool recommended=opening && i==Data.Recommended[me.Role];
-                string tag=opening?(recommended?"角色推荐":""):school==me.Primary?"主系":school==me.Secondary?"副系":"";
+                string tag=opening?(recommended?"角色推荐":""):temporary?"单波":school==me.Primary?"主系":school==me.Secondary?"副系":"";
                 if(tag!="") Label(face,tag,w/2-61,-201,17,accent,93);
-                Label(face,group[0]+(opening?"":"   "+n+" → "+(n+1)),0,-53,19,accent,w-22);
+                Label(face,temporary?"波次战术":group[0]+(opening?"":"   "+n+" → "+(n+1)),0,-53,19,accent,w-22);
                 Label(face,opening?group[1]:data[0],0,-12,31,Paper,w-18);
                 string desc=opening?group[2]:data[1];
                 Wrap(face,desc,55,20,w-34,91,Paper);
@@ -67,6 +73,9 @@ namespace Ac.Remix
                 if(opening) {
                     Label(face,"首张同系卡",0,142,17,accent,w-26);
                     Wrap(face,group[3],187,17,w-37,62,Sub);
+                } else if(temporary) {
+                    Label(face,"仅第 "+s.Wave+" 波生效",0,143,18,accent,w-24);
+                    Wrap(face,"下波结束后重新选择\n已获得的永久强化全部保留",190,17,w-37,64,Sub);
                 } else if(school==me.Primary) {
                     int next=0;
                     for(int j=0;j<3;j++) {
@@ -76,7 +85,7 @@ namespace Ac.Remix
                         Panel(face,cx,148,95,29,n>=mark?accent:C(0x16233e),6);
                         Label(face,mark+" 张",cx,148,16,n>=mark?Dark:accent,91);
                     }
-                    Wrap(face,group[3+Math.Min(2,next)],193,17,w-32,64,Paper);
+                    Wrap(face,next==3 && endless?"主系集满 6 张后，每轮可选单波战术":group[3+Math.Min(2,next)],193,17,w-32,64,Paper);
                 } else {
                     string msg=me.Secondary>=0?(school==me.Secondary?"副系能力已激活":"副系已锁定，仍可获得卡牌效果"):
                         n+1==Data.MinorCards?"选取后激活副系":"两张同系卡激活副系";
@@ -90,10 +99,18 @@ namespace Ac.Remix
                 Label(page,me.Role==2?"宿三的弹反反击、第三段斩击和重锤中心命中也能触发猎杀本能。":
                     s.Mode>Mode.Tour && s.Mode!=Mode.Endless?"本场完成一半目标时，自动激活主系第一档强化。":"选择后可在战斗界面左下角查看能力状态。",0,373,19,Sub,1470);
             } else {
+                int owned=Career.Count((int)me.Cards);
                 string held="";
-                for(int i=0;i<Data.Cards.Length;i++) if((me.Cards&(1u<<i))!=0)
-                    held+=(held==""?"":"   /   ")+AbilityCard(me.Role,i)[0];
-                Label(page,held==""?"选择一张强化，带入下一场战斗":"已获得    "+held,0,306,20,Sub,1470);
+                if(owned>9) {
+                    for(int i=0;i<Data.Schools.Length;i++)
+                        held+=(i==0?"":"     ")+Data.Schools[i][0]+" "+me.Count(i)+"/6";
+                    held="永久强化 "+owned+"/24      "+held;
+                } else if(owned>0) {
+                    for(int i=0;i<Data.Cards.Length;i++) if((me.Cards&(1u<<i))!=0)
+                        held+=(held==""?"":"   /   ")+AbilityCard(me.Role,i)[0];
+                    held="已获得    "+held;
+                } else held=endless?"每波结算都能选一次，集齐 6 张主系卡后解锁单波战术":"选择一张强化，带入下一场战斗";
+                Label(page,held,0,306,20,Sub,1470);
                 int relic=me.LastRelic;
                 if(relic>=0) Label(page,Data.Relics[relic][0]+"   ·   "+Data.Relics[relic][1],0,361,22,Sun);
             }
@@ -110,6 +127,13 @@ namespace Ac.Remix
         void BuildHud(Player p)
         {
             tierAt=0; Array.Clear(coreFlash,0,4);
+            if(p.Tactic>=0) {
+                float x=p.Secondary>=0?-424:-556;
+                var tint=C(0x82ef92);
+                Panel(page,x,304,122,32,Alpha(Dark,.82f),7);
+                Mark(page,tacticIcons[p.Tactic],x-40,304,23,tint);
+                Label(page,Data.Tactics[p.Tactic][0],x+15,304,16,tint,83);
+            }
             for(int j=0;j<2;++j) {
                 int school=j==0?p.Primary:p.Secondary;
                 coreHud[j]=null;

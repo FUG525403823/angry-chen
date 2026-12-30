@@ -255,7 +255,9 @@ namespace Ac.Remix
                 }
             }
             Panel(page,0,197,1442,102,C(0x232d47),10);
-            int n=0,total=1+Career.Count((int)me.Cards)+Career.Count(me.Relics);
+            int cards=Career.Count((int)me.Cards);
+            bool compact=cards+Career.Count(me.Relics)>11;
+            int n=0,total=1+(compact?4:cards)+Career.Count(me.Relics);
             float itemWidth=Mathf.Min(154,1400f/total);
             void Item(string title,Icon shape,Color accent) {
                 float x=(n++-(total-1)*.5f)*itemWidth;
@@ -263,7 +265,9 @@ namespace Ac.Remix
                 Label(page,title,x,221,17,Paper,itemWidth);
             }
             Item(Data.Tools[me.Tool][0],me.Tool==0?Icon.Med:me.Tool==1?Icon.Snow:Icon.Crate,Aqua);
-            for(int i=0;i<Data.Cards.Length;++i)
+            if(compact) {
+                for(int i=0;i<4;++i) Item(Data.Schools[i][0]+" "+me.Count(i),schoolIcons[i],SchoolColor(i));
+            } else for(int i=0;i<Data.Cards.Length;++i)
                 if((me.Cards&(1u<<i))!=0) Item(Data.Cards[i][0],CardMarks[i],GroupColor(i));
             for(int i=0;i<Data.Relics.Length;++i)
                 if((me.Relics&(1<<i))!=0) Item(Data.Relics[i][0],RelicMarks[i],Sun);
@@ -340,8 +344,8 @@ namespace Ac.Remix
             if (type==Page.Cards) {
                 bool opening=s.Phase==Phase.Opening;
                 countdown.text=link.Me.Choice>=0?"已锁定   ·   等待队友 "+(s.Time>0?TimeText(s.Time):""):
-                    opening && s.Time==0?"不限时   ·   按 1–4 或点击选择":
-                    opening?"超时自动选择角色推荐   "+TimeText(s.Time):"按 1–3 或点击选择   "+TimeText(s.Time);
+                    s.Time==0?(opening?"不限时   ·   按 1–4 或点击选择":"不限时   ·   按 1–3 或点击选择"):
+                    opening?"超时自动选择角色推荐   "+TimeText(s.Time):"按 1–3 或点击选择   ·   超时自动选第一张   "+TimeText(s.Time);
                 for(int i=0;i<(opening?4:3);++i) {
                     chosen[i].gameObject.SetActive(link.Me.Choice==i);
                     if(!game.Testing && link.Me.Choice<0 && Input.GetKeyDown(KeyCode.Alpha1+i)) game.Press(Op.Pick,i);

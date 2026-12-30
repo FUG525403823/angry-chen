@@ -123,3 +123,92 @@ AC_TEST(remix_support_short_run_halfway_shields_heals_and_emergency_lockout) {
   p.body.immune=0;r.wound(0,20,{});
   AC_CHECK(!p.body.shield && r.players[1].body.shield==40);
 }
+
+AC_TEST(remix_endless_300_drafts_per_role_without_dead_choices_or_save_bits) {
+  for(int role=0;role<4;++role) {
+    auto r=start(role,role);r.mode=Mode::Endless;
+    auto& p=r.players[0];
+    int tactics=0;
+    for(int wave=1;wave<=300;++wave) {
+      AC_CHECK(r.phase==Phase::Fight && r.wave==wave);
+      const auto previous=r.epoch;
+      r.complete();
+      AC_CHECK(r.phase==Phase::Draft && !r.timer && r.wave==wave+1);
+      if(wave==7) for(int tick=0;tick<20*kHz;tick++) r.step();
+      AC_CHECK(r.phase==Phase::Draft);
+      const auto hand=p.offer;
+      for(int j=0;j<3;++j) {
+        const int id=hand[j];
+        AC_CHECK(id>=0 && id<kCards+kTactics);
+        AC_CHECK(id!=hand[(j+1)%3]);
+        if(id<kCards) AC_CHECK(!p.card(id));
+        else {
+          AC_CHECK(static_cast<Tactic>(id-kCards+1)!=p.build.tactic);
+          tactics|=1<<(id-kCards);
+        }
+      }
+      if(wave<=6) AC_CHECK(kCardSchool[hand[0]]==role);
+      if(wave==7) AC_CHECK(hand[0]<kCards && hand[1]<kCards && hand[2]>=kCards);
+      if(wave>kCards) AC_CHECK(hand[0]>=kCards && hand[1]>=kCards && hand[2]>=kCards);
+      r.action(0,{1,0,previous,Op::Pick,1});
+      r.action(0,{2,0,r.epoch,Op::Pick,3});
+      AC_CHECK(p.choice==-1 && p.offer==hand);
+      const int pick=wave<=kCards?0:wave%3;
+      r.action(0,{3,0,r.epoch,Op::Pick,pick});
+      r.action(0,{4,0,r.epoch,Op::Pick,(pick+1)%3});
+      const auto before=p.cards;
+      r.step();
+      AC_CHECK(r.phase==Phase::Loading && r.stage==wave && p.choice==-1);
+      if(wave<=kCards) AC_CHECK(p.cards==(before|(1u<<hand[pick])));
+      else {
+        AC_CHECK(p.cards==0xffffff && p.build.tactic==static_cast<Tactic>(hand[pick]-kCards+1));
+      }
+      p.loaded=true;r.step();
+    }
+    AC_CHECK(tactics==(1<<kTactics)-1);
+    r.begin();
+    AC_CHECK(r.wave==1 && !p.cards && p.build.tactic==Tactic::None);
+  }
+}
+
+AC_TEST(remix_endless_tactics_last_one_wave_and_online_timeout_picks_individually) {
+  auto r=start(Hunt);auto& p=r.players[0];auto& f=p.body;
+  r.apply(0,kCards); AC_CHECK(p.build.tactic==Tactic::None);
+  r.mode=Mode::Endless;
+  r.apply(0,kCards);r.load();r.fight();f.at={};
+  r.spawn(Breed::Tank,{0,4});
+  auto& target=r.herd.front();target.hp=2000;
+  attack(r);const int boosted=2000-target.hp;
+  p.build.tactic=Tactic::None;target.hp=2000;
+  attack(r);AC_CHECK(boosted>2000-target.hp && target.hp<2000);
+  r.apply(0,kCards+1);r.load();r.fight();
+  AC_CHECK(f.shield==18);
+  r.elapsed=5*kHz;r.playerStep(0);AC_CHECK(f.shield==36);
+  r.apply(0,kCards+2);p.toolLock=500;r.load();r.fight();
+  AC_CHECK(!p.toolLock);r.useTool(0);AC_CHECK(p.toolLock==9*kHz);
+  r.apply(0,kCards+3);r.load();r.fight();
+  AC_CHECK(f.rage==100);r.action(0,{1,0,r.epoch,Op::Rage});
+  AC_CHECK(f.fury==f.tune.rageTicks+2*kHz);
+  r.apply(0,kCards+4);r.load();r.fight();
+  f.immune=f.shield=0;r.wound(0,20,{});AC_CHECK(f.hp==f.maxHp-15);
+  r.apply(0,kCards+5);r.load();r.fight();
+  f.hp=f.maxHp-10;r.action(0,{1,0,r.epoch,Op::Dash});
+  AC_CHECK(f.hp==f.maxHp-4 && f.dashLock==kDashCooldown*3/5);
+  r.apply(0,0);AC_CHECK(p.build.tactic==Tactic::None);
+  r.apply(0,kCards+kTactics);AC_CHECK(p.build.tactic==Tactic::None);
+  r.returnToLobby();r.local=false;
+  for(int j=1;j<4;++j) r.add("other");
+  r.begin();r.wave=25;
+  for(auto& m:r.players) { m.cards=0xffffff;m.build.primary=Hunt; }
+  r.complete();AC_CHECK(r.timer==18*kHz);
+  r.action(0,{1,0,r.epoch,Op::Pick,2});
+  for(int t=0;t<18*kHz;t++) {
+    for(int j=0;j<3;j++) r.players[j].heard=r.now;
+    r.step();
+  }
+  AC_CHECK(r.phase==Phase::Loading && !r.players[3].online);
+  for(int j=0;j<4;++j) {
+    const auto& m=r.players[j];
+    AC_CHECK(m.build.tactic==static_cast<Tactic>(m.offer[j?0:2]-kCards+1));
+  }
+}

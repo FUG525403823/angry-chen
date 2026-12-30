@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x231e5efau;
+    public const uint Content = 0x0a8b29a9u;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -419,6 +419,14 @@ internal static class Data {
         new[] { "战地补给", "工具为附近队友补弹，宿三获 12 盾", "援护工程" },
         new[] { "疾风怒号", "闪避获得 10 怒气", "破阵冲锋" },
         new[] { "防爆背心", "受到的伤害降低 20%", "援护工程" },
+    };
+    public static readonly string[][] Tactics = {
+        new[] { "破军", "武器伤害提高 22%，包括近战和对护盾的攻击。" },
+        new[] { "回流", "开场获得 18 点护盾，之后每 5 秒再获得 18 点。" },
+        new[] { "整备", "立即重置工具冷却，本波使用工具的冷却时间减半。" },
+        new[] { "蓄势", "开场充满角色技能能量，本波每次技能额外持续 2 秒。" },
+        new[] { "铁壁", "护盾和生命受到的伤害降低 25%，可与防爆背心叠加。" },
+        new[] { "轻身", "闪避冷却缩短 40%，每次闪避回复 6 点生命。" },
     };
     public static readonly string[][] Mods = {
         new[] { "重弹", "伤害 +35% · 射速降低" },

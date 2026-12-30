@@ -297,7 +297,7 @@ d.maps.forEach((m, i) => {
 cpp = cpp.replace('#MAP_HEADER#','').replace('#include <array>', '#include "remix/geometry.hpp"\n#include <array>');
 cpp += 'inline constexpr std::array<MapInfo, '+d.maps.length+'> kMaps{{\n'+maps+'}};\n';
 cs += '    };\n';
-const sizes = {cards:24, mods:27, relics:6, contracts:7, tools:3, elites:6};
+const sizes = {cards:24, tactics:6, mods:27, relics:6, contracts:7, tools:3, elites:6};
 assert.equal(d.maps.length, 6);
 const themes = new Map();
 for (const c of d.cards) themes.set(c[2], (themes.get(c[2]) || 0) + 1);

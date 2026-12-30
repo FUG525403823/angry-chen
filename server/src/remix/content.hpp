@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0x231e5efau;
+inline constexpr std::uint32_t kContent = 0x0a8b29a9u;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -423,6 +423,7 @@ inline constexpr std::array<MapInfo, 6> kMaps{{
   {3, 48, kBoxes5, kSolid5, {{{0, -33}, {-3, -17}, {0, 0}, {3, 17}, {0, 34}}}, {{{0, 0}, {-27, -20}, {31, -14}, {-30, 30}, {24, 26}}}, {{{-23, 20}, {22, -22}}}, {0, -33}, {0, 26}, kZones5, kFields5},
 }};
 inline constexpr int kCards = 24;
+inline constexpr int kTactics = 6;
 inline constexpr int kMods = 27;
 inline constexpr int kRelics = 6;
 inline constexpr int kContracts = 7;

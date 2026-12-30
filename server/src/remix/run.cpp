@@ -189,6 +189,9 @@ void Run::load() {
     f.aimed = false;
     f.air = 0; f.height = 0;
     f.immune = 2 * kHz;
+    if (p.build.tactic==Tactic::Ready) f.rage=100;
+    if (p.build.tactic==Tactic::Tools) p.toolLock=0;
+    if (p.build.tactic==Tactic::Regen) f.shield=std::min(100,f.shield+18);
     for (int g = 0; g < 3; ++g) {
       f.ammo[g] = f.tune.capacity[g];
       f.reserve[g] = f.baseReserve(g);
@@ -256,10 +259,9 @@ void Run::complete() {
   if (mode == Mode::Endless) {
     score += 500 * team;
     ++wave;
-    if (stage >= 5) { load(); return; }
   }
   if (mode != Mode::Endless && stage == lastStage()) { finish(Result::Victory); return; }
-  change(Phase::Draft, 18 * kHz);
+  change(Phase::Draft, local && mode==Mode::Endless ? 0 : 18*kHz);
   for (auto& p : players) if (p.present) offer(p);
 }
 void Run::finish(Result why) {
@@ -269,7 +271,12 @@ void Run::finish(Result why) {
 }
 void Run::apply(int slot, int card) {
   auto& p = players[slot];
-  if (card < 0 || card >= kCards || (p.cards & (1u << card))) return;
+  if (mode==Mode::Endless && card>=kCards && card<kCards+kTactics) {
+    p.build.tactic=static_cast<Tactic>(card-kCards+1);
+    return;
+  }
+  if (card < 0 || card >= kCards || p.card(card)) return;
+  p.build.tactic=Tactic::None;
   p.cards |= 1u << card;
   const int school=kCardSchool[card];
   if(p.build.primary>=0 && school!=p.build.primary && p.build.secondary<0 && p.count(school)>=kMinorCards)
@@ -348,13 +355,20 @@ void Run::action(int slot, const Action& a) {
     useGadget(slot);
   } else if (f.press(a)) {
     if (a.op == Op::Dash) {
+      if (p.build.tactic==Tactic::Agility) {
+        f.dashLock=f.dashLock*3/5;
+        f.hp=std::min(f.maxHp,f.hp+6);
+      }
       if (p.build.has(Surge)) p.build.surge=kSurgeTicks;
       if (p.tier(Surge,0)) f.shield=std::min(100,f.shield+kSurgeShield);
       if (p.card(22)) f.rage = std::min(100, f.rage + 10);
       if (map == 5) { f.air = 48; f.force = f.force + f.dashDir * (layout().special(f.at)?8.3f:3.8f); }
       event(Fx::Dodge, slot, f.at, f.dashDir);
     }
-    if (a.op == Op::Rage) event(Fx::Roar, slot, f.at);
+    if (a.op == Op::Rage) {
+      if (p.build.tactic==Tactic::Ready) f.fury+=2*kHz;
+      event(Fx::Roar, slot, f.at);
+    }
   }
 }
 void Run::wound(int slot, int damage, Vec source, Vec impulse) {
@@ -363,6 +377,7 @@ void Run::wound(int slot, int damage, Vec source, Vec impulse) {
   if (!p.online || f.hp <= 0 || f.immune > 0) return;
   damage = static_cast<int>(std::lround(static_cast<float>(damage) * kDifficulties[difficulty].damage));
   if (p.card(23)) damage = (damage * 4 + 2) / 5;
+  if (p.build.tactic==Tactic::Fortify) damage=(damage*3+2)/4;
   const int absorbed = std::min(damage, f.shield);
   f.shield -= absorbed;
   f.hp = std::max(0, f.hp - (damage - absorbed));
@@ -406,6 +421,8 @@ void Run::playerStep(int slot) {
   if (p.pingLock) --p.pingLock;
   if (p.lastHit) --p.lastHit;
   auto& f = p.body;
+  if (p.build.tactic==Tactic::Regen && f.hp>0 && elapsed>0 && elapsed%(5*kHz)==0)
+    f.shield=std::min(100,f.shield+18);
   if (!f.stagger && frozen(f.at)) {
     f.force = f.force * .98f + p.input.controls.direction() * .62f;
   }
@@ -436,6 +453,7 @@ void Run::playerStep(int slot) {
     f.at=field.move(f.at,separation,kPlayerRadius);
   }
   f.followup=p.build.hunt ? 1.f+static_cast<float>(p.tier(Hunt,2)?kHuntMasterPercent:kHuntPercent)/100.f : 1.f;
+  if (p.build.tactic==Tactic::Assault) f.followup*=1.22f;
   f.armorPower=p.tier(Hunt,2) ? 1.f+static_cast<float>(kShatterPercent)/100.f : 1.f;
   auto shot = f.step(now, controls, field, herd, frozen(f.at) ? kIceSpeed : 1.f);
   f.followup=f.armorPower=1.f;
@@ -544,7 +562,8 @@ void Run::step() {
       break;
     }
     case Phase::Draft:
-      for (const auto& p : players) if (p.present && p.choice < 0 && timer) return;
+      for (const auto& p : players)
+        if (p.present && p.choice < 0 && (timer || (local && mode==Mode::Endless))) return;
       for (int i = 0; i < 4; ++i) {
         auto& p = players[i];
         if (p.present) apply(i, p.offer[std::max(0, p.choice)]);

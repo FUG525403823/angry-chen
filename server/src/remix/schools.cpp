@@ -18,14 +18,37 @@ void Run::offer(Member& p) {
     return p.count(school)+(school==p.build.secondary?10:0);
   };
   std::stable_sort(others.begin(),others.end(),[&](int a,int b){return priority(a)>priority(b);});
-  // There are at most five drafts and six unique cards per school.
-  for(int j=0;j<3;++j) {
-    const int school=j?others[j-1]:main;
-    std::array<int,6> pool{};
-    int used=0;
-    for(int card=0;card<kCards;card++) if(kCardSchool[card]==school && !p.card(card))
-      pool[used++]=card;
-    if(used) p.offer[j]=pool[random(used)];
+  // Deal one per school in priority order. Retry only with unused cards
+  // (a late run might have three cards left, all from one school).
+  int used=0;
+  const int limit=mode==Mode::Endless && p.count(main)==6 ? 2 : 3;
+  const std::array order{main,others[0],others[1],others[2]};
+  while(used<limit) {
+    const int before=used;
+    for(int school:order) {
+      std::array<int,6> pool{};
+      int nleft=0;
+      for(int id=0;id<kCards;++id) {
+        if(kCardSchool[id]!=school || p.card(id)) continue;
+        if(std::find(p.offer.begin(),p.offer.begin()+used,id)==p.offer.begin()+used)
+          pool[nleft++]=id;
+      }
+      if(nleft) p.offer[used++]=pool[random(nleft)];
+      if(used==limit) break;
+    }
+    if(before==used) break;
+  }
+  if(used==3) return;
+  // A full primary opens a flex slot. At 24 cards, deal only tactics.
+  // Omit last wave's tactic so even the longest run offers a fresh choice.
+  std::array<int,kTactics> pool{};
+  int left=0;
+  for(int id=0;id<kTactics;++id)
+    if(static_cast<Tactic>(id+1)!=p.build.tactic) pool[left++]=kCards+id;
+  while(used<3) {
+    const int pick=random(left);
+    p.offer[used++]=pool[pick];
+    pool[pick]=pool[--left];
   }
 }
 
