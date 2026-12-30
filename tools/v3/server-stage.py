@@ -1,4 +1,5 @@
 """Build the committed server on mygo in isolation. Does not restart a service."""
+import argparse
 import hashlib
 from pathlib import Path
 import re
@@ -10,6 +11,10 @@ SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', 'mygo']
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--tmpfs', action='store_true',
+                        help='Use an executable /dev/shm for temporary build files on low-disk hosts')
+    opts = parser.parse_args()
     head = subprocess.check_output(['git', 'rev-parse', '--verify', 'HEAD'], text=True, cwd=ROOT).strip()
     if not re.fullmatch('[0-9a-f]{40}', head):
         raise ValueError('Invalid source revision')
@@ -19,7 +24,7 @@ def main():
         subprocess.run(['git', 'archive', '--format=tar.gz', '-o', str(archive), head, 'server',
                         'docs/evidence/fixtures', 'deploy/online'], cwd=ROOT, check=True)
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-        prefix = '/var/tmp/angry-chen-' + head[:12] + '.'
+        prefix = ('/dev/shm/' if opts.tmpfs else '/var/tmp/') + 'angry-chen-' + head[:12] + '.'
         path = subprocess.check_output([*SSH, 'mktemp', '-d', prefix + 'XXXXXXXX'], text=True).strip()
         if not re.fullmatch(re.escape(prefix) + '[a-zA-Z0-9]{8}', path):
             raise RuntimeError('Unexpected staging directory')

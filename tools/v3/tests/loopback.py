@@ -13,7 +13,7 @@ from gateway import Gateway, tls_context
 from identity import issue
 
 
-def run(player, output, party_args):
+def run(player, output, party_args, duel=False):
     player = player.resolve(strict=True)
     version = json.loads((player / 'version.json').read_text(encoding='utf-8-sig'))
     output = output.resolve()
@@ -41,7 +41,7 @@ def run(player, output, party_args):
             relay = Gateway(context, 0, ('127.0.0.1', int(hello[1])), '127.0.0.1')
             port = relay.public.getsockname()[1]
             (copy / 'online.cfg').write_text(f'127.0.0.1:{port}\n{fingerprint}\n', encoding='ascii')
-            script = Path(__file__).with_name('party.ps1')
+            script = Path(__file__).with_name('duel-player.ps1' if duel else 'party.ps1')
             print('TLS loopback, content', hello[2], flush=True)
             with subprocess.Popen(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
                                    str(script), '-Player', str(copy), '-Output', str(output), '-Online',
@@ -67,12 +67,21 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('player', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--players', type=int, choices=(2, 3, 4), default=2)
+    parser.add_argument('--players', type=int, choices=(2, 3, 4, 6, 8), default=2)
     parser.add_argument('--waves', type=int, choices=range(1, 11), default=1)
     parser.add_argument('--map', type=int, choices=range(6), default=0)
     parser.add_argument('--circuit', action='store_true')
     parser.add_argument('--shop', action='store_true')
+    parser.add_argument('--duel', action='store_true')
     opt = parser.parse_args()
-    run(opt.player, opt.output, ['-MixedRoles', '-Players', str(opt.players), '-Mode', 'Endless',
-                                 '-Map', str(opt.map), '-Waves', str(opt.waves)] +
-        (['-Circuit'] if opt.circuit else []) + (['-Shop'] if opt.shop else []))
+    if opt.duel:
+        if opt.players % 2 or opt.map > 1 or opt.circuit or opt.shop or opt.waves != 1:
+            parser.error('Use --players 2, 4, 6 or 8 and --map 0 or 1 for a duel')
+        run(opt.player, opt.output, ['-Players', str(opt.players), '-Map', str(opt.map),
+                                    '-Reconnect', '-Images'], duel=True)
+    else:
+        if opt.players > 4:
+            parser.error('Cooperative rooms have up to four players')
+        run(opt.player, opt.output, ['-MixedRoles', '-Players', str(opt.players), '-Mode', 'Endless',
+                                    '-Map', str(opt.map), '-Waves', str(opt.waves)] +
+            (['-Circuit'] if opt.circuit else []) + (['-Shop'] if opt.shop else []))

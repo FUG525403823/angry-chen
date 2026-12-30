@@ -33,13 +33,20 @@ namespace Ac.Remix
         long perfStart,perfLast;
         void SetupDuelProof()
         {
-            if(!int.TryParse(Arg("-proofParty"),out int port) || port<1 || port>65535) {
-                DuelFail("loopback port required");return;
+            if(Arg("-proofOnline")=="1") {
+                if(!Online || onlineServer==null || Arg("-acserver")!=null) {
+                    DuelFail("public server configuration required");return;
+                }
+            } else {
+                if(!int.TryParse(Arg("-proofParty"),out int port) || port<1 || port>65535) {
+                    DuelFail("loopback port required");return;
+                }
+                string endpoint="127.0.0.1:"+port;
+                if(Arg("-acserver")!=null && (Online || Address!=endpoint)) {DuelFail("direct endpoint");return;}
+                Online=false;Address=endpoint;
             }
             duelProof=true;
-            string endpoint="127.0.0.1:"+port;
-            if(Arg("-acserver")!=null && (Online || Address!=endpoint)) {DuelFail("direct endpoint");return;}
-            Online=false;Address=endpoint;
+            Debug.Log("[duel] online server="+Online);
             int.TryParse(Arg("-proofRoom"),out partyRoom);
             int.TryParse(Arg("-proofSeat"),out requestSeat);
             int.TryParse(Arg("-proofSize"),out partySize);

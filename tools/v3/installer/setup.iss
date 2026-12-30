@@ -42,12 +42,12 @@ Name: "zhcn"; MessagesFile: "zh-cn.isl"
 
 [Messages]
 WelcomeLabel1=[name]
-WelcomeLabel2=单人开战  /  2–4 人联机%n%n安装后就能玩。和朋友组队时，点「联机组队」，用四位房码加入。%n%n初始音量为 1％，可在设置中调节。
+WelcomeLabel2=单人开战  /  2–4 人合作  /  2–8 人对战%n%n一起打羊选「联机组队」，红蓝切磋选「多人对战」。输入四位房码加入好友。%n%n初始音量为 1％，可在设置中调节。
 SelectDirDesc=把游戏装在哪里？
 SelectDirLabel3=游戏和联机图解会一起安装到下方的文件夹。
 InstallingLabel=正在安装游戏，请稍候。
 FinishedHeadingLabel=安装完成
-FinishedLabel=双击桌面或安装文件夹里的「[name]」即可启动游戏。%n%n房主建房后点「关卡与难度」，队友输入房码加入。确认选关后，每个人点「准备出发」。
+FinishedLabel=双击桌面或安装文件夹里的「[name]」即可启动游戏。%n%n和好友选择同一模式，一人建房，其他人用四位房码加入。对战时红蓝人数相等，所有人准备后开战。
 FinishedLabelNoIcons=打开安装文件夹里的「游戏文件」，双击「[name].exe」即可启动游戏。
 
 [Files]

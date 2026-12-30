@@ -9,9 +9,11 @@ param(
     [switch]$Loss,
     [switch]$Traversal,
     [switch]$Images,
+    [switch]$Online,
     [switch]$Reconnect
 )
 $ErrorActionPreference='Stop'
+if($Online -and ($Timing -or $Loss -or $Traversal -or $Draw)){throw 'Online tests run regular matches only'}
 if($Loss -and $Timing){throw 'Apply loss to a match with all Windows players'}
 if($Draw -and ($Timing -or $Traversal)){throw 'Draw requires a normal two-round test'}
 if($Traversal -and ($Players -ne 2 -or $Reconnect -or $Timing)){throw 'Traversal requires two clients'}
@@ -39,11 +41,16 @@ function Wait-DuelFile([string]$File,[Diagnostics.Process]$Owner) {
 . (Join-Path $PSScriptRoot 'display.ps1')
 $screen=Enter-RemixScreenTest
 try {
-    $greeting=Join-Path $root 'server.log'
-    $service=Start-Process -FilePath $server -ArgumentList '--v3 --loopback --udp-port=0' -WindowStyle Hidden -PassThru -WorkingDirectory $folder -RedirectStandardOutput $greeting
-    $hello=Wait-DuelFile $greeting $service
-    if($hello -notmatch '^AC4 (\d+) [0-9a-f]{8}$'){throw "Bad greeting $hello"}
-    $port=$Matches[1]
+    $port=0
+    if($Online) {
+        if(!(Test-Path -LiteralPath "$folder/online.cfg" -PathType Leaf)){throw 'Missing public server configuration'}
+    } else {
+        $greeting=Join-Path $root 'server.log'
+        $service=Start-Process -FilePath $server -ArgumentList '--v3 --loopback --udp-port=0' -WindowStyle Hidden -PassThru -WorkingDirectory $folder -RedirectStandardOutput $greeting
+        $hello=Wait-DuelFile $greeting $service
+        if($hello -notmatch '^AC4 (\d+) [0-9a-f]{8}$'){throw "Bad greeting $hello"}
+        $port=$Matches[1]
+    }
     if($Loss) {
         if(!('Ac.Tests.DuelLinks' -as [type])) {Add-Type -Path (Join-Path $PSScriptRoot 'DuelLink.cs')}
         $links=[Ac.Tests.DuelLinks]::new($port,$Players)
@@ -57,8 +64,10 @@ try {
         $height=[int]($width*9/16)
         $options=@('-screen-fullscreen','0','-screen-width',$width,'-screen-height',$height,
             '-force-d3d11','-logFile',('"'+$path+'\player.log"'),'-remixProof',('"'+$path+'"'),
-            '-acserver',"127.0.0.1:$connect",'-proofParty',$connect,'-proofRoom',$code,'-proofSeat',$i,'-proofMap',$Map,
+            '-proofRoom',$code,'-proofSeat',$i,'-proofMap',$Map,
             '-proofSize',$Players,'-proofMute',1,'-proofDuel',1)
+        if($Online){$options+=@('-proofOnline',1)}
+        else{$options+=@('-acserver',"127.0.0.1:$connect",'-proofParty',$connect)}
         if($Images -and $i -eq 0){$options+=@('-proofImages',1)}
         if($Traversal){$options+=@('-proofTravel',1)}
         if($Draw){$options+=@('-proofDraw',1)}
@@ -81,7 +90,7 @@ try {
     $until=[datetime]::UtcNow.AddSeconds($(if($Timing){145}else{750}))
     do {
         if($links){$links.Check()}
-        if($service.HasExited -or [datetime]::UtcNow -gt $until){throw 'Duel timeout or server stopped'}
+        if(($service -and $service.HasExited) -or [datetime]::UtcNow -gt $until){throw 'Duel timeout or server stopped'}
         if($load -and $load.HasExited -and $load.ExitCode -ne 0){throw "Load clients failed. See $root"}
         $left=0
         foreach($p in $processes) {
@@ -94,6 +103,7 @@ try {
     $first=$null
     for($i=0;$i -lt $renders;$i++) {
         $lines=Get-Content -LiteralPath "$root/seat-$i/player.log" -Encoding UTF8
+        if(!($lines -match "\[duel\] online server=$($Online.IsPresent)")){throw "Unexpected transport for seat $i"}
         if(!($lines -match '\[duel\] PASS') -or $lines -match 'Exception:|Shader error|Failed to create|IndexOutOfRange'){throw "Bad player log $i"}
         if($Traversal){$lines|Where-Object {$_ -match '\[motion\]|PASS traversal'};continue}
         if($Timing){Get-Content "$root/seat-$i/timing.txt";continue}
@@ -104,7 +114,7 @@ try {
         elseif($first -ne ($scores -join ' / ')){throw "Scoreboard mismatch $i"}
     }
     if($links){Write-Output $links.Report()}
-    Write-Output "PVP PLAYER PASS clients=$renders seats=$Players map=$Map $first"
+    Write-Output "PVP PLAYER PASS clients=$renders seats=$Players map=$Map $first online=$($Online.IsPresent)"
 } finally {
     if($links){$links.Dispose()}
     foreach($p in $processes+@($load,$service)) {

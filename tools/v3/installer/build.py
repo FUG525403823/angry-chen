@@ -69,11 +69,14 @@ def paint(home, out):
     mini.resize((165, 165), LANCZOS).save(out / 'small.bmp')
 
 
-def guide(home, frames, path):
+def guide(home, frames, duel, path):
     log = (frames / 'player.log').read_text(encoding='utf-8-sig')
     require('[proof] online server=True' in log and '[proof] party=True' in log,
             'Use a completed online party run for the public guide')
-    im = Image.new('RGB', (1200, 1510), NAVY)
+    duel_log = (duel / 'player.log').read_text(encoding='utf-8-sig')
+    require('[duel] online server=True' in duel_log and '[duel] PASS played=2' in duel_log,
+            'Use a completed online duel for the public guide')
+    im = Image.new('RGB', (1200, 1878), NAVY)
     d = ImageDraw.Draw(im)
     fonts = Path(os.environ['WINDIR']) / 'Fonts'
 
@@ -91,14 +94,15 @@ def guide(home, frames, path):
     d.polygon([(647, 0), (750, 0), (681, 309), (646, 309)], fill=NAVY)
     d.polygon([(749, 0), (763, 0), (694, 309), (680, 309)], fill=YELLOW)
     write(54, 48, GAME, 58, YELLOW)
-    write(54, 143, '联机组队  /  2–4 人', 40)
-    write(54, 226, '四位房码，一起开战', 29, SUB, False)
+    write(54, 143, '2–4 人合作   /   2–8 人对战', 39)
+    write(54, 226, '选择相同的模式，用四位房码加入', 29, SUB, False)
     network = Image.open(frames / 'network.png').convert('RGB')
     lobby = Image.open(frames / 'lobby.png').convert('RGB')
     cards = [
-        ('01', '房主建房', '打开「联机组队」，填写昵称', '点「创建房间」，复制房码', '把四位数字发给队友'),
-        ('02', '队友加入', '收到房主发来的四位房码', '在「联机组队」里填昵称', '粘贴四位数字，点「加入房间」'),
-        ('03', '选关与准备', '房主点「关卡与难度」', '确认选关后，全队核对设置', '每个人点「准备出发」'),
+        ('01', '房主建房', '选「联机组队」或「多人对战」', '填写昵称，点「创建房间」', '复制四位房码发给好友'),
+        ('02', '好友加入', '和房主选择同一入口', '填写昵称，粘贴四位房码', '点「加入房间」'),
+        ('03', '联机组队', '房主点「关卡与难度」', '确认选关后，全队核对设置', '每个人点「准备出发」'),
+        ('04', '多人对战', '房主选地图，成员选队和职业', '红蓝人数相等，每队同职业最多 2 人', '每个人点「准备开战」'),
     ]
     for i, (n, heading, a, b, c) in enumerate(cards):
         y = 337 + 329 * i
@@ -116,11 +120,15 @@ def guide(home, frames, path):
             d.rounded_rectangle((x, y + 225, x + 201, y + 281), 10, outline=color, width=3)
             if i == 1:
                 d.rounded_rectangle((749, y + 136, 1050, y + 180), 8, outline=color, width=3)
+        elif i == 3:
+            room = Image.open(duel / 'room.png').convert('RGB')
+            panel(room, (0, 0, 1, 1), (595, y + 10), (505, 284))
         else:
             panel(lobby, (.045, .056, .395, .197), (556, y + 20), (586, 126))
             panel(lobby, (.065, .657, .380, .785), (556, y + 155), (586, 129))
-    write(60, 1362, '全员点「再来一局」直接重开，想换关就一起选「返回房间」。', 28, CREAM)
-    write(60, 1431, '房主离开后还能继续    /    短暂断网会自动重连    /    初始音量 1%', 24, SUB, False)
+    write(60, 1680, '全员选「再来一局」直接重开，想换地图就选「返回房间」。', 28, CREAM)
+    write(60, 1744, '空格跳跃     左 Ctrl 下蹲     C 闪避     F 职业技能     鼠标中键标点     Tab 对战计分板', 24, MINT)
+    write(60, 1804, '房主离开后还能继续    /    断线后保留席位 30 秒    /    初始音量 1%', 24, SUB, False)
     im.save(path)
 
 
@@ -163,7 +171,7 @@ def main():
     shutil.copyfile(help_file, docs / help_file.name)
     home = Image.open(opt.screens / 'menus' / 'home.png').convert('RGB')
     paint(home, out)
-    guide(home, opt.screens / 'duo' / 'seat-0', docs / GUIDE)
+    guide(home, opt.screens / 'duo' / 'seat-0', opt.screens / 'duel' / 'seat-0', docs / GUIDE)
 
     index = player / 'managed-files.txt'
     managed = [p.relative_to(out).as_posix() for base in (player, docs)

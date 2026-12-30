@@ -55,21 +55,21 @@ node tools/v3/release.mjs quick $release $installed
 
 第一条命令通过临时测试密钥验证签名、篡改、目录穿越、损坏及回滚，CI 无需访问发布密钥。最后一条命令用真正的发行签名和安装包，在全新隔离目录先模拟启动失败，再执行成功升级并启动 Windows 播放器。验收会暂存并恢复 Windows 显示首选项。
 
-## 3.7.0 正式构建与验收
+## 4.0.0 正式构建与验收
 
 请使用有签名身份的构建机，保留原账户及密钥。以下示例沿用[构建环境](../../README.md#从源码构建)，另需 Pillow、Python cryptography 和 Inno Setup 6.7。将 `$previous` 指向上次打包后保留的目录，里面有 installed.json 和对应的「游戏文件」「游戏说明」。也可以按 installed.json 从仍在使用的正式版复制这些文件。`$priorSigned` 放上一版的签名清单和同名英文安装包。输出目录每次换新。
 
 ```powershell
-$name = 'release370b'
+$name = 'release400'
 $package = "build/v3/packages/$name"
-$checks = "E:/dev/angry-chen/3.7.0/checks370b"
+$checks = "E:/dev/angry-chen/4.0.0/checks400"
 $installerBuild = "build/v3/installer/$name"
-$acceptance = 'E:/dev/angry-chen/3.7.0/release370b'
+$acceptance = 'E:/dev/angry-chen/4.0.0/release400'
 $release = "$acceptance/signed"
 $compiler = 'build/v3/installer-tools/inno673/tools/ISCC.exe'
-$previous = 'E:/dev/angry-chen/3.7.0/previous'
-$priorSigned = 'E:/dev/angry-chen/3.7.0/signed360'
-$releaseNotes = 'docs/v3/release-3.7.0.md'
+$previous = 'E:/dev/angry-chen/4.0.0/previous'
+$priorSigned = 'E:/dev/angry-chen/4.0.0/signed370'
+$releaseNotes = 'docs/v3/release-4.0.0.md'
 
 ./tools/v3/build.ps1 -Run $name -Release
 ./tools/v3/tests/player.ps1 -Player "$package/player" -Output "$checks/menus" -Case Menus -Silent
@@ -80,6 +80,7 @@ foreach ($role in 0..3) {
 }
 ./tools/v3/tests/player.ps1 -Player "$package/player" -Output "$checks/tactic" -Case Endless -Role 1 -Map 0 -Difficulty 0 -Waves 7 -PreferTactic -Silent
 python -X utf8 -B tools/v3/tests/loopback.py "$package/player" "$checks/duo" --players 2 --map 5 --shop
+python -X utf8 -B tools/v3/tests/loopback.py "$package/player" "$checks/duel" --duel --players 8 --map 0
 python -X utf8 -B tools/v3/installer/build.py --package $package --screens $checks --compiler $compiler --output $installerBuild
 ./tools/v3/installer/accept.ps1 -Build $installerBuild -Output $acceptance -Previous $previous
 ./tools/v3/updater/sign.ps1 -Build $installerBuild -Notes $releaseNotes -Output $release
@@ -92,7 +93,7 @@ node tools/v3/release.mjs check $release
 
 ## 公开发布
 
-先确认远端 main 指向该提交，CI 成功，且已完成[公网联测](online.md#现有服务升级)。3.7.0 使用协议 4，内容标识已变为 `90509500`，需在空闲时切换联机服务并复测。执行 `node tools/v3/release.mjs stage $release`。它校验发布公钥、标签版本、提交、说明和安装程序摘要，原子推送源码标签与一个只含两份资产的临时无父提交。暂存使用 Git 原始字节，主分支与工作区索引不包含二进制文件。记录输出的 transport 提交号。
+先确认远端 main 指向该提交，CI 成功，且已完成[公网联测](online.md#现有服务升级)。4.0.0 使用协议 4，内容标识已变为 `559d76e3`，需在空闲时切换联机服务并复测。执行 `node tools/v3/release.mjs stage $release`。它校验发布公钥、标签版本、提交、说明和安装程序摘要，原子推送源码标签与一个只含两份资产的临时无父提交。暂存使用 Git 原始字节，主分支与工作区索引不包含二进制文件。记录输出的 transport 提交号。
 
 [发布工作流](../../.github/workflows/release.yml)只从源码标签运行。它确认标签和 main 的提交及对应 CI，再次验签，创建 GitHub 草稿，逐个上传、下载并逐字节比较，最后公开为最新正式版。发布密钥始终留在 Windows 构建机。若连接中断，检查相同标签的草稿后重跑任务。脚本只接管同版本、同说明且名称一致的草稿，会忽略已上传且回读正确的附件，拒绝修改已发布版本。
 
@@ -117,7 +118,7 @@ node tools/v3/release.mjs quick $release $installed
 确认正式附件可用后，使用先前记录的 `$transport` 确认临时分支仍是同一提交，再清理临时引用。源码标签和 Releases 附件保留。
 
 ```powershell
-$ref = 'refs/heads/release-assets/v3.7.0'
+$ref = 'refs/heads/release-assets/v4.0.0'
 git push "--force-with-lease=${ref}:$transport" origin ":${ref}"
-git ls-remote origin refs/heads/main refs/tags/v3.7.0 $ref
+git ls-remote origin refs/heads/main refs/tags/v4.0.0 $ref
 ```

@@ -4,14 +4,14 @@
 
 ## 4.0.0 联机要求
 
-4.0.0「争锋相对」预览使用协议 4 和新的内容标识 `559d76e3`。服务器、游戏和好友端须使用同一包。两种房间共用连接服务和四位房码。握手中的模式 8 创建对战房，模式 0–7 沿用合作协议。进入错误房型会得到单独提示，旧内容会提示更新。
+4.0.0「争锋相对」使用协议 4 和新的内容标识 `559d76e3`。服务器、游戏和好友端须使用同一包。两种房间共用连接服务和四位房码。握手中的模式 8 创建对战房，模式 0–7 沿用合作协议。进入错误房型会得到单独提示，旧内容会提示更新。
 
 - 合作房最多 4 人。对战房最多 8 人，按人数少的一方优先分配，平局先红队。主动换队、互换和选图需取消准备，职业每队上限为 2。重新分队或更改地图后所有人重新准备。
 - 对战每秒模拟 50 次，每秒发送 25 次战斗状态。名单和外观共用修订号，变更时连续补发，重连时随欢迎包发送，平时定期刷新。公网封装预留 40 字节，完整单包上限 1200 字节。
-- 客户端上报插值后展示的时刻。服务器最多回溯 10 帧的位置、脚底高度和蹲姿，重生后清空历史并递增生命序号。命中在同一帧收集完毕后统一结算。详情见 [4.0.0 验证步骤](release-4.0.0.md)。
+- 客户端上报插值后展示的时刻。服务器最多回溯 10 帧的位置、脚底高度和蹲姿，重生后清空历史并递增生命序号。命中在同一帧收集完毕后统一结算。详情见 [4.0.0 验证步骤](versus.md)。
 - 对战中失联约 2 秒后停止操作并移交在线房主，角色仍可受击。自最后有效消息起 30 秒内原席可恢复，期间阵亡需在恢复连接且复活倒计时结束后再入场。一队无人留席时判负。
 - 独立预览可用同包启动器在可信局域网开服。连接使用 UDP 8788 明文直连，正式线上仍只走下文的固定证书网关。启动器不会修改防火墙。仅本机测试可选择 127.0.0.1，测试脚本使用回环地址和临时端口。
-- 正式发布时再同步升级游戏和服务端。先核对磁盘、房间是否已清空和旧版服务、配置及安装包备份。若需回退，同时恢复前一版客户端与服务端，保留所有用户档案和设置。
+- 发布时同步升级游戏和服务端。先核对磁盘、房间是否已清空和旧版服务、配置及安装包备份。若需回退，同时恢复前一版客户端与服务端，保留所有用户档案和设置。
 
 ## 合作房间与重开
 
@@ -88,6 +88,9 @@ openssl x509 -in /opt/angry-chen-remix/server.crt -outform DER | openssl dgst -s
 $link = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '陈sir Vs 羊问界.lnk'
 $game = (New-Object -ComObject WScript.Shell).CreateShortcut($link).WorkingDirectory
 $checks = Join-Path $env:TEMP ('ac-online-' + [guid]::NewGuid().ToString('N'))
+foreach ($map in 0,1) {
+    ./tools/v3/tests/duel-player.ps1 -Player $game -Output "$checks/duel-$map" -Players 8 -Map $map -Online -Reconnect
+}
 ./tools/v3/tests/smoke.ps1 -Server "$game/ac_server.exe" -OnlineConfig "$game/online.cfg" -HostTimeout
 ./tools/v3/tests/party.ps1 -Player $game -Output "$checks/duo" -Online -Players 2 -Mode Endless -Map 5 -Circuit
 ./tools/v3/tests/party.ps1 -Player $game -Output "$checks/change" -Online -Players 3 -Mode Endless -HostLeaves
@@ -107,7 +110,7 @@ $checks = Join-Path $env:TEMP ('ac-online-' + [guid]::NewGuid().ToString('N'))
 
 ## 现有服务升级
 
-在发布机运行 `python -B tools/v3/server-stage.py`。脚本向 mygo 的独立临时目录传送 HEAD 中的服务端、测试资料和运维脚本，复核压缩包摘要，编译并跑 CTest、网关与部署测试，再让两个本机客户端通过 TLS 和加密 UDP 加入同一房间。此步骤不会修改线上服务。记录输出的 40 位提交号和临时目录。
+在发布机运行 `python -B tools/v3/server-stage.py`。若临时磁盘不足，确认远端 `/dev/shm` 允许执行、内存充足后可加 `--tmpfs`。脚本向 mygo 的独立临时目录传送 HEAD 中的服务端、测试资料和运维脚本，复核压缩包摘要，编译并跑 CTest、网关与部署测试，再让两个本机客户端通过 TLS 和加密 UDP 加入同一房间。此步骤不会修改线上服务。记录输出的 40 位提交号和临时目录。
 
 登录 mygo，在该目录下运行以下命令。预检会核对候选文件摘要、版本、服务单元和网关，再用临时身份完成入房探测。先核对 `revision` 与发布提交一致。确认连接数为零后才执行第二条。
 
