@@ -33,6 +33,7 @@ namespace Ac.Remix
         {
             audio=rig;
             brass=new Brass(world,rig);
+            bladeLight=new BladeStroke(world);
             hands=Child(parent,"View model");
             flash=Put(hands,FlashMesh(),default,false);
             flash.gameObject.SetActive(false);
@@ -80,12 +81,12 @@ namespace Ac.Remix
         public void Stow() {
             CancelInspect();
             slash=0;
-            bladeLight?.Hide();
+            bladeLight.Hide();
             hands.gameObject.SetActive(false);
         }
         public void Reset() {
             hands.gameObject.SetActive(false);
-            bladeLight?.Hide();
+            bladeLight.Hide();
             brass.Clear();ejectAt=-1;sprint=0;shotAge=1;kickStep=firedRound=0;
             flash.gameObject.SetActive(false);
             active=activeId=-1;slash=parryPose=miss=0;loader=default;ads=inspect=0;
@@ -129,7 +130,7 @@ namespace Ac.Remix
             int mod=(p.Mods>>(g*2))&3;
             if(active!=g) {
                 Rig(g,p.Skin,mod,p.Role,p.Kit);active=g; activeId=p.Weapon;
-                slash=parryPose=miss=0;slashStep=0;bladeLight?.Hide();
+                slash=parryPose=miss=0;slashStep=0;bladeLight.Hide();
                 for(int i=0;i<3;++i) if(gun[i]) gun[i].gameObject.SetActive(i==g);
                 lower=1;loader=default;inspect=ads=0;shotAge=1;kickStep=firedRound=0;ejectAt=-1;
             }

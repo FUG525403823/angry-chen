@@ -176,7 +176,7 @@ namespace Ac.Remix
                 *Quaternion.Euler(shot.Angles);
             if(melee && actor==null && gadget<0) {
                 float phase=age/Strike.Duration(strikeStep,false);
-                var rest=new Strike.Pose(V.zero,id==6?At(-32,10,6):At(-34,-12,9));
+                var rest=new Strike.Pose(V.zero,id==6?At(-30,13,8):At(-31,-6,22));
                 var from=new Strike.Pose(V.zero,rest.Rotation*strikeFrom);
                 strikeRotation=phase<1?Quaternion.Inverse(rest.Rotation)*Strike.Sample(strikeStep,phase,from,rest).Rotation:Quaternion.identity;
                 holder.localRotation*=Quaternion.Slerp(Quaternion.identity,strikeRotation,.57f);

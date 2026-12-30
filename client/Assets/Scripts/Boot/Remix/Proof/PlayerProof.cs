@@ -37,6 +37,7 @@ namespace Ac.Remix
             Directory.CreateDirectory(proof);
             proofStart=Clock;
             SetupPartyProof();
+            reviewStrikes=Arg("-proofStrikes")=="1";
             if(Arg("-proofMenus")=="1") VerifyCareer();
             if(Arg("-proofShop")=="1") {
                 VerifyShop();
@@ -57,6 +58,7 @@ namespace Ac.Remix
         string captureName;
         void LateUpdate()
         {
+            if(reviewStrikes && page==Page.Battle) CaptureStrike();
             if(recordClip && page==Page.Battle) {
                 if(recordedFrame<0) clipStart=Clock;
                 int frame=Mathf.FloorToInt((Clock-clipStart)*30);
@@ -363,6 +365,7 @@ namespace Ac.Remix
                 if(!Solo) {Application.Quit(4);return;}
                 Press(Op.Pause,1);Show(Page.Pause);return;
             }
+            if(reviewStrikes) { ReviewStrikes(s);return; }
             if (Arg("-proofInspect")=="1") { ReviewInspection(s);return; }
             if (Arg("-proofArsenal")=="1") { ReviewGear(s); return; }
             if(s.Mode==Mode.Endless)

@@ -7,10 +7,12 @@ namespace Ac.Remix
     internal sealed partial class Armory
     {
         const float HammerGrip=.312f;
-        BladeStroke bladeLight;
+        readonly BladeStroke bladeLight;
         Strike.Pose strikeOrigin;
         float strikeSeconds=.31f;
-        public void Dispose() => bladeLight?.Dispose();
+        public int StrikeStep => slash>0?slashStep:-1;
+        public float StrikePhase {get;private set;}
+        public void Dispose() => bladeLight.Dispose();
         void BeginStrike(Player p,bool predicted)
         {
             CancelInspect();
@@ -19,6 +21,7 @@ namespace Ac.Remix
             slashStep=activeId==6?0:predicted?p.Combo%3+1:Mathf.Clamp(p.Combo,1,3);
             strikeOrigin=new Strike.Pose(hands.localPosition,hands.localRotation);
             strikeSeconds=Strike.Duration(slashStep,p);
+            if(slashStep!=0) bladeLight.Begin(slashStep,hands.parent.position,hands.parent.rotation,Strike.Reach(p));
             slash=1;
         }
         public void FailGuard() {
@@ -37,20 +40,18 @@ namespace Ac.Remix
             parryPose=Mathf.MoveTowards(parryPose,p.Parry>0?1:0,dt*19);
             if(p.Parry>0) { inspect=0; slash=0; }
             float guard=Ease(parryPose);
-            float t=1-slash;
+            float t=StrikePhase=1-slash;
             float drop=Ease(miss);
             V pos=At(.209f,-.194f+Mathf.Sin(time*9)*.009f*bob,.403f);
-            V angle=blade?At(-34,-12,9):At(-32,10,6);
+            V angle=blade?At(-31,-6,22):At(-30,13,8);
             var rest=new Strike.Pose(pos,angle);
             var strike=slash>0?Strike.Sample(slashStep,t,strikeOrigin,rest):rest;
             var block=new Strike.Pose(At(.274f,-.091f,.432f),At(-9,-68,6));
             strike=Strike.Pose.Blend(strike,block,guard);
             hands.localPosition=strike.Position+At(.003f*drop,-.072f*drop-.23f*lower,.021f*drop);
             hands.localRotation=strike.Rotation*Quaternion.Euler(47*drop+27*lower,-19*drop,20*drop);
-            if(blade && slash>0 && p.Hp>0) {
-                if(bladeLight==null) bladeLight=new BladeStroke(hands.parent);
-                bladeLight.Draw(slashStep,t,((p.Mods>>2)&3)==2);
-            } else bladeLight?.Hide();
+            if(blade && slash>0 && p.Hp>0) bladeLight.Draw(t);
+            else bladeLight.Hide();
             // Keep the support hand behind the guard. Let the pommel pass
             // under the right forearm on the two one-handed cross cuts.
             if(blade && slash>0 && slashStep!=3) {

@@ -11,7 +11,7 @@ namespace Ac.Remix
     internal sealed partial class GearMesh
     {
         readonly Art a;
-        readonly int coat, trim, stripe;
+        readonly int coat, trim, stripe, series;
         const int Steel=0x2546478, Edge=0x2a6bdcb, Quiet=0x32a3549, Deep=0x4101422,
                   Void=0x4080d19, Rubber=0x41b2435, Dark=0x2202b3c, Brass=0x2efac51,
                   Ivory=0xffefd6, Glass=0x13dfcd9, Heat=0x1ff502c, Pin=0x2768293;
@@ -21,6 +21,7 @@ namespace Ac.Remix
         static MaterialPropertyBlock firstPerson;
         GearMesh(Art art,int gun,int skin,int suit,int upgrade) {
             a=art;
+            series=upgrade<0?0:upgrade<Data.Weapons.Length?1:2;
             coat=skin==0 ? gun==0?0xffac2c:gun==1?0xf0502f:0x1eb59b:Paint[skin];
             trim=skin==5?0x1a2946:gun==2?0xffc14b:Ivory;
             stripe=skin==5?0x2b801f:0x2f4b654;

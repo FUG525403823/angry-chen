@@ -326,7 +326,7 @@ namespace Ac.Remix
             weapon?.Dispose();
             signature?.Dispose();
             foreach(var ally in allies) ally?.Dispose();
-            BladeStroke.Release(); Art.ClearCache();
+            FlareBatch.Release(); Art.ClearCache();
         }
     }
 }

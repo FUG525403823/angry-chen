@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Bosses','Challenge','Signature','Inspect','Arsenal','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
+    [ValidateSet('Bosses','Challenge','Signature','Inspect','Arsenal','Strikes','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,14)][int]$Boss=12,
     [ValidateRange(0,3)][int]$Role=0,
@@ -62,6 +62,11 @@ $extra=switch($Case) {
             $expected=@('hip-1','guard','stagger','fire-1','view-1','hip-2','fire-2','view-2','hip-0','case-0','in-0')
         }
         @('-proofMode','2','-proofArsenal','1')
+    }
+    'Strikes' {
+        $Role=2
+        $expected=foreach($step in 0..3){"strike-$step";"follow-$step"}
+        @('-proofMode','2','-proofStrikes','1')
     }
     'Clip' {
         @('-proofMode','2','-proofArsenal','1','-proofClip','1','-proofMute','1')
@@ -239,10 +244,14 @@ try {
             if(!($lines -match "interrupted weapon=$id$")){throw "Inspection $id was not interrupted"}
         }
     }
+    if($Case -eq 'Strikes' -and !($lines -match 'three straight cuts and hammer complete hits=[1-9]')){
+        throw 'Melee hit or swing missing'
+    }
     if($Case -eq 'Clip') {
         $captured=@(Get-ChildItem -LiteralPath $target -Filter 'frame-*.jpg')
+        $counts=if($Role -eq 2){'arsenal complete shells=1 shots=3$'}else{'arsenal complete shells=(\d+) shots=\1$'}
         if($captured.Count -lt 300 -or !($lines -match '\[remix\] audio gain=0 ') -or
-            !($lines -match 'arsenal complete shells=(\d+) shots=\1$')){throw 'Clip capture incomplete'}
+            !($lines -match $counts)){throw 'Clip capture incomplete'}
         Write-Output "Captured $($captured.Count) frames at 30 Hz in $target"
     }
     if($Case -eq 'Menus' -and !($lines -match 'default slots, legacy upgrade and custom bindings verified')){throw 'Legacy keybindings'}

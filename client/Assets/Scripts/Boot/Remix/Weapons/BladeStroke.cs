@@ -1,12 +1,10 @@
 using UnityEngine;
-using UnityEngine.Rendering;
 using static Ac.Remix.Art;
 using V=UnityEngine.Vector3;
 
 namespace Ac.Remix
 {
-    // The hand, the teammate rig and the edge of the crescent all sample this
-    // same motion. A hit animation has one cutting pass; recovery travels low.
+    // The grip follows the arms. The released edge has its own world-space frame.
     internal static class Strike
     {
         public readonly struct Pose
@@ -28,18 +26,24 @@ namespace Ac.Remix
             if(step==0 && mod==2) seconds*=1.2f;
             return p.Contract==6?seconds*1.15f:seconds;
         }
-        public static float Windup(int step) => step==0?.31f:step==3?.238f:.156f;
-        public static float Finish(int step) => step==0?.562f:step==3?.508f:.49f;
+        public static float Windup(int step) => step==0?.168f:step==3?.148f:.108f;
+        public static float Finish(int step) => step==0?.413f:step==3?.426f:.432f;
+        public static float Contact(int step) => Mathf.Lerp(Windup(step),Finish(step),step==0?.77f:step==3?.642f:.49f);
+        public static float Reach(Player p) {
+            int mod=(p.Mods>>(p.Gun*2))&3;
+            float extra=p.Gun==1 && mod==2?.8f:p.Gun==2 && mod==1?.9f:0;
+            return p.Equipped.Range+extra;
+        }
         static float Smooth(float t) => Mathf.SmoothStep(0,1,t);
         static readonly V[] Start={
-            At(.19f,-.091f,.369f),At(.244f,-.129f,.351f),At(-.129f,-.209f,.441f),At(.081f,-.052f,.352f)
+            At(.19f,-.091f,.369f),At(.244f,-.129f,.351f),At(-.151f,-.075f,.398f),At(.081f,-.052f,.352f)
         };
         static readonly V[] End={
-            At(.027f,-.248f,.484f),At(-.176f,-.214f,.439f),At(.271f,-.093f,.384f),At(-.025f,-.249f,.451f)
+            At(.027f,-.248f,.484f),At(-.176f,-.214f,.439f),At(.277f,-.244f,.445f),At(-.025f,-.249f,.451f)
         };
-        static readonly V[] Raise={At(-68,18,8),At(-17,43,-44),At(2,-51,64),At(-51,22,-8)};
-        static readonly V[] Follow={At(34,-9,5),At(32,-59,-64),At(-30,50,102),At(33,3,-15)};
-        static readonly V[] Low={At(-3,3,6),At(28,-23,-24),At(-8,24,42),At(23,-22,8)};
+        static readonly V[] Raise={At(-59,13,-42),At(-27,43,-49),At(-29,-47,53),At(-54,14,-8)};
+        static readonly V[] Follow={At(45,-7,-85),At(27,-57,-61),At(26,55,65),At(37,2,-15)};
+        static readonly V[] Low={At(6,4,-25),At(28,-23,-24),At(18,22,30),At(23,-22,8)};
         public static Pose Cut(int step,float u)
         {
             float arc=4*u*(1-u);
@@ -47,9 +51,8 @@ namespace Ac.Remix
             point.z+=arc*(step==0?.113f:.146f);
             point.y+=arc*(step==1?.063f:step==2?-.026f:.033f);
             var angle=V.Lerp(Raise[step],Follow[step],u);
-            if(step==1) angle.x-=arc*14;
-            if(step==2) angle.x+=arc*10;
-            if(step==3) angle.y-=arc*13;
+            if(step==1 || step==2) angle.x-=arc*4;
+            if(step==3) angle.y-=arc*7;
             return new Pose(point,angle);
         }
         public static Pose Sample(int step,float t,Pose origin,Pose rest,bool remote=false,float pitch=0)
@@ -73,86 +76,86 @@ namespace Ac.Remix
         }
     }
 
-    // A short-lived swept blade surface. Fixed subdivisions, even at low frame
-    // rates; no particle spacing, allocations per slash or extra damage events.
+    // The wave is a rigid straight line, not a history of the tip. Its origin
+    // and basis are captured once, even when the wielder turns or strafes.
     internal sealed class BladeStroke
     {
-        const int Segments=36, Bands=7;
-        readonly V[] points=new V[(Segments+1)*Bands];
-        readonly Color32[] colors=new Color32[(Segments+1)*Bands];
-        static readonly float[] Width={-.86f,-.461f,-.153f,-.032f,.017f,.091f,.23f};
-        static readonly float[] Alpha={0,.23f,.67f,.94f,1,.51f,0};
-        readonly Transform root;
-        readonly Mesh mesh;
-        static Material glow;
-        public BladeStroke(Transform parent)
+        readonly FlareBatch batch;
+        readonly Transform world;
+        V origin,forward,across,normal;
+        float reach;
+        int step;
+        bool remote;
+
+        public BladeStroke(Transform world) {
+            this.world=world;
+            batch=new FlareBatch(world,"Drawn steel",28);
+        }
+        public void Hide() => batch.Hide();
+        public void Dispose() => batch.Dispose();
+
+        public static V Direction(int step) =>
+            step==1?At(-.8575f,-.5145f,0):step==2?At(.8944f,-.4472f,0):V.down;
+        public void Begin(int stroke,V eye,Quaternion aim,float distance,bool teammate=false)
         {
-            mesh=new Mesh { name="Blade crescent" };
-            mesh.MarkDynamic();
-            mesh.vertices=points;
-            var indices=new int[Segments*(Bands-1)*6];
-            int k=0;
-            for(int i=0;i<Segments;i++) for(int n=0;n<Bands-1;n++) {
-                int j=i*Bands+n;
-                indices[k++]=j;indices[k++]=j+Bands;indices[k++]=j+1;
-                indices[k++]=j+1;indices[k++]=j+Bands;indices[k++]=j+Bands+1;
-            }
-            mesh.triangles=indices;
-            mesh.bounds=new Bounds(V.zero,V.one*11);
-            root=Put(parent,mesh,V.zero,false);
-            var mr=root.GetComponent<MeshRenderer>();
-            if(!glow) {
-                var shader=Resources.Load<Shader>("RemixCut");
-                if(shader && shader.isSupported) glow=new Material(shader) {name="Blade light"};
-                else Debug.LogWarning("Blade light shader unavailable");
-            }
-            mr.sharedMaterial=glow;
-            mr.shadowCastingMode=ShadowCastingMode.Off;
+            step=stroke;
+            remote=teammate;
+            reach=distance;
+            origin=world.InverseTransformPoint(eye);
+            forward=world.InverseTransformDirection(aim*V.forward);
+            across=world.InverseTransformDirection(aim*Direction(step)).normalized;
+            normal=V.Cross(forward,across);
+            origin-=world.InverseTransformDirection(aim*V.up)*(teammate?.15f:.066f);
             Hide();
         }
-        public void Hide() => root.gameObject.SetActive(false);
-        public void Dispose() { if(mesh) Object.Destroy(mesh); }
-        public static void Release() { if(glow) Object.Destroy(glow); }
-        public void Draw(int step,float t,bool extended,bool remote=false,float pitch=0)
+
+        // The lateral coordinate never feeds into height or depth. In a
+        // perspective view all points on a cut project onto one straight line.
+        internal readonly struct Edge
         {
-            if(!glow || step<1 || step>3 || t<=Strike.Windup(step) || t>=.92f) { Hide();return; }
-            float start=Strike.Windup(step),end=Strike.Finish(step);
-            float tip=Mathf.SmoothStep(0,1,(t-start)/(end-start));
-            float tail=Mathf.SmoothStep(0,.34f,(t-end-.035f)/.42f);
-            float fade=1-Mathf.SmoothStep(0,1,(t-end-.038f)/.36f);
-            float advance=Mathf.SmoothStep(0,1,(t-end+.16f)/.56f);
-            float length=extended?1.167f:1.013f;
-            float scale=remote?1.47f:1;
-            V normal=step==3?At(-.99f,.17f,0):step==1?At(-.45f,.89f,0):At(.24f,-.97f,0);
-            var forward=remote?Quaternion.Euler(-pitch*.38f,0,0)*V.forward:V.forward;
-            // A cool leading edge, warm finisher, and a transparent tapered wake.
-            var edge=step==3?new Color32(255,109,22,255):new Color32(13,174,255,255);
-            var rim=step==3?new Color32(255,211,83,255):new Color32(86,255,244,255);
-            for(int i=0;i<=Segments;i++) {
-                float s=i/(float)Segments;
-                float u=Mathf.Lerp(tail,tip,s);
-                var pose=Strike.Cut(step,u);
-                if(remote) pose=Strike.Remote(pose,pitch);
-                // The newly drawn tip stays on the steel. The older edge
-                // rolls forward as a single crescent, tapering at both ends.
-                float travel=advance*(1-s*(1-Mathf.SmoothStep(0,1,(t-end)/.12f)));
-                V ray=pose.Rotation*At(0,.1f,length);
-                float profile=Mathf.Max(0,Mathf.Sin(s*Mathf.PI));
-                V center=pose.Position+ray*scale+forward*(travel*(extended?2.02f:1.58f))
-                         +normal*(profile*travel*(step==3?.33f:.43f));
-                float size=(step==3?.304f:.237f)*profile*Mathf.Min(1,tip*5);
-                for(int j=0;j<Bands;++j) {
-                    int index=i*Bands+j;
-                    float width=Width[j]*size;
-                    points[index]=center+(normal*width+ray*(Mathf.Min(0,width)*.86f))*scale;
-                    Color32 c=j==4?new Color32(255,255,237,255):j==3 || j==5?rim:edge;
-                    c.a=(byte)(255*fade*Alpha[j]*Mathf.Min(1,profile*5));
-                    colors[index]=c;
-                }
+            public readonly float Distance,Start,End,Fade;
+            public Edge(int step,float phase,float reach) {
+                float u=Mathf.InverseLerp(Strike.Windup(step),Strike.Finish(step),phase);
+                float travel=Mathf.InverseLerp(Strike.Contact(step)-.016f,.83f,phase);
+                Distance=Mathf.Lerp(1.29f,reach,travel);
+                float span=(step==3?1.33f:1.58f)+.27f*travel;
+                Start=span*Mathf.Lerp(-1,.3f,Mathf.SmoothStep(0,1,(phase-.47f)/.44f));
+                End=span*Mathf.Lerp(-1,1,Mathf.SmoothStep(0,1,u));
+                Fade=Mathf.Clamp01(5*u)*(1-Mathf.SmoothStep(0,1,(phase-.49f)/.35f));
             }
-            root.gameObject.SetActive(true);
-            mesh.vertices=points;
-            mesh.colors32=colors;
+        }
+        public void Draw(float t)
+        {
+            var edge=new Edge(step,t,reach);
+            if(edge.Fade<.003f || edge.End-edge.Start<.008f) { Hide();return; }
+            var center=origin+forward*edge.Distance;
+            V from=center+across*edge.Start,to=center+across*edge.End;
+            float alpha=edge.Fade*(remote?.68f:1);
+            bool finisher=step==3;
+            int tone=finisher?0xff4915:step==1?0x007bff:0x6432fe;
+            int hot=finisher?0xffcf44:step==1?0x1cfffc:0x52deff;
+            float w=(finisher?.127f:.104f)*(1+.32f*(edge.Distance-1));
+            var width=normal*w;
+            batch.Begin();
+            if(remote) batch.Slash(from,to,forward*w*.42f,hot,.85f*alpha);
+            batch.Slash(from,to,width*1.38f,tone,.54f*alpha,FlareBatch.Shape.Glow,.21f);
+            batch.Slash(from,to,width*.41f,tone,.91f*alpha);
+            batch.Slash(from,to,width*.26f,hot,alpha);
+            batch.Slash(from,to,width*.098f,0xfffefa,alpha,FlareBatch.Shape.Edge,.23f);
+            // Sheared fragments are parallel strips, separated only by normal
+            // displacement. Even the release frame cannot curl back on itself.
+            for(int k=0;k<10;k++) {
+                float f=(k*.618034f)%1;
+                float v=(k*.38197f+.07f)%1;
+                float travel=Mathf.Clamp01((t-Strike.Windup(step))/.65f);
+                float start=Mathf.Clamp01(f*.72f+travel*.31f-.1f);
+                float end=Mathf.Min(1,start+.068f+v*.215f);
+                var offset=width*((k%2==0?1:-1)*(.33f+v*.75f+travel*.62f));
+                batch.Slash(V.Lerp(from,to,start)+offset,V.Lerp(from,to,end)+offset,width*(.016f+.026f*v),
+                    k%3==0?0xfffce6:hot,alpha*.81f);
+            }
+            batch.Star(V.Lerp(from,to,.975f),normal*w*1.23f,across*w*2.27f,hot,alpha);
+            batch.End();
         }
     }
 }

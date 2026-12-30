@@ -128,17 +128,11 @@ namespace Ac.Remix
                     Rib(42,-15,-78,4,11,91,ArcLight,-18);
                     break;
                 case 5:
-                    float length=mod==2?911:757;
                     for(int s=-1;s<=1;s+=2) {
                         Link(P(0,0,117),P(0,98*s,60),32,22,coat,4);
                         Link(P(0,98*s,60),P(0,145*s,17),21,13,ArcLight,3);
                         Link(P(0,98*s,60),P(0,108*s,171),19,14,Ivory,3);
                     }
-                    for(int j=0;j<16;j++) {
-                        float u=j/16f,v=(j+1)/16f;
-                        Link(P(0,72*u*u+21,164+length*u),P(0,72*v*v+21,164+length*v),18,16,j%4==0?Ivory:ArcLight,2);
-                    }
-                    Link(P(0,93,164+length),P(0,112,275+length),15,12,ArcLight,2);
                     break;
                 case 6:
                     for(int s=-1;s<=1;s+=2) Lathe(0,169,527,11,13,ArcLight,s*30,8);
@@ -220,11 +214,6 @@ namespace Ac.Remix
                     Rib(37,-35,-121,3,16,61,Heat,-20);
                     break;
                 case 5:
-                    float length=mod==2?911:757;
-                    for(int j=0;j<12;j++) {
-                        float u=j/12f,v=(j+1)/12f;
-                        Link(P(0,72*u*u+14,164+length*u),P(0,72*v*v+14,164+length*v),16,9,Glass,2);
-                    }
                     for(int s=-1;s<=1;s+=2) {
                         Link(P(0,0,124),P(0,110*s,150),36,32,Brass,5);
                         Link(P(0,110*s,150),P(0,121*s,218),29,19,coat,4);

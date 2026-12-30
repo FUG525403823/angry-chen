@@ -197,7 +197,7 @@ namespace Ac.Remix
             piece.localPosition=a;piece.localScale=At(1,1,axis.magnitude);
             piece.localRotation=Quaternion.LookRotation(axis,Mathf.Abs(axis.normalized.y)>.97f?V.forward:V.up);
         }
-        public void Hide() {Root.gameObject.SetActive(false);shotAge=1;stagger=motion=down=reviving=air=lean=cut=0;lastWound=0;loader=default;}
+        public void Hide() {strokeLight?.Hide();Root.gameObject.SetActive(false);shotAge=1;stagger=motion=down=reviving=air=lean=cut=0;lastWound=0;loader=default;}
         public void Swing(int step) {
             cutStep=step;cut=1;
             startStrike=new Strike.Pose(gun.localPosition,gun.localRotation);
@@ -272,8 +272,10 @@ namespace Ac.Remix
                     float phase=1-cut;
                     strike=Strike.Sample(cutStep,phase,startStrike,stance,true,p.Pitch);
                     if(cutStep>0) {
-                        if(strokeLight==null) strokeLight=new BladeStroke(chest);
-                        strokeLight.Draw(cutStep,phase,mod==2,true,p.Pitch);
+                        if(strokeLight==null) strokeLight=new BladeStroke(Root.parent);
+                        if(cut==1) strokeLight.Begin(cutStep,Root.position+V.up*1.55f,
+                            Quaternion.Euler(-p.Pitch,p.Yaw,0),Strike.Reach(p),true);
+                        strokeLight.Draw(phase);
                     }
                     float twist=Mathf.Sin(phase*Mathf.PI)*(cutStep==2?1:-1);
                     chest.localRotation*=Quaternion.Euler((cutStep==0 || cutStep==3?19:7)*Mathf.Abs(twist),twist*19,0);
