@@ -42,8 +42,25 @@ internal static class Check
         Assert(h.Read(Page(0,0),1,12) && h.Count==0,"reset");
         Console.WriteLine("REMIX HERD PAGES PASS");
     }
+    static void Courts()
+    {
+        foreach(var field in Data.Courts) {
+            foreach(var spawn in field.Starts) {
+                Assert(field.Support(spawn,0,Data.StandHeight,0,out _,out _),"blocked start");
+                Assert(!field.Visible(spawn,1.55f,new Point(-spawn.X,-spawn.Z),1.55f),"spawn fire");
+            }
+            Point at=field.Id==0?new Point(13.7f,0):new Point(10.1f,-12.75f);
+            float h=0;
+            for(int i=0;i<74;i++)
+                at=field.Move(at,field.Id==0?-.12f:0,field.Id==0?0:.12f,false,true,ref h);
+            Assert(Math.Abs(h-3)<.01f,"slope arrival "+field.Name);
+            Assert(!field.Visible(at,1.55f,at,4.55f),"through floor");
+        }
+        Console.WriteLine("REMIX COURTS PASS");
+    }
     static void Main()
     {
+        Courts();
         Pages();
         var scene=new State();
         var herd=new Herd{Count=1};

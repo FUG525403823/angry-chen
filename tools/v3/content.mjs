@@ -343,6 +343,53 @@ for(const [key,v] of Object.entries(rules)) {
 }
 cs += '    public static readonly string[][] Schools = {\n'+schools.map(row=>
   '        new[] { '+row.map(x=>JSON.stringify(x)).join(', ')+' },\n').join('')+'    };\n';
+// PvP solids are [centerX,centerZ,halfWidth,halfDepth,bottom,top,gradeX,gradeZ,art].
+// A paired row also has a counterpart rotated 180 degrees around the origin.
+const duel=d.versus;
+assert.equal(duel.arenas.length,2);
+for(const [k,v] of Object.entries(duel.settings)) {
+  assert(Number.isInteger(v) && v>0);
+  cpp+='inline constexpr int kPv'+cap(k)+'='+v+';\n';
+  cs+='    public const int Pv'+cap(k)+'='+v+';\n';
+}
+for(const k of ['health','damage','falloffStart','falloffMin','headshot']) {
+  const v=duel[k];
+  assert.equal(v.length,k==='health'?4:9);
+  const type=['health','damage'].includes(k)?'int':'float';
+  cpp+='inline constexpr std::array<'+type+','+v.length+'> kPv'+cap(k)+'{'+v.map(literal).join(',')+'};\n';
+  cs+='    public static readonly '+type+'[] Pv'+cap(k)+'={'+v.map(literal).join(',')+'};\n';
+}
+cpp+='struct Court { float width,depth; std::span<const Volume> solids; std::span<const Vec> starts;\n'+
+  '  Arena arena() const {return {width,{},{},kTravelStep,solids,depth};}\n};\n';
+cs+='    public enum Surface { '+duel.materials.join(', ')+' }\n';
+const fieldRows=[],stageRows=[];
+for(const [id,field] of duel.arenas.entries()) for(const size of ['large','small']) {
+  const i=fieldRows.length, {bounds,starts}=field[size];
+  const all=[...field.solids];
+  for (const row of field.paired.concat(size==='large'?field.outer:[])) {
+    all.push(row,row.map((x,n)=>[0,1,6,7].includes(n)?-x:x));
+  }
+  assert(starts.length>=4 && starts.every(([x,z])=>Math.abs(x)<bounds[0] && Math.abs(z)<bounds[1]));
+  assert(starts.every((s,n)=>starts.every((p,j)=>n===j || Math.hypot(s[0]-p[0],s[1]-p[1])>1)));
+  const volumes=[],boxes=[];
+  for(const row of all) {
+    const [x,z,w,h,b,t,gx,gz,art]=row;
+    const tag=duel.materials.indexOf(art);
+    assert(tag>=0 && w>0 && h>0 && b>=0 && b<t && b<=t-Math.abs(gx*w)-Math.abs(gz*h)+.001);
+    assert(Math.abs(x)+w<=bounds[0]+.001 && Math.abs(z)+h<=bounds[1]+.001,field.name+' '+size+' '+row);
+    const list=(...a)=>a.map(literal).join(',');
+    volumes.push('  {{'+list(x,z)+'},{'+list(w,h)+'},'+list(b,t)+',{'+list(gx,gz)+'},'+tag+'}');
+    boxes.push('            new Solid('+list(x,z,w,h,b,t,gx,gz)+',Surface.'+art+')');
+  }
+  cpp+='inline constexpr std::array<Volume,'+all.length+'> kSolidsPv'+i+'{{\n'+volumes.join(',\n')+'\n}};\n';
+  cpp+='inline constexpr std::array<Vec,'+starts.length+'> kStartsPv'+i+'{{'+starts.map(a=>'{'+a.map(literal)+'}').join(',')+'}};\n';
+  fieldRows.push('  {'+bounds+',kSolidsPv'+i+',kStartsPv'+i+'}');
+  stageRows.push('        new Court('+id+','+JSON.stringify(field.name)+','+JSON.stringify(field.hint)+','+bounds+',new Solid[]{\n'+
+    boxes.join(',\n')+'\n        },new Point[]{'+starts.map(a=>'new Point('+a.map(literal)+')').join(',')+'},new Zone[]{\n'+
+    field.zones.map(([name,x,z])=>'            new Zone('+JSON.stringify(name)+','+literal(x)+','+literal(z)+')').join(',\n')+'\n        })');
+}
+cpp+='inline constexpr std::array<Court,4> kCourts{{\n'+fieldRows.join(',\n')+'\n}};\n';
+cs+='    public static readonly Court[] Courts={\n'+stageRows.join(',\n')+'\n    };\n';
 function emit(file, body) {
   if (process.argv.includes('--check')) {
     assert.equal(fs.readFileSync(file,'utf8').replaceAll('\r\n','\n'), body, 'stale '+file);

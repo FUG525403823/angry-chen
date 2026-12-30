@@ -15,7 +15,7 @@ if ($NetworkReport) {
     $NetworkReport = [IO.Path]::GetFullPath($NetworkReport)
     New-Item -ItemType Directory -Force -Path (Split-Path $NetworkReport) | Out-Null
 }
-$files = @('Data/Gun.cs','Data/MapData.cs','Data/Contacts.cs','Data/Content.g.cs','Network/InputStream.cs','Network/Replication.cs','Network/Session.cs','Network/OnlineChannel.cs') | ForEach-Object { Join-Path $src $_ }
+$files = @('Data/Gun.cs','Data/MapData.cs','Data/Court.cs','Data/Contacts.cs','Data/Content.g.cs','Network/InputStream.cs','Network/Replication.cs','Network/Session.cs','Network/OnlineChannel.cs') | ForEach-Object { Join-Path $src $_ }
 $options = @((Resolve-Path -LiteralPath $Server).Path)
 if ($OnlineConfig) { $options += (Resolve-Path -LiteralPath $OnlineConfig).Path }
 if ($NetworkReport) { $options += $NetworkReport }
