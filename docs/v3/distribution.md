@@ -98,11 +98,14 @@ $installed = "$acceptance/clean 安装"
 node tools/v3/release.mjs quick $release $installed
 ```
 
-下载或更新流程有改动时，用下面的命令验证完整联网升级。它会实际下载一次安装包，建议在发布后执行一次并保存验证记录。
+新版本发布后，需要验证原版客户端升级时，保留上一版的签名目录（清单和安装程序）以及安装目录。以下命令仅复制签名清单内的文件，原版客户端和更新器均不重编。先用 `-BootOnly` 验证启动和退出，再运行完整联网测试。请在独立测试桌面运行并关闭其他游戏窗口。测试期间会暂时静音、使用窗口模式，退出后恢复偏好。
 
 ```powershell
-./tools/v3/tests/update-flow.ps1 -Package $package -Release $release -Output "$acceptance/live-update" -Live
+./tools/v3/tests/previous-live.ps1 -Previous $previous -PreviousRelease $priorSigned -Output "$acceptance/prior" -BootOnly
+./tools/v3/tests/previous-live.ps1 -Previous $previous -PreviousRelease $priorSigned -Output "$acceptance/live-update" -Release $release
 ```
+
+联网测试沿用旧更新器的检查、下载、验签、安装和启动程序。测试脚本代替玩家操作，通过标准输入发送安装确认，检查真实的启动回执、全部受管文件和额外设置。它会下载一次完整安装包。上面的离线双进程测试另行覆盖确认界面与回滚。若只保留了当前构建，可用 `update-flow.ps1 -Live` 检查临时降版副本的网络路径，记录时注明使用了模拟旧版。
 
 确认正式附件可用后，使用先前记录的 `$transport` 确认临时分支仍是同一提交，再清理临时引用。源码标签和 Releases 附件保留。
 
