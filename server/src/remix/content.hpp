@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 namespace ac::remix {
-inline constexpr std::uint32_t kContent = 0x0a8b29a9u;
+inline constexpr std::uint32_t kContent = 0x4ded531fu;
 inline constexpr int kProtocol = 4;
 inline constexpr int kHz = 50;
 inline constexpr int kDashTicks = 10;
@@ -423,6 +423,7 @@ inline constexpr std::array<MapInfo, 6> kMaps{{
   {3, 48, kBoxes5, kSolid5, {{{0, -33}, {-3, -17}, {0, 0}, {3, 17}, {0, 34}}}, {{{0, 0}, {-27, -20}, {31, -14}, {-30, 30}, {24, 26}}}, {{{-23, 20}, {22, -22}}}, {0, -33}, {0, 26}, kZones5, kFields5},
 }};
 inline constexpr int kCards = 24;
+inline constexpr int kSkills = 4;
 inline constexpr int kTactics = 6;
 inline constexpr int kMods = 27;
 inline constexpr int kRelics = 6;
@@ -434,6 +435,20 @@ inline constexpr std::array<int,3> kThresholds{1, 3, 5};
 inline constexpr std::array<int,24> kCardSchool{0, 1, 2, 3, 0, 1, 2, 3, 0, 2, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 1, 3};
 inline constexpr int kOpeningSeconds = 25;
 inline constexpr int kMinorCards = 2;
+inline constexpr int kEnergyStart = 40;
+inline constexpr int kEnergyPerSecond = 4;
+inline constexpr int kStyleBonus = 8;
+inline constexpr int kStyleTicks = 200;
+inline constexpr int kSkillTicks = 400;
+inline constexpr int kSkillPeriod = 100;
+inline constexpr int kBraceTicks = 75;
+inline constexpr int kGuardMeters = 7;
+inline constexpr int kGuardShield = 18;
+inline constexpr int kSlashMeters = 14;
+inline constexpr int kSlashDamage = 420;
+inline constexpr int kEchoDamage = 145;
+inline constexpr int kScopeMeters = 10;
+inline constexpr int kScanMeters = 38;
 inline constexpr int kHuntTicks = 150;
 inline constexpr int kHuntPercent = 35;
 inline constexpr int kHuntMasterPercent = 70;

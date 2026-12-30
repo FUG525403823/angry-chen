@@ -17,7 +17,7 @@ namespace Ac.Remix
                 new Pose(V.Lerp(a.Position,b.Position,weight),Quaternion.Slerp(a.Rotation,b.Rotation,weight));
         }
         public static float Duration(int step,bool fast) =>
-            (step==0?.62f:step==3?.43f:step==2?.337f:.316f)*(fast?.71f:1);
+            (step==0?.62f:step==3?.43f:step==2?.337f:.316f)*(fast?.8f:1);
         public static float Duration(int step,Player p)
         {
             float seconds=Duration(step,p.Fury>0);

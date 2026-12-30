@@ -85,6 +85,7 @@ Writer statePacket(const Run& r, Token key, int slot) {
   w.u8(recoil.next); w.fixed(self.body.cone(true));
   const auto& build=self.build;
   w.u8(build.hunt); w.u8(build.surge); w.u8(build.frost); w.u16(build.emergency);
+  w.u8(self.body.styleLock);
   w.u8(self.gadgetUses); w.u16(self.gadgetLock);
   for (int cooldown : r.players[slot].stationLock) w.u16(cooldown);
   int visible = 0;

@@ -87,7 +87,7 @@ AC_TEST(remix_dash_armor_last_stand_and_quick_revival) {
   for (int c : {7,13,15,17,22,23}) r.apply(0,c);
   r.herd = {dummy(1,{0,1.5f})};
   r.action(0,{1,0,r.epoch,Op::Dash});
-  AC_CHECK(f.rage == 10 && f.shield == 12);
+  AC_CHECK(f.rage == kEnergyStart+10 && f.shield == 12);
   for (int j=0;j<10;++j) { ++r.now; r.playerStep(0); }
   AC_CHECK(r.herd[0].hp == 340 && r.herd[0].impulse.len()>0);
   f.immune = f.shield = 0;

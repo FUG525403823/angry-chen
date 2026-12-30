@@ -127,6 +127,7 @@ void Run::begin() {
   ++runId;
   rotation=static_cast<int>(((seed>>1)+runId)%24);
   team = people();
+  for (auto& p:players) if (p.present) p.body.rage=kEnergyStart;
   advance();
 }
 void Run::advance() {
@@ -183,13 +184,16 @@ void Run::load() {
     f.gun = 1;
     f.parry = f.parryLock = f.stagger = f.riposte = 0;
     f.combo = f.comboTime = f.streakTime = f.sustained = 0;
-    f.cooldown = f.dash = f.dashLock = f.reload = f.fury = 0;
+    f.cooldown = f.dash = f.dashLock = f.reload = f.steady = 0;
+    f.lastHitGun=f.lastFired=-1;
+    f.recovery={};
     f.force = {};
     f.recoil = {};
     f.aimed = false;
     f.air = 0; f.height = 0;
     f.immune = 2 * kHz;
-    if (p.build.tactic==Tactic::Ready) f.rage=100;
+    // Bank unused energy and active skill time during a map or wave change.
+    if (p.build.tactic==Tactic::Ready) { f.fury=0; f.rage=100; }
     if (p.build.tactic==Tactic::Tools) p.toolLock=0;
     if (p.build.tactic==Tactic::Regen) f.shield=std::min(100,f.shield+18);
     for (int g = 0; g < 3; ++g) {
@@ -293,7 +297,7 @@ void Run::apply(int slot, int card) {
       if (f.role == 2) { t.interval[1] *= .83f; t.interval[2] *= .83f; }
       for (int& n : t.capacity) n += n / 2;
       break;
-    case 5: t.rageGain += .7f; t.rageTicks += 150; break;
+    case 5: t.energyRate += 70; t.rageTicks += 150; break;
     case 6: t.burn = 100; break;
     case 7: t.onDash = 12; break;
     case 8: t.pierce = 1; break;
@@ -338,7 +342,7 @@ void Run::action(int slot, const Action& a) {
   if (local && a.op == Op::Pause) paused = a.value != 0;
   auto& f = p.body;
   if (paused || f.hp <= 0 || f.stagger || f.parry) return;
-  if (a.op == Op::Parry && p.carrying) return;
+  if ((a.op == Op::Parry || a.op == Op::Rage) && p.carrying) return;
   if (a.op == Op::Fire && p.carrying) { throwCan(slot, a); return; }
   if (a.op == Op::Ping && !p.pingLock) {
     const Vec dir = forward(a.yaw);
@@ -361,13 +365,13 @@ void Run::action(int slot, const Action& a) {
       }
       if (p.build.has(Surge)) p.build.surge=kSurgeTicks;
       if (p.tier(Surge,0)) f.shield=std::min(100,f.shield+kSurgeShield);
-      if (p.card(22)) f.rage = std::min(100, f.rage + 10);
+      if (p.card(22)) f.addEnergy(10);
       if (map == 5) { f.air = 48; f.force = f.force + f.dashDir * (layout().special(f.at)?8.3f:3.8f); }
       event(Fx::Dodge, slot, f.at, f.dashDir);
     }
     if (a.op == Op::Rage) {
       if (p.build.tactic==Tactic::Ready) f.fury+=2*kHz;
-      event(Fx::Roar, slot, f.at);
+      pulseSkill(slot,a.yaw,true);
     }
   }
 }
@@ -455,17 +459,33 @@ void Run::playerStep(int slot) {
   f.followup=p.build.hunt ? 1.f+static_cast<float>(p.tier(Hunt,2)?kHuntMasterPercent:kHuntPercent)/100.f : 1.f;
   if (p.build.tactic==Tactic::Assault) f.followup*=1.22f;
   f.armorPower=p.tier(Hunt,2) ? 1.f+static_cast<float>(kShatterPercent)/100.f : 1.f;
+  if (f.hp>0 && f.fury>0 && f.skillAge>0 && f.skillAge%kSkillPeriod==0 &&
+      (f.role==1 || f.role==3)) pulseSkill(slot,controls.yaw,false);
   auto shot = f.step(now, controls, field, herd, frozen(f.at) ? kIceSpeed : 1.f);
   f.followup=f.armorPower=1.f;
   if (dashing) ram(slot);
   if (!shot) return;
+  if (!shot->hits.empty()) {
+    if (f.role==0 && f.lastHitGun>=0 && f.lastHitGun!=f.gun) f.earnStyle();
+    if (f.role==2 && std::any_of(shot->hits.begin(),shot->hits.end(),[](const Hit& h){return h.technique;}))
+      f.earnStyle();
+    if (f.role==3 && shot->precise) f.earnStyle();
+    f.lastHitGun=f.gun;
+  }
   trigger(slot,*shot);
   if (f.melee()) event(Fx::Swing, slot, shot->start, shot->end, shot->weapon, f.combo);
   else {
     event(Fx::Shot, slot, shot->start, shot->end, shot->weapon, shot->endHeight >= 0 ? 1 : 0);
     events.back().pattern = shot->pattern;
   }
-  for (const auto& h : shot->hits) {
+  reportHits(slot,*shot);
+  if (shot->cleave) cutLine(slot,shot->start,(shot->end-shot->start).unit(),false);
+  if (shot->relay) event(Fx::Roar,slot,shot->start,shot->end,0,1);
+}
+void Run::reportHits(int slot, const Shot& report) {
+  auto& p=players[slot];
+  auto& f=p.body;
+  for (const auto& h : report.hits) {
     if (cast.age && bossId()==7 && !cast.broken && leader() && h.id==leader()->id)
       cast.hits+=h.amount;
     if (h.weakKill && f.role != 2 && ++p.weakKills % 3 == 0) {
@@ -608,7 +628,7 @@ void Run::endless() {
   if (incident==2 && elapsed%(6*kHz)==1)
     for (auto& s:herd) if (!s.boss()) { s.impulse=s.heading*21.f; s.cooldown=0; }
   if (incident==3 && elapsed%(9*kHz)==1)
-    for (auto& p:players) if (p.online) {
+    for (auto& p:players) if (p.online && p.body.hp>0) {
       p.body.rage=100;
       p.stock(30,0);
       event(Fx::Pickup,host,p.body.at);

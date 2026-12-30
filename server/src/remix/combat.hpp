@@ -81,8 +81,9 @@ struct Sheep {
 };
 struct Tuning {
   float speed = 1, damage = 1, reload = 1, rate = 1, critical = 1.6f;
-  float rageGain = 1, knockback = 1, spread = 1;
-  int dashCooldown = kDashCooldown, dashTicks = kDashTicks, rageTicks = 8 * kHz;
+  float knockback = 1, spread = 1;
+  int energyRate = 100;
+  int dashCooldown = kDashCooldown, dashTicks = kDashTicks, rageTicks = kSkillTicks;
   int chain = 0, burn = 0, slow = 0, pierce = 0, heal = 0, onDash = 0;
   std::array<int, 3> capacity{12, 30, 6};
   std::array<float, 3> gunDamage{1,1,1}, interval{1,1,1}, reloadTime{1,1,1}, dispersion{1,1,1};
@@ -114,19 +115,27 @@ struct Shot {
   std::vector<Hit> hits;
   float endHeight = -1.f;
   ShotPattern pattern{};
+  bool precise = false, cleave = false, relay = false;
 };
 
 struct Recoil {
   float pitch = 0, yaw = 0, bloom = 0, motion = 0;
   int quiet = 0, next = 0;
   void settle(const GunPattern& pattern, const Controls& input, bool dashing);
-  void kick(int weaponId, bool aimed, int sustained);
+  void kick(int weaponId, bool aimed, int sustained, float stability=1.f);
 };
 struct Fighter {
   Vec at{}, dashDir{}, force{};
   float yaw = 0, pitch = 0;
   int hp = 100, maxHp = 100, shield = 0;
   int dash = 0, dashLock = 0, immune = 0, rage = 0, fury = 0;
+  // Wire names are stable. Rage is energy, fury is the remaining role skill.
+  int energyRemainder = 0, styleLock = 0, steady = 0;
+  int lastHitGun = -1, lastFired = -1, skillAge = 0, extension = 0;
+  void addEnergy(int points);
+  void earnStyle();
+  void skillStep(const Controls& input);
+  bool active(int hero) const { return fury>0 && role==hero; }
   int bound = 0;  // Stops locomotion only. Firing and turning still work.
   int air = 0, owner = -1, refundHits = 0;
   bool aimed = false, switched = false;
@@ -154,7 +163,7 @@ struct Fighter {
   }
   void choose(int id);
   int gun = 1, reload = 0, cooldown = 0, shots = 0, hits = 0, damage = 0, kills = 0;
-  std::array<int, 3> ammo{}, reserve{};
+  std::array<int, 3> ammo{}, reserve{}, recovery{};
   Tuning tune{};
   History history{};
   std::deque<Action> clicks;

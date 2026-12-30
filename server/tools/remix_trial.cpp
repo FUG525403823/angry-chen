@@ -15,6 +15,8 @@ struct Trial {
   Run run;
   int route = 0, exitAfter = 1, hero = 0, pistolShots = 0, shieldTicks = 0, shieldStarts = 0;
   bool shielding = false;
+  int skillCasts = 0, styleAwards = 0;
+  const bool practice=std::getenv("AC_TRIAL_STYLE")!=nullptr;
   std::size_t peak = 0;
   std::array<Tick,4> seq{};
   std::vector<int> micros;
@@ -109,10 +111,21 @@ struct Trial {
       c.held|=Sprint;
     }
     if (aim && f.automatic()) c.held|=Automatic;
-    if (aim && hero==3) c.held|=Aim;
+    if (aim && (hero==3 || (practice && hero==1))) c.held|=Aim;
     q.sample(c,r.now);
     if (p.toolLock==0 && f.hp<=63) press(slot,Op::Tool);
-    if (f.rage>=100 && focus) press(slot,Op::Rage);
+    if (f.rage>=100 && !f.fury && focus) press(slot,Op::Rage);
+    // Compare the same scenarios with and without deliberate primary/secondary
+    // alternation. Switching is still subject to the ordinary command queue.
+    if (practice && hero==0 && aim && focus) {
+      if (f.gun==1 && f.lastFired==1 && (f.fury || (!f.styleLock && f.ammo[2]>0)) &&
+          (f.at-focus->at).len()<=11.f && !f.reload) {
+        press(slot,Op::Switch,2); return;
+      }
+      if (f.gun==2 && (f.lastFired==2 || (f.at-focus->at).len()>12.f || !f.ammo[2])) {
+        press(slot,Op::Switch,1); return;
+      }
+    }
     if (f.melee()) {
       if (focus && f.gun==1 && !f.parryLock && (focus->boss() || focus->breed==Breed::Ram)) {
         const float gap=(focus->at-f.at).len()-focus->radius-.73f;
@@ -142,7 +155,11 @@ struct Trial {
     while (run.phase!=Phase::Result && cap-->0) {
       for (int i=0;i<team;++i) pilot(i);
       const auto start=std::chrono::steady_clock::now();
+      const auto& pilotBody=run.players[0].body;
+      const int before=pilotBody.fury, lock=pilotBody.styleLock;
       run.step();
+      if (!before && pilotBody.fury) ++skillCasts;
+      if (pilotBody.styleLock>lock) ++styleAwards;
       if (hero==2) for(int i=0;i<team;++i) if(run.players[i].body.gun==0) ++pistolShots;
       if (const auto* boss=run.leader();boss && boss->shielded) {
         if (!shielding) ++shieldStarts;
@@ -179,11 +196,11 @@ struct Trial {
     completed=run.phase==Phase::Result && run.result!=Result::None;
     const bool won=run.result==Result::Victory || run.result==Result::Evacuated;
     if(hero==2 && pistolShots!=0) return false;
-    std::printf("%s map=%d mode=%d players=%d level=%d seed=%d route=%d stage=%d wave=%d outcome=%d seconds=%.2f progress=%d/%d killed=%d peak=%zu traffic=%llu packets=%u p95us=%d p99us=%d maxus=%d role=%d shields=%d shieldTicks=%d pistolTicks=%d\n",
+    std::printf("%s map=%d mode=%d players=%d level=%d seed=%d route=%d stage=%d wave=%d outcome=%d seconds=%.2f progress=%d/%d killed=%d peak=%zu traffic=%llu packets=%u p95us=%d p99us=%d maxus=%d role=%d shields=%d shieldTicks=%d pistolTicks=%d shots=%d casts=%d style=%d\n",
       won?"PASS":completed?"LOSS":"INVALID",map,static_cast<int>(mode),team,difficulty,seed,route,run.stage,run.wave,
       static_cast<int>(run.result),static_cast<double>(run.played)/kHz,run.progress,run.required,run.slain,
       peak,static_cast<unsigned long long>(bytes),snapshots,micros[micros.size()*95/100],
-      micros[micros.size()*99/100],micros.back(),hero,shieldStarts,shieldTicks,pistolShots);
+      micros[micros.size()*99/100],micros.back(),hero,shieldStarts,shieldTicks,pistolShots,run.players[0].body.shots,skillCasts,styleAwards);
     std::fflush(stdout);
     return won;
   }

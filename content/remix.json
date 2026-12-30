@@ -33,6 +33,12 @@
   "parryTicks": 12,
   "parryCooldown": 45,
   "staggerTicks": 20,
+  "skills": [
+    ["交叉火力", "补满全部弹匣，射击加快。切枪自动装满，交替用不同武器开火时首发增伤 60%。", "交替用不同武器命中"],
+    ["移动壁垒", "立即为自己和 7 米内队友加 18 盾，每 2 秒补盾并推开近敌。自身后坐力和散布减半。", "使用工具或连续瞄准 1.5 秒"],
+    ["断空斩", "向前斩出 14 米直线剑气。近战加快，第三刀、反击和重锤会再发剑气。", "弹反成功、第三刀或重锤中心命中"],
+    ["鹰眼点名", "每 2 秒为全队标记正面至多 3 个强敌。瞄准移动不减速，额外贯穿 2 个敌人并增伤 35%。", "瞄准命中弱点或 10 米外目标"]
+  ],
   "roles": [
     ["陈sir", "男", "全能突击", "快速切枪", "保留弹药换弹更快，适合切换武器应对突袭。", "初始角色", 0, 1, 2],
     ["梨桑", "男", "重装压制", "稳固火线", "生命 135，备弹增加 25%。移动略慢，持续开火逐渐稳定。", "累计击杀 50 个敌人", 0, 3, 4],
@@ -75,7 +81,7 @@
     "gadgets": [
       { "name": "护盾发生器", "price": 120, "amount": 45 },
       { "name": "急救喷雾", "price": 100, "amount": 50 },
-      { "name": "怒能电池", "price": 140, "amount": 60 },
+      { "name": "技能电池", "price": 140, "amount": 60 },
       { "name": "相位棱镜", "price": 140, "amount": 3 },
       { "name": "冷却泵", "price": 120, "amount": 12 },
       { "name": "震荡核心", "price": 140, "amount": 100 }
@@ -585,6 +591,9 @@
     "thresholds": [1, 3, 5],
     "rules": {
       "openingSeconds": 25, "minorCards": 2,
+      "energyStart": 40, "energyPerSecond": 4, "styleBonus": 8, "styleTicks": 200, "skillTicks": 400,
+      "skillPeriod": 100, "braceTicks": 75, "guardMeters": 7, "guardShield": 18,
+      "slashMeters": 14, "slashDamage": 420, "echoDamage": 145, "scopeMeters": 10, "scanMeters": 38,
       "huntTicks": 150, "huntPercent": 35, "huntMasterPercent": 70, "shatterPercent": 35,
       "markTicks": 100, "hunterShield": 6,
       "surgeTicks": 100, "shockMeters": 3, "shockDamage": 40, "surgeShield": 8,
@@ -636,7 +645,7 @@
     ],
     [
       "狂热追击",
-      "怒气获取 +70% · 狂暴延长 3 秒",
+      "每秒自然回能提高 70% · 技能延长 3 秒",
       "破阵冲锋"
     ],
     [
@@ -666,7 +675,7 @@
     ],
     [
       "好戏加时",
-      "狂暴中每次击杀延长 0.4 秒",
+      "技能期间击杀延长 0.4 秒 · 每次最多延长 4 秒",
       "破阵冲锋"
     ],
     [
@@ -720,8 +729,8 @@
       "援护工程"
     ],
     [
-      "疾风怒号",
-      "闪避获得 10 怒气",
+      "疾风充能",
+      "角色技能未激活时，闪避获得 10 能量",
       "破阵冲锋"
     ],
     [

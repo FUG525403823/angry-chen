@@ -199,7 +199,7 @@ namespace Ac.Remix
         public float RecoilYaw, RecoilPitch, Spread, NextSpread;
         public int NextKick;
         public int Hunt,Surge,Frost,Emergency;
-        public int GadgetUses,GadgetLock;
+        public int StyleLock, GadgetUses,GadgetLock;
         public readonly Player[] Players = { new Player(), new Player(), new Player(), new Player() };
         public readonly int[] StationLock = new int[2];
         public readonly AmmoPack[] Packs = new AmmoPack[24];
@@ -255,6 +255,8 @@ namespace Ac.Remix
             if(Math.Abs(RecoilYaw)>Data.DriftLimit+.01f || RecoilPitch<0 || RecoilPitch>Data.PitchLimit+.01f ||
                Spread<0 || Spread>30 || NextSpread<0 || NextSpread>30) return false;
             Hunt=r.Byte(); Surge=r.Byte(); Frost=r.Byte(); Emergency=r.U16();
+            StyleLock=r.Byte();
+            if(StyleLock>Data.StyleTicks) return false;
             GadgetUses=r.Byte(); GadgetLock=r.U16();
             if(GadgetUses>Data.GadgetUses || GadgetLock>Data.GadgetCooldown) return false;
             StationLock[0] = r.U16(); StationLock[1] = r.U16();

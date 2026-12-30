@@ -143,7 +143,7 @@ namespace Ac.Remix
     {
         static readonly string[] BindNames={
             "向前","后退","向左","向右","冲刺","闪避","攻击","瞄准 / 弹反","装填","换枪","检视","标记",
-            "小手枪","主武器","第二武器","狂暴","工具","交互 / 救援","撤离投票","随身道具"
+            "小手枪","主武器","第二武器","角色技能","工具","交互 / 救援","撤离投票","随身道具"
         };
         static readonly string[] SettingsTabs={"声音","画面","鼠标","按键"};
         static readonly Icon[] TabIcons={Icon.Speaker,Icon.Spark,Icon.Target,Icon.Space};

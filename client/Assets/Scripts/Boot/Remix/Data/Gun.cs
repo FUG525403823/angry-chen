@@ -38,9 +38,9 @@ namespace Ac.Remix
             AimKick=aimKick; PitchCap=pitchCap; SpreadX=spreadX; SpreadY=spreadY; Kicks=kicks;
             SettleTicks=settleTicks; Alternate=alternate;
         }
-        public KickStep Predict(Gun gun,int step,bool aimed,int sustained,float yaw,float pitch)
+        public KickStep Predict(Gun gun,int step,bool aimed,int sustained,float yaw,float pitch,float stability=1f)
         {
-            float grip=(aimed?AimKick:1)*(1-Data.BraceStep*sustained);
+            float grip=stability*(aimed?AimKick:1)*(1-Data.BraceStep*sustained);
             var impulse=Kicks[step];
             float side=yaw+gun.Drift*grip*impulse.Side;
             float rise=pitch+gun.Recoil*grip*impulse.Rise*(1-Data.RecoilTaper*pitch);

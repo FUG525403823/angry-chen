@@ -202,6 +202,9 @@ struct Run {
   void action(int slot, const Action& a);
   void step();
   void playerStep(int slot);
+  void reportHits(int slot, const Shot& report);
+  void pulseSkill(int slot, float yaw, bool first);
+  void cutLine(int slot, Vec origin, Vec axis, bool first);
   void rescue(int slot);
   void rewardStage();
   void offer(Member& p);

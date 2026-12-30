@@ -23,6 +23,7 @@ bool Run::deflect(int slot, Sheep& s) {
     return false;
   }
   f.parry = f.cooldown = 0;
+  f.earnStyle();
   f.riposte = 25;
   s.state = Intent::Dizzy;
   s.timer = s.boss() ? 65 : 95;
@@ -59,7 +60,8 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
   comboTime = blade ? 40 : 0;
   const bool counter = riposte > 0;
   const bool finale = combo == 3;
-  float power = followup * tune.damage * tune.gunDamage[gun] * (fury ? 1.55f : 1.f) *
+  report.cleave=active(2) && (counter || finale || !blade);
+  float power = followup * tune.damage * tune.gunDamage[gun] *
                 (counter ? 1.6f : finale ? 1.55f : combo == 2 ? 1.2f : 1.f);
   if (tune.opening && combo == 1) power *= 1.8f;
   if (tune.switchPower && switched) power *= 1.65f;
@@ -68,7 +70,7 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
   riposte = 0;
   if (finale) cooldown += 5;
   const int before = kills;
-  int arcs = tune.chain + (fury ? 2 : 0);
+  int arcs = tune.chain;
   const float threshold = std::cos((weapon.spread + (finale ? 19.f : 0.f)) * kRad);
   for (auto& s : herd) {
     if (s.hp <= 0 || s.buried()) continue;
@@ -112,7 +114,7 @@ Shot Fighter::swing(Tick now, const Action& a, const Arena& arena, std::span<She
     hurt(s,amount,weak,report,link,precision);
     if (!s.boss() && (!blade || finale || counter))
       s.impulse = gap.unit() * (blade ? 11.f : 18.f);
-    if (tune.mark && shots%4 == 0) s.mark = 100;
+    if (tune.mark && shots%4 == 0) s.mark = std::max(s.mark,100);
     s.slow = std::max(s.slow,tune.slow);
     if (tune.burn) { s.burn = std::max(s.burn,tune.burn); s.burnOwner = owner; }
     if (arcs || (tune.kindle && !s.hp)) {

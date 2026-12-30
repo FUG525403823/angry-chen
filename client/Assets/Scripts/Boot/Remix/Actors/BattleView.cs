@@ -208,7 +208,7 @@ namespace Ac.Remix
             if(p.Hp<=0 || p.Bound>0 || session.Resuming) { feet=XZ(p.At); correction=V.zero; return; }
             if(p.Hp>0 && p.Stagger==0 && page==Page.Battle && !session.Resuming)
             {
-                float speed=(pose.Held&Held.Aim)!=0?Data.Walk*.68f:(pose.Held&Held.Sprint)!=0?Data.Sprint:Data.Walk;
+                float speed=(pose.Held&Held.Aim)!=0?Data.Walk*(p.Role==3 && p.Fury>0?1f:.68f):(pose.Held&Held.Sprint)!=0?Data.Sprint:Data.Walk;
                 V dir=Quaternion.Euler(0,pose.Yaw,0)*At(pose.X,0,pose.Z).normalized;
                 bool ice=session.State.Map==3 && Data.Maps[3].Special(origin.X,origin.Z);
                 var change=dir*speed*p.Speed*dt*(ice?Data.IceSpeed:1f);

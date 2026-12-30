@@ -17,7 +17,7 @@ namespace Ac.Remix
             if(weapon!=p.Weapon) this=default;
             var gun=Data.Weapons[p.Weapon];
             var pattern=Data.Patterns[p.Weapon];
-            var target=pattern.Predict(gun,step,aimed,p.Sustained,state.RecoilYaw,state.RecoilPitch);
+            var target=pattern.Predict(gun,step,aimed,p.Sustained,state.RecoilYaw,state.RecoilPitch,p.Role==1 && p.Fury>0?.5f:1f);
             preview=new Vector2(target.Side,target.Rise);
             // The owner snapshot already includes cards, mods and bracing.
             // For a same-frame ADS transition, approximate only the change of zoom.

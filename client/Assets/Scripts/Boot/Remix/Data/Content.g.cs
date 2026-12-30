@@ -1,7 +1,7 @@
 // Generated from content/remix.json by node tools/v3/content.mjs.
 namespace Ac.Remix {
 internal static class Data {
-    public const uint Content = 0x0a8b29a9u;
+    public const uint Content = 0x4ded531fu;
     public const int Protocol = 4;
     public const int Hz = 50;
     public const int DashTicks = 10;
@@ -80,7 +80,7 @@ internal static class Data {
     public static readonly string[] SuitDetails = { "冰蓝飞行服、护目镜与折翼背包", "朱红叠甲、金角战盔与双旗背饰", "紫黑机能服、发光猫耳与环形电源", "苔绿猎装、枝角头冠与羽箭筒", "宽檐毡帽、红领巾与旅行铺盖", "黄铜潜水盔、探照灯与双气瓶" };
     public static readonly int[] SuitPrices = { 180, 240, 220, 180, 210, 220 };
     public static readonly int[] WeaponPrices = { 150, 280, 240, 280, 240, 280, 240, 280, 240, 150, 260, 240, 260, 240, 260, 240, 260, 240 };
-    public static readonly string[] GadgetNames = { "护盾发生器", "急救喷雾", "怒能电池", "相位棱镜", "冷却泵", "震荡核心" };
+    public static readonly string[] GadgetNames = { "护盾发生器", "急救喷雾", "技能电池", "相位棱镜", "冷却泵", "震荡核心" };
     public static readonly int[] GadgetPrices = { 120, 100, 140, 140, 120, 140 };
     public static readonly int[] GadgetAmounts = { 45, 50, 60, 3, 12, 100 };
     public static readonly Gun[] Upgrades = {
@@ -400,13 +400,13 @@ internal static class Data {
         new[] { "跳跃电弧", "命中时向附近 1 个敌人传导伤害", "控场连锁" },
         new[] { "暖羊急救", "击杀回 3 生命 · 生命上限 +20", "援护工程" },
         new[] { "快装弹匣", "装填时间 -35% · 弹匣容量 +50%", "精准猎手" },
-        new[] { "狂热追击", "怒气获取 +70% · 狂暴延长 3 秒", "破阵冲锋" },
+        new[] { "狂热追击", "每秒自然回能提高 70% · 技能延长 3 秒", "破阵冲锋" },
         new[] { "灼热弹头", "子弹附加 2 秒灼烧", "控场连锁" },
         new[] { "破阵护盾", "每次闪避额外获取 12 点护盾", "援护工程" },
         new[] { "贯穿弹", "弹丸可贯穿 1 个额外目标", "精准猎手" },
         new[] { "寒霜战术", "命中减速 1.2 秒", "控场连锁" },
         new[] { "头等舱", "满弹匣第一发伤害 +80%", "精准猎手" },
-        new[] { "好戏加时", "狂暴中每次击杀延长 0.4 秒", "破阵冲锋" },
+        new[] { "好戏加时", "技能期间击杀延长 0.4 秒 · 每次最多延长 4 秒", "破阵冲锋" },
         new[] { "爆米花", "击杀时灼烧周围 4 米内敌人", "控场连锁" },
         new[] { "争分夺秒", "救援缩短至 2 秒 · 救起附加 25 盾", "援护工程" },
         new[] { "点名", "瞄准时伤害 +30% · 散布减半", "精准猎手" },
@@ -417,8 +417,14 @@ internal static class Data {
         new[] { "快切反击", "换枪后首发伤害 +65%", "破阵冲锋" },
         new[] { "超导", "对燃烧或减速的敌人增伤 35%", "控场连锁" },
         new[] { "战地补给", "工具为附近队友补弹，宿三获 12 盾", "援护工程" },
-        new[] { "疾风怒号", "闪避获得 10 怒气", "破阵冲锋" },
+        new[] { "疾风充能", "角色技能未激活时，闪避获得 10 能量", "破阵冲锋" },
         new[] { "防爆背心", "受到的伤害降低 20%", "援护工程" },
+    };
+    public static readonly string[][] Skills = {
+        new[] { "交叉火力", "补满全部弹匣，射击加快。切枪自动装满，交替用不同武器开火时首发增伤 60%。", "交替用不同武器命中" },
+        new[] { "移动壁垒", "立即为自己和 7 米内队友加 18 盾，每 2 秒补盾并推开近敌。自身后坐力和散布减半。", "使用工具或连续瞄准 1.5 秒" },
+        new[] { "断空斩", "向前斩出 14 米直线剑气。近战加快，第三刀、反击和重锤会再发剑气。", "弹反成功、第三刀或重锤中心命中" },
+        new[] { "鹰眼点名", "每 2 秒为全队标记正面至多 3 个强敌。瞄准移动不减速，额外贯穿 2 个敌人并增伤 35%。", "瞄准命中弱点或 10 米外目标" },
     };
     public static readonly string[][] Tactics = {
         new[] { "破军", "武器伤害提高 22%，包括近战和对护盾的攻击。" },
@@ -492,6 +498,20 @@ internal static class Data {
     public static readonly int[] CardSchool = { 0, 1, 2, 3, 0, 1, 2, 3, 0, 2, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 1, 3 };
     public const int OpeningSeconds = 25;
     public const int MinorCards = 2;
+    public const int EnergyStart = 40;
+    public const int EnergyPerSecond = 4;
+    public const int StyleBonus = 8;
+    public const int StyleTicks = 200;
+    public const int SkillTicks = 400;
+    public const int SkillPeriod = 100;
+    public const int BraceTicks = 75;
+    public const int GuardMeters = 7;
+    public const int GuardShield = 18;
+    public const int SlashMeters = 14;
+    public const int SlashDamage = 420;
+    public const int EchoDamage = 145;
+    public const int ScopeMeters = 10;
+    public const int ScanMeters = 38;
     public const int HuntTicks = 150;
     public const int HuntPercent = 35;
     public const int HuntMasterPercent = 70;

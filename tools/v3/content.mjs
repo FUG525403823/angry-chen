@@ -297,7 +297,7 @@ d.maps.forEach((m, i) => {
 cpp = cpp.replace('#MAP_HEADER#','').replace('#include <array>', '#include "remix/geometry.hpp"\n#include <array>');
 cpp += 'inline constexpr std::array<MapInfo, '+d.maps.length+'> kMaps{{\n'+maps+'}};\n';
 cs += '    };\n';
-const sizes = {cards:24, tactics:6, mods:27, relics:6, contracts:7, tools:3, elites:6};
+const sizes = {cards:24, skills:4, tactics:6, mods:27, relics:6, contracts:7, tools:3, elites:6};
 assert.equal(d.maps.length, 6);
 const themes = new Map();
 for (const c of d.cards) themes.set(c[2], (themes.get(c[2]) || 0) + 1);
@@ -309,7 +309,7 @@ for (const [key, count] of Object.entries(sizes)) {
   for (const [index, r] of rows.entries()) {
     // The two ammunition contracts have a distinct name and cost for the blade loadout.
     const meleeAlternative = key === 'contracts' && (index === 2 || index === 6);
-    assert.equal(r.length, key === 'cards' ? 3 : meleeAlternative ? 4 : 2);
+    assert.equal(r.length, key === 'cards' || key === 'skills' ? 3 : meleeAlternative ? 4 : 2);
     assert(r.every(x=>typeof x === 'string' && x.trim().length));
   }
   cpp += 'inline constexpr int k'+cap(key)+' = '+count+';\n';
@@ -320,6 +320,9 @@ assert.deepEqual(schools.map(row=>row[0]), [...themes.keys()]);
 assert(schools.every(row=>row.length===6 && row.every(text=>text.trim())));
 assert(recommended.length===4 && recommended.every(n=>Number.isInteger(n) && n>=0 && n<4));
 assert.deepEqual(thresholds,[1,3,5]);
+assert(rules.styleTicks<=255 && rules.energyStart<100 && rules.styleBonus<100);
+assert.equal(rules.skillTicks, 8*d.hz);
+assert.equal(rules.skillPeriod, 2*d.hz);
 for (const [key,values] of Object.entries({recommended,thresholds,
     cardSchool:d.cards.map(row=>schools.findIndex(s=>s[0]===row[2]))})) {
   cpp += 'inline constexpr std::array<int,'+values.length+'> k'+cap(key)+'{'+values.join(', ')+'};\n';

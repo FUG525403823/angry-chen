@@ -99,7 +99,7 @@ AC_TEST(remix_shop_rejects_invalid_late_and_ready_changes) {
   r.begin();
   r.fight();
   command(r,Op::Gadget);
-  AC_CHECK(!p.body.upgrades && !p.gadgetUses && !p.body.rage);
+  AC_CHECK(!p.body.upgrades && !p.gadgetUses && p.body.rage==kEnergyStart);
 }
 
 AC_TEST(remix_shop_all_legacy_kits_and_1323_distinct_valid_encodings) {

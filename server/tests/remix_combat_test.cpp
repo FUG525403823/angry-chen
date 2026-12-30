@@ -162,7 +162,7 @@ AC_TEST(remix_first_trace_retains_ground_cover_and_empty_sky_height) {
   AC_CHECK(sky && sky->endHeight < 0.f);
 }
 
-AC_TEST(remix_fury_chains_and_auto_held_has_bounded_rate) {
+AC_TEST(remix_crossfire_bursts_do_not_auto_chain_and_held_has_bounded_rate) {
   Fighter p;
   p.rage = 100;
   AC_CHECK(p.press({1, 0, 1, Op::Rage}));
@@ -170,7 +170,8 @@ AC_TEST(remix_fury_chains_and_auto_held_has_bounded_rate) {
   Sheep herd[2];
   herd[0].at = {0, 9}; herd[1].at = {3, 9}; herd[1].id = 1;
   Controls s{}; s.held = Automatic; s.pitch = -5;
-  AC_CHECK(p.step(1, s, {}, herd)->hits.size() == 2);
+  const auto shot=p.step(1,s,{},herd);
+  AC_CHECK(shot && shot->relay && shot->hits.size()==1);
   for (Tick i = 2; i <= 400; ++i) p.step(i, s, {}, herd);
   AC_CHECK_EQ(p.fury, 0);
   AC_CHECK(p.shots > 30 && p.shots < 100);

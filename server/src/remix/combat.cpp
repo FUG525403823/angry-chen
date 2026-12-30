@@ -34,12 +34,12 @@ void Recoil::settle(const GunPattern& pattern, const Controls& input, bool dashi
   if (quiet >= pattern.settleTicks && !pattern.alternate) next = 0;
 }
 
-void Recoil::kick(int weaponId, bool aimed, int sustained) {
+void Recoil::kick(int weaponId, bool aimed, int sustained, float stability) {
   const auto& weapon = kWeapons[weaponId];
   const auto& pattern = kPatterns[weaponId];
   const auto impulse = pattern.kicks[next];
   next = (next + 1) % static_cast<int>(pattern.kicks.size());
-  const float grip = (aimed ? pattern.aimKick : 1.f) * (1.f - kBraceStep * static_cast<float>(sustained));
+  const float grip = stability * (aimed ? pattern.aimKick : 1.f) * (1.f - kBraceStep * static_cast<float>(sustained));
   pitch = std::min(pattern.pitchCap, pitch + weapon.recoil * grip * impulse.rise * (1.f - kRecoilTaper * pitch));
   yaw = std::clamp(yaw + weapon.drift * grip * impulse.side, -kDriftLimit, kDriftLimit);
   bloom = std::min(weapon.maxBloom, bloom + weapon.bloom);
@@ -58,7 +58,7 @@ float Fighter::cone(bool afterShot) const {
   const float brace = 1.f - kBraceStep * static_cast<float>(braced);
   const float aim = aimed ? w.aimScale * (tune.focus ? .5f : 1.f) : 1.f;
   const float motion = recoil.motion * pattern.motionScale;
-  return (w.spread * (1.f + motion) + bloom) * brace * tune.spread * tune.dispersion[gun] * aim;
+  return (w.spread * (1.f + motion) + bloom) * brace * tune.spread * tune.dispersion[gun] * aim * (active(1) ? .5f : 1.f);
 }
 
 Fighter::Fighter() { choose(0); }
@@ -102,9 +102,12 @@ bool Fighter::press(const Action& a) {
       reload = 0;
       clicks.clear();
       switched = true;
+      if (active(0)) ammo[gun]=tune.capacity[gun];
       combo = comboTime = sustained = streakTime = riposte = 0;
       cooldown = gun == 0 && tune.quickDraw ? 0 :
                  role == 0 ? std::clamp(cooldown, 3, 6) : std::max(6, cooldown);
+      // Drawing another weapon may be quick, cycling the same barrel isn't.
+      cooldown=std::max(cooldown,recovery[gun]);
       return true;
     case Op::Reload: return startReload();
     case Op::Dash:
@@ -120,7 +123,13 @@ bool Fighter::press(const Action& a) {
     case Op::Rage:
       if (rage < 100 || fury > 0) return false;
       fury = tune.rageTicks;
-      rage = 0;
+      rage = energyRemainder = skillAge = extension = steady = 0;
+      if (role==0) {
+        ammo=tune.capacity;
+        reload=0;
+        lastFired=-1;
+      }
+      if (role==1) recoil={};
       return true;
     default: return false;
   }
@@ -130,7 +139,7 @@ void Fighter::walk(const Controls& c, const Arena& arena, float speedScale) {
   aimed = !stagger && (c.held & Aim) != 0;
   yaw = c.yaw;
   pitch = c.pitch;
-  const float speed = (c.held & Aim) ? kWalk * .68f : (c.held & Sprint) ? kSprint : kWalk;
+  const float speed = (c.held & Aim) ? kWalk * (active(3) ? 1.f : .68f) : (c.held & Sprint) ? kSprint : kWalk;
   Vec delta = c.direction() * (speed * tune.speed * speedScale / kHz);
   if (bound) { dash = 0; force = {}; }
   if (stagger || bound) delta = {};
@@ -151,7 +160,8 @@ std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& 
   walk(input, arena, speedScale);
   history.record(now, at, height);
   reduce(cooldown);
-  reduce(fury);
+  for (int& remaining:recovery) reduce(remaining);
+  skillStep(input);
   if (comboTime && --comboTime == 0) combo = 0;
   if (streakTime && --streakTime == 0) sustained = 0;
   if (stagger || parry) { clicks.clear(); return {}; }
@@ -180,12 +190,15 @@ std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& 
     clicks.pop_front();
   }
   ++shots;
-  cooldown = scaled(spec(gun).interval, tune.rate * tune.interval[gun] * (fury > 0 ? .69f : 1.f));
+  const float haste=active(0)?.8f:active(2) && melee()?.8f:1.f;
+  cooldown = scaled(spec(gun).interval, tune.rate * tune.interval[gun] * haste);
   if (melee()) return swing(now, a, arena, herd);
+  recovery[gun]=cooldown;
   --ammo[gun];
   auto shot = shoot(now, a, arena, herd);
   // Use the pre-shot aim for the entire pattern. Kick belongs to the next round.
-  recoil.kick(weaponId(gun), aimed, sustained);
+  lastFired=gun;
+  recoil.kick(weaponId(gun), aimed, sustained, active(1)?.5f:1.f);
   if (weaponId(gun) == 3) { sustained = std::min(12, sustained+1); streakTime = 15; }
   return shot;
 }
@@ -193,7 +206,10 @@ std::optional<Shot> Fighter::step(Tick now, const Controls& input, const Arena& 
 void Fighter::reward() {
   ++kills;
   if (hp > 0) hp = std::min(maxHp, hp + tune.heal);
-  if (fury > 0 && tune.extend) fury = std::min(15*kHz, fury + 20);
+  if (fury > 0 && tune.extend && extension < 4*kHz) {
+    fury += 20;
+    extension += 20;
+  }
 }
 
 void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report, int part, bool technique) {
@@ -225,7 +241,6 @@ void Fighter::hurt(Sheep& s, int amount, bool critical, Shot& report, int part, 
   if (slain) reward();
   if(s.worm() && s.canCut(part)) s.links[part].wear+=dealt;
   const auto contact=s.worm() && part>0?s.links[part].at:s.at;
-  if (fury == 0) rage = std::min(100, rage + scaled((slain ? 8 : 0) + (critical ? 2 : 1), tune.rageGain));
   for (auto& hit : report.hits) {
     if (hit.id == s.id) {
       hit.amount += dealt;
@@ -246,6 +261,9 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
   const Vec origin = pose.at;
   const bool focus = tune.focus && aimed;
   float power = followup * tune.damage * tune.gunDamage[gun] * (focus ? 1.3f : 1.f);
+  const bool relay=active(0) && lastFired!=gun;
+  if (relay) power*=1.6f;
+  if (active(3) && aimed) power*=1.35f;
   if (tune.opening && ammo[gun] + 1 == tune.capacity[gun]) power *= 1.8f;
   if (tune.switchPower && switched) power *= 1.65f;
   switched = false;
@@ -254,6 +272,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
   const float up = std::sin(elevation), flat = std::cos(elevation);
   const float coneRadius = std::tan(cone() * kRad);
   Shot report{weaponId(gun), origin, origin + axis * weapon.range, {}};
+  report.relay=relay;
   report.pattern.step = recoil.next;
   // Work in the sight plane, so a wide fan remains horizontal when looking
   // uphill. Simultaneous pellets share a roll, never a separate trigger.
@@ -285,10 +304,11 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
     Sheep* pierced=nullptr;
     std::array<int,kMaxChains> hitChains{};
     int visited=0;
-    for (int penetration = 0; penetration <= tune.pierce; ++penetration) {
+    const int limit=tune.pierce+(active(3) && aimed ? 2 : 0);
+    for (int penetration = 0; penetration <= limit; ++penetration) {
       Sheep* victim = nullptr;
       float nearest = stop;
-      bool crit = false;
+      bool crit = false, weak = false;
       int part = -1;
       for (auto& s : herd) {
         if (s.hp <= 0 || &s==pierced || s.buried()) continue;
@@ -337,7 +357,8 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
         nearest = along;
         part = -1;
         victim = &s;
-        crit = (s.breed==Breed::Platinum ? above < -s.radius*.23f : above > s.radius * .36f) || s.state == Intent::Dizzy || s.mark > 0;
+        weak = (s.breed==Breed::Platinum ? above < -s.radius*.23f : above > s.radius * .36f) || s.state == Intent::Dizzy;
+        crit = weak || s.mark > 0;
       }
       if (penetration == 0) {
         const Impact impact{origin + dir * nearest, std::max(0.f, eye + slope * nearest), nearest < weapon.range};
@@ -355,14 +376,14 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
       if(victim->worm()) {
         if(visited>=kMaxChains) break;
         hitChains[visited++]=victim->id;
-        if(part<0) crit=true;
+        if(part<0) crit=weak=true;
       }
       const float falloff = shellLoad() && nearest > 10 ? .68f : 1.f;
-      const float mult = (crit ? tune.critical : 1.f) * (fury > 0 ? 1.55f : 1.f) * falloff;
+      const float mult = (crit ? tune.critical : 1.f) * falloff;
+      if (role==3 && aimed && (nearest>=kScopeMeters || (victim->shielded ? part>=0 :
+          victim->worm()?part<0:weak))) report.precise=true;
       if (victim->shielded) {
         const float bonus = part >= 0 ? partDamage * tune.critical / 1.6f : 1.f;
-        // Fury already accelerates attacks. Armor absorbs its raw damage bonus,
-        // never reducing a bullet below its non-fury shield damage.
         hurt(*victim, scaled(weapon.damage, power * bonus * falloff * (role == 3 && aimed && part < 0 ? 1.48f : 1.f)), false, report, part);
         break;
       }
@@ -375,7 +396,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
           other.burnOwner = owner;
         }
       }
-      if (tune.mark && shots % 4 == 0) victim->mark = 100;
+      if (tune.mark && shots % 4 == 0) victim->mark = std::max(victim->mark,100);
       if (role == 3 && aimed) victim->mark = 125;
       if (tune.burn) victim->burnOwner = owner;
       victim->slow = std::max(victim->slow, tune.slow);
@@ -383,7 +404,7 @@ Shot Fighter::shoot(Tick now, const Action& a, const Arena& arena, std::span<She
       if (shellLoad() && !victim->boss())
         victim->impulse = victim->impulse + dir * (2.f * tune.knockback);
       if (i == 0) {
-        int hops = tune.chain + (fury > 0 ? 2 : 0);
+        int hops = tune.chain;
         for (auto& other : herd) {
           if (hops == 0) break;
           if (other.id == victim->id || other.worm() || other.hp <= 0 || (other.at - victim->at).len() > 5.f) continue;

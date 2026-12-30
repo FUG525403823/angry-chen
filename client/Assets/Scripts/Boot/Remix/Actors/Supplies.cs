@@ -77,7 +77,7 @@ namespace Ac.Remix
                 t.rotation=Quaternion.Euler(0,Clock*56,0);
             }
         }
-        static string GadgetStat(int id) => id==1?"护盾":id==2?"生命":"怒气";
+        static string GadgetStat(int id) => id==1?"护盾":id==2?"生命":"技能能量";
         public static string GadgetSummary(int id)
         {
             int n=Data.GadgetAmounts[id-1];
@@ -112,7 +112,7 @@ namespace Ac.Remix
             var s=session.State;
             string why=s.GadgetUses==0?"道具已用完，下局补满":s.GadgetLock>0?"道具冷却中":
                 id==1 && p.Shield>=100?"护盾已满":id==2 && p.Hp>=p.MaxHp?"生命已满":
-                id==3 && p.Fury>0?"狂暴中无法充能":id==3 && p.Rage>=100?"怒气已满":
+                id==3 && p.Fury>0?"技能生效中":id==3 && p.Rage>=100?"能量已满":
                 id==4 && p.Immune>=Data.GadgetAmounts[3]*Data.Hz?"免伤已生效":
                 id==5 && p.ToolLock==0?"工具已就绪":"";
             if(why.Length==0) { Press(Op.Gadget);return; }
