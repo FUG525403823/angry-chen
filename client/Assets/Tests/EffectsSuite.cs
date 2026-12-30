@@ -11,6 +11,8 @@ namespace Ac.Tests
     {
         public static void Register()
         {
+            SelfTest.Add("effects.straight_release", ChecksRelease);
+            SelfTest.Add("effects.damage_bearing", ChecksBearing);
             SelfTest.Add("effects.viewmodel_params", ChecksViewModel);
             SelfTest.Add("effects.anim_table", ChecksAnim);
             SelfTest.Add("effects.tracer_pool", ChecksTracer);
@@ -19,6 +21,52 @@ namespace Ac.Tests
             SelfTest.Add("effects.screen_feedback", ChecksScreen);
             SelfTest.Add("effects.ammo_gate", ChecksAmmoGate);
             SelfTest.Add("effects.zero_alloc", ChecksZeroAlloc);
+        }
+
+        private static void ChecksRelease()
+        {
+            for (int step = 1; step <= 3; step++)
+            {
+                var axis = Ac.Remix.BladeStroke.Direction(step).normalized;
+                SelfTest.True(axis.y < 0 && axis.z == 0 && (step == 1 ? axis.x < 0 : step == 2 ? axis.x > 0 : axis.x == 0),
+                    "opposite diagonals, then a vertical cut", step.ToString());
+                foreach (float range in new[] { 3f, 3.8f })
+                {
+                    float previous = 0;
+                    for (int frame = 0; frame <= 240; frame++)
+                    {
+                        float t = frame / 240f;
+                        var edge = new Ac.Remix.BladeStroke.Edge(step, t, range);
+                        SelfTest.True(edge.Distance >= previous && edge.Distance <= range &&
+                            edge.End >= edge.Start && edge.Fade >= 0 && edge.Fade <= 1,
+                            "forward travel without a reversed edge", step + "/" + frame);
+                        if (t >= .84f || t <= Ac.Remix.Strike.Windup(step))
+                            SelfTest.True(edge.Fade == 0, "no flash before or after the cut", step + "/" + frame);
+                        previous = edge.Distance;
+                    }
+                    var hit = new Ac.Remix.BladeStroke.Edge(step, Ac.Remix.Strike.Contact(step), range);
+                    SelfTest.True(previous == range && hit.Fade > .99f && hit.End - hit.Start > 1.2f,
+                        "visible blade at contact and matched reach", step.ToString());
+                }
+            }
+        }
+
+        private static void ChecksBearing()
+        {
+            for (int yaw = 0; yaw < 360; yaw += 15)
+            {
+                var aim = Quaternion.Euler(0, yaw, 0);
+                var right = aim * Vector3.right;
+                foreach (var world in new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left })
+                {
+                    var d = Quaternion.Inverse(aim) * world;
+                    var screen = Ac.Remix.ImpactBearing.Project(world * 5, right);
+                    SelfTest.True(Vector2.Distance(screen, new Vector2(d.x, d.z)) < .00001f,
+                        "damage rotates with view", yaw + " " + world);
+                }
+                SelfTest.True(Ac.Remix.ImpactBearing.Project(Vector3.up, right) == Vector2.zero,
+                    "no invented direction for floor damage", yaw.ToString());
+            }
         }
 
         private static void ChecksViewModel()

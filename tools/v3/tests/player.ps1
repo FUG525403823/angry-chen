@@ -2,11 +2,13 @@
 param(
     [Parameter(Mandatory=$true)][string]$Player,
     [Parameter(Mandatory=$true)][string]$Output,
-    [ValidateSet('Bosses','Challenge','Signature','Inspect','Arsenal','Strikes','Volley','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
+    [ValidateSet('Bosses','Challenge','Signature','Inspect','Arsenal','Strikes','Volley','Powers','Clip','Showroom','Shop','Menus','Display','Pause','Music','Ranch','Tour','Endless','Field','FrameTime','Startup')][string]$Case='Field',
     [ValidateRange(0,5)][int]$Map=0,
     [ValidateRange(0,14)][int]$Boss=12,
     [ValidateRange(0,3)][int]$Role=0,
     [ValidateRange(0,7)][int]$Route=7,
+    [ValidateRange(0,3)][int]$School=0,
+    [ValidateRange(0,2)][int]$Tool=2,
     [ValidateRange(0,3)][int]$Difficulty=0,
     [ValidateRange(0,63)][int]$Mods=61,
     [ValidateRange(1,120)][int]$Seconds=20,
@@ -67,6 +69,10 @@ $extra=switch($Case) {
         if($Role -eq 2){ throw 'Volley requires a role with an automatic weapon' }
         $expected=@('loaded','volley','half','low','empty','refilled')
         @('-proofMode','2','-proofVolley','1')
+    }
+    'Powers' {
+        $expected=@('opening','core','utility','incoming')
+        @('-proofMode','2','-proofSchool',$School)
     }
     'Strikes' {
         $Role=2
@@ -150,7 +156,7 @@ if($ReleaseCheck){
     if($Case -ne 'Menus'){throw '-ReleaseCheck requires -Case Menus'}
     $options+=@('-proofCheck','1')
 }
-if(!$Career){$options+=@('-proofTool','2','-proofMods',$Mods,'-proofRole',$Role)}
+if(!$Career){$options+=@('-proofTool',$Tool,'-proofMods',$Mods,'-proofRole',$Role)}
 if($previewProfile){$options+=@('-proofPreview','1')}
 if($Silent -and $Case -ne 'Clip') {
     if($Case -eq 'Music'){throw 'The scheduled music check needs the 1% test mix'}
@@ -252,7 +258,8 @@ try {
     if($Case -eq 'Volley' -and !($lines -match 'volley complete gun=[138] shots=[1-9]')){
         throw 'Missing automatic fire and reload cycle'
     }
-    if($Case -eq 'Strikes' -and !($lines -match 'three straight cuts and hammer complete hits=[1-9]')){
+    if($Case -eq 'Strikes' -and (!($lines -match 'three straight cuts and hammer complete hits=[1-9]') -or
+        !($lines -match 'straight mesh frames=\d+,\d+,\d+ maxDriftMeters='))){
         throw 'Melee hit or swing missing'
     }
     if($Case -eq 'Clip') {

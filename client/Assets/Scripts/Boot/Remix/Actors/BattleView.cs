@@ -245,26 +245,17 @@ namespace Ac.Remix
         {
             audioRig.Emit(e,session.Slot);
             Notice(e);
-            if(e.Kind==Fx.Split) {
-                var cut=XZ(e.At,.81f);
-                for(int j=0;j<24;j++) Particle(cut,Radius(j*137,4+j%5)+V.up*(j%7),Trail.Spark);
-                combatLight.Break(cut,Surface.Shell,true);
-            }
+            if(e.Kind==Fx.Damage && e.Slot==session.Slot) {ui.Hurt(e);ObserveAbility(e);}
             if(e.Kind==Fx.Snort) {
                 if(e.Amount==4) LaunchGlob(e);
                 if(e.Amount==2) for(int j=0;j<23;++j)
                     Particle(XZ(e.At,1.12f)+Radius(360f*j/23,1.5f),Radius(360f*j/23,9)+V.up*3,Trail.Spark);
             }
-            if(e.Kind==Fx.Ability) {
-                if(e.Slot==session.Slot) ui.PulseCore(e.Amount,e.Flags==3);
-                if(e.Amount!=0 && e.Flags!=3) {
-                    float radius=e.Amount==1?(e.Flags>0?Data.ShockMasterMeters:Data.ShockMeters):
-                        e.Amount==2?Data.FrostMeters:Data.AidMeters;
-                    for(int k=0;k<28;k++) {
-                        var axis=Radius(k*360f/28,1);
-                        Particle(XZ(e.At,.24f)+axis*radius*.72f,axis*4+V.up*(e.Amount==3?7:2),Trail.Spark);
-                    }
-                }
+            if(e.Kind==Fx.Ability && e.Slot==session.Slot && e.Flags==3)
+                ui.PulseCore(e.Amount,true);
+            if(e.Kind==Fx.Tool || e.Kind==Fx.Heal || e.Kind==Fx.Roar || e.Kind==Fx.Dodge) {
+                combatLight.Utility(e,e.Slot==session.Slot);
+                ObserveAbility(e);
             }
             if(e.Kind==Fx.Pickup && e.Slot==session.Slot && e.Flags>0 && e.Flags<SupplyNames.Length) {
                 supplyUntil=Clock+1.7f;
@@ -285,11 +276,11 @@ namespace Ac.Remix
                 if(own) center=V.Lerp(center,view.transform.position+view.transform.forward*.61f,.74f);
                 combatLight.Parry(center,own);
             }
-            if(e.Kind==Fx.Shatter || e.Kind==Fx.Canister) {
-                combatLight.Break(XZ(e.At,e.Kind==Fx.Shatter?2:.4f),Surface.Shield,true);
-                for(int i=0;i<16;i++) Particle(XZ(e.At,e.Kind==Fx.Shatter?2:.4f),
-                    UnityEngine.Random.onUnitSphere*9+V.up*2,Trail.Spark);
-                audioRig.Play(e.Kind==Fx.Shatter?7:9,XZ(e.At),false,.86f);
+            if(e.Kind==Fx.Canister) {
+                var p=XZ(e.At,.41f);
+                combatLight.Break(p,Surface.Shield,false);
+                combatLight.Fracture(p,e.Amount>0?0x75f6eb:0xabdaff,false,false);
+                audioRig.Play(61,p,false,.79f);
             }
             if (e.Kind==Fx.Crash)
             {

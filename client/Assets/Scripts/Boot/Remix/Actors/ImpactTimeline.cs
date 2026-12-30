@@ -40,6 +40,23 @@ namespace Ac.Remix
             bool own=e.Slot==session.Slot;
             var p=session.State.Players[e.Slot];
             bool hit=e.Kind==Fx.Hit;
+            if(e.Kind==Fx.Ability && e.Flags!=3 && e.Amount>=0 && e.Amount<4)
+                Schedule(new Contact { Event=e, Step=-1, Point=XZ(e.At), Due=impactTime });
+            if(e.Kind==Fx.Shatter || e.Kind==Fx.Split) {
+                var point=XZ(e.At,e.Kind==Fx.Shatter?1.74f:.81f);
+                float when=impactTime;
+                // Breaks can be attributed to the host rather than the attacker.
+                // Match by the impact on that shell, even on the last armour tick.
+                for(int i=contactCount-1;i>=0;i--) {
+                    var prior=contactsDue[i];
+                    if(prior.Event.Kind!=Fx.Hit || prior.Step<0 ||
+                       (XZ(prior.Event.At)-XZ(e.At)).sqrMagnitude>6.25f) continue;
+                    when=Mathf.Max(when,prior.Due);
+                    if(e.Kind==Fx.Shatter) contactsDue[i].Surface=Surface.Shield;
+                    break;
+                }
+                Schedule(new Contact {Event=e,Point=point,Due=when,Step=-1});
+            }
             if(e.Id!=previousFx+1 || actionSlot!=e.Slot || impactTime>actionExpires ||
                !hit && !(e.Kind==Fx.Pickup && e.Flags==4)) actionId=0;
             previousFx=e.Id;
@@ -60,6 +77,8 @@ namespace Ac.Remix
                 }
             }
             if(hit) {
+                if(actionId!=0 && actionStep>=0 && actionDue>impactTime &&
+                   (e.Id==actionId+1 || e.Id==actionId+2)) AlignPerks(e);
                 V point=XZ(e.At);
                 V from=actionId!=0?actionOrigin:XZ(p.At);
                 V push=(point-from).normalized;
@@ -91,6 +110,26 @@ namespace Ac.Remix
                 }
                 if(found) model.Retire(Mathf.Max(0,death.Due-impactTime),death.Direction);
                 Schedule(death);
+            }
+        }
+        // Run::trigger emits perks BEFORE the Swing. Match the contiguous
+        // prefix to the primary hit coordinates. Never delay independent
+        // healing, tools, or an earlier echo from a different impact point.
+        void AlignPerks(Effect hit)
+        {
+            uint before=actionId;
+            bool area=false;
+            for(int i=contactCount-1;i>=0;i--) {
+                ref var c=ref contactsDue[i];
+                var e=c.Event;
+                if(e.Id>=actionId) continue;
+                if(e.Id+1!=before || e.Slot!=hit.Slot || c.Due!=impactTime) break;
+                if(e.Kind==Fx.Ability && e.Amount!=3 && e.At.X==hit.At.X && e.At.Z==hit.At.Z) {
+                    area=e.Amount==1 || e.Amount==2;
+                    c.Attack=actionId;
+                } else if(!area || e.Kind!=Fx.Hit || c.Attack!=e.Id) break;
+                c.Due=actionDue;
+                before=e.Id;
             }
         }
         Surface ContactMaterial(Breed kind)
@@ -164,6 +203,46 @@ namespace Ac.Remix
         {
             var e=c.Event;
             bool own=e.Slot==session.Slot;
+            if(e.Kind==Fx.Shatter) {
+                combatLight.Break(c.Point,Surface.Shield,true);
+                V shell=c.Point;
+                foreach(var pair in sheep) {
+                    var leader=pair.Value;
+                    if(leader.Retiring || leader.Kind!=Breed.Boss) continue;
+                    shell=leader.VisibleContact(view.transform,shell,true,false);
+                    break;
+                }
+                combatLight.Fracture(shell,0x44cbff,true,false);
+                audioRig.Play(60,c.Point,false,.79f);
+                ObserveAbility(e);
+                return;
+            }
+            if(e.Kind==Fx.Split) {
+                V joint=(c.Point+XZ(e.Dest,c.Point.y))*.5f;
+                float lead=Mathf.Clamp(V.Distance(joint,view.transform.position)-.57f,0,Data.WormRadius+.18f);
+                V cut=V.MoveTowards(joint,view.transform.position,lead);
+                combatLight.Fracture(cut,e.Flags==13?0x61e6ff:e.Flags==14?0xaff839:0xff963b,false,true);
+                combatLight.Break(c.Point,Surface.Shell,true);
+                audioRig.Play(29,c.Point,false,.93f);
+                ObserveAbility(e);
+                return;
+            }
+            if(e.Kind==Fx.Ability) {
+                if(proofSchool>=0 && own && c.Attack!=0)
+                    Debug.Log("[proof] perk paired attack="+c.Attack+" perk="+e.Id+" step="+weapon.StrikeStep+
+                        " phase="+weapon.StrikePhase+" due="+c.Due+" presented="+impactTime);
+                V source=c.Point;
+                if(e.Amount==0) {
+                    Locate(ref source,out int id,out _);
+                    if(sheep.TryGetValue(id,out var target)) source=target.VisibleContact(view.transform,source,true,own);
+                    source=V.MoveTowards(source,view.transform.position,Mathf.Min(.14f,.14f*V.Distance(source,view.transform.position)));
+                }
+                combatLight.Core(e,own,source);
+                audioRig.Play(56+e.Amount,c.Point,own,own?(e.Amount==0?.27f:.48f):.31f);
+                if(own) ui.PulseCore(e.Amount,false);
+                ObserveAbility(e);
+                return;
+            }
             if(e.Kind==Fx.Swing) {
                 V ahead=c.Direction.normalized;
                 V foot=c.Point+ahead*1.49f;

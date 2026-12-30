@@ -14,7 +14,7 @@ namespace Ac.Remix
         Text barrierHelp, heroNotice;
         Ability rage, dash, tool, gadget;
         Text gadgetCount;
-        PanelInk flash;
+        DamageCompass flash;
         GameObject shieldRoot, scope;
         Emblem weapon, targetIcon, reloadIcon;
         readonly Text[] tags=new Text[4];
@@ -47,7 +47,8 @@ namespace Ac.Remix
             top.rectTransform.localRotation=Quaternion.Euler(0,0,-90);
             scope=Mark(page,Icon.Scope,0,0,807,Alpha(C(0x0a1229),.86f)).gameObject;
             scope.SetActive(false);
-            flash=Panel(page,0,0,4000,2100,Color.clear);
+            flash=Rect(page,"Incoming",0,0,1600,900).gameObject.AddComponent<DamageCompass>();
+            flash.raycastTarget=false;
             tipLava=Label(page,"",0,-226,21,Sun,640,TextAnchor.MiddleCenter,false,2);
             beacon=Label(page,"",0,0,23,Aqua,240,TextAnchor.MiddleCenter,false,2);
             bool bossFight=s.Goal==Goal.King || s.Goal==Goal.Captain;
@@ -150,6 +151,10 @@ namespace Ac.Remix
                 shade.effectColor=Dark;shade.effectDistance=new Vector2(1,-2);
             }
             reloadTotal=0;hitAt=-10;hitGroup=0;
+        }
+        public void Hurt(Effect e)
+        {
+            if(flash) flash.Notice(e);
         }
         public void Confirm(Effect e,uint group,Surface surface)
         {
@@ -309,7 +314,7 @@ namespace Ac.Remix
             }
             if(isBoss && s.BossId>=12) WormBars(link,view);
             if(p.Hp==0) hint=p.SelfSave && s.Team==1?"长按 "+game.Key(Bind.Use)+" 自救":"等待救援";
-            flash.color=Alpha(Coral,Mathf.Clamp01(p.LastHit/18f)*.22f);
+            flash.UpdateView((RectTransform)Root.parent,view,p);
             bool sight=p.Hp>0 && !game.Inspecting;
             bool aiming=(game.Pose.Held&Held.Aim)!=0 && p.Reload==0 && !s.Carrying;
             bool scoped=p.Weapon==7 && aiming;
@@ -364,7 +369,6 @@ namespace Ac.Remix
             tip.color=Paper;
             if(p.Stagger>0) {
                 hint="僵直  "+(p.Stagger/(float)Data.Hz).ToString("0.0"); tip.color=Coral;
-                flash.color=Alpha(Coral,.235f);
             } else if(p.Riposte>0 && p.Weapon==5) { hint="反击";tip.color=Aqua; }
             else if(p.Weapon==5 && p.Hp>0 && !s.Carrying && p.Revive==0) {
                 string incoming=CloseRush(game);

@@ -38,6 +38,10 @@ namespace Ac.Remix
             proofStart=Clock;
             SetupPartyProof();
             reviewStrikes=Arg("-proofStrikes")=="1";
+            if(int.TryParse(Arg("-proofSchool"),out int school) && school>=0 && school<4) {
+                proofSchool=school;
+                if(!audioRig.CheckImpactClips()) { Debug.LogError("[proof] impact clips"); Application.Quit(4); }
+            }
             if(Arg("-proofMenus")=="1") VerifyCareer();
             if(Arg("-proofShop")=="1") {
                 VerifyShop();
@@ -367,7 +371,7 @@ namespace Ac.Remix
                 bool opening=s.Phase==Phase.Opening;
                 Capture(opening?"opening":"draft-"+s.Stage);
                 if(s.Elapsed>56 && session.Me.Choice<0)
-                    Press(Op.Pick,opening?(partyProof?session.Slot:Data.Recommended[session.Me.Role]):0);
+                    Press(Op.Pick,opening?(partyProof?session.Slot:proofSchool>=0?proofSchool:Data.Recommended[session.Me.Role]):0);
                 return;
             }
             if (page==Page.End)
@@ -394,6 +398,8 @@ namespace Ac.Remix
                 if(!Solo) {Application.Quit(4);return;}
                 Press(Op.Pause,1);Show(Page.Pause);return;
             }
+            if(fractureAt>=0 && Clock-fractureAt>.102f) Capture("fracture");
+            if(proofSchool>=0) { ReviewAbilities(s);return; }
             if(reviewStrikes) { ReviewStrikes(s);return; }
             if (Arg("-proofInspect")=="1") { ReviewInspection(s);return; }
             if(reviewGear) { ReviewGear(s); return; }

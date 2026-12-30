@@ -17,21 +17,37 @@ namespace Ac.Remix
                 int light=ready?Lit(Mint):Steel;
                 if(locker) {
                     a.Ring(V.up*.045f,2.45f,.078f,light,36,true);
-                    a.Tube(V.zero,V.up*.13f,.93f,.84f,Ink,8);
-                    a.Box(V.up*.54f,At(1.15f,.94f,.76f),Steel,.09f);
+                    a.Tube(V.zero,V.up*.13f,.93f,.84f,Metallic(Ink),16);
+                    a.Tube(V.up*.085f,V.up*.121f,.884f,.872f,light,16);
+                    a.Box(V.up*.54f,At(1.15f,.94f,.76f),Metallic(Steel),.09f);
+                    for(int s=-1;s<=1;s+=2) {
+                        a.Box(At(0,.53f,s*.377f),At(.84f,.54f,.07f),Ink,.034f);
+                        for(int j=-2;j<=2;j++)
+                            a.Box(At(j*.135f,.529f,s*.416f),At(.074f,.306f,.022f),
+                                ready?light:Metallic(Steel),.006f,0,0,-16);
+                    }
                     a.Box(V.up*.9f,At(1.21f,.09f,.8f),light,.02f);
                     a.Tube(V.up,V.up*2.25f,.06f,.05f,Ink,8);
-                    a.Tube(V.up*2.25f,V.up*2.59f,.145f,.13f,light,8);
+                    a.Tube(V.up*2.25f,V.up*2.59f,.145f,.13f,light,16);
+                    a.Tube(V.up*2.59f,V.up*2.64f,.147f,.114f,Metallic(Ink),16);
                 }
                 V center=V.up*(locker?1.31f:.3f);
-                a.Box(center,At(1.02f,.48f,.6f),Ink,.06f);
+                a.Box(center,At(1.02f,.48f,.6f),Lacquer(0x202b41),.06f);
+                a.Box(center-V.up*.191f,At(1.036f,.062f,.618f),Metallic(Steel),.016f);
+                if(!locker) {
+                    a.Box(center+V.up*.339f,At(.41f,.059f,.074f),Metallic(Steel),.019f);
+                    for(int j=-1;j<=1;j+=2)
+                        a.Box(center+At(j*.172f,.289f,0),At(.062f,.101f,.074f),Metallic(Steel),.014f);
+                }
                 a.Box(center+V.up*.21f,At(1.06f,.1f,.65f),light,.015f);
                 for(int side=-1;side<=1;side+=2) {
-                    a.Box(center+V.right*side*.36f,At(.084f,.53f,.63f),Steel,.012f);
+                    a.Box(center+V.right*side*.36f,At(.084f,.53f,.669f),Metallic(Steel),.012f);
+                    for(int j=-1;j<=1;j+=2)
+                        a.Box(center+At(side*.36f,.089f,.345f*j),At(.142f,.147f,.04f),Metallic(Gold),.012f);
                     for(int j=-1;j<=1;++j) {
                         V round=center+At(.138f*j,-.12f,side*.306f);
-                        a.Tube(round,round+V.up*.17f,.049f,.049f,Gold,6);
-                        a.Tube(round+V.up*.17f,round+V.up*.245f,.049f,0,Lit(Cream),6);
+                        a.Tube(round,round+V.up*.17f,.049f,.049f,Metallic(Gold),10);
+                        a.Tube(round+V.up*.17f,round+V.up*.245f,.049f,0,Lit(Cream),10);
                     }
                 }
                 if(!locker) a.Ring(V.up*.018f,.76f,.052f,light,20,true);
@@ -77,14 +93,9 @@ namespace Ac.Remix
         void GadgetFeedback(Effect e)
         {
             int id=e.Flags-4;
-            if(id>=4 && e.Amount>0) {
-                int count=id==6?36:16;
-                for(int i=0;i<count;i++) {
-                    var dir=Radius(360f*i/count,1);
-                    float radius=id==6?Data.PulseMeters*.66f:id==4?.84f:1.2f;
-                    Particle(XZ(e.At,id==6?.19f:.68f)+dir*radius,
-                        dir*(id==6?12:id==4?1:-6)+V.up*(id==6?2:6),Trail.Spark);
-                }
+            if(e.Amount>0) {
+                combatLight.Gadget(e,id,e.Slot==session.Slot);
+                ObserveAbility(e);
             }
             if(e.Slot!=session.Slot) return;
             string detail=id<=3?GadgetStat(id)+" +"+e.Amount:id==4?"免伤 "+e.Amount+" 秒":

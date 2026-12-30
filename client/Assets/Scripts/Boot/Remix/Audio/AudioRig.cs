@@ -139,22 +139,23 @@ namespace Ac.Remix
             switch(e.Kind)
             {
                 case Fx.Snort: Play(e.Amount==2?28:e.Amount>=6?30:27,at,false,.57f); break;
-                case Fx.Split: Play(29,at,false,.93f); break;
                 case Fx.Deflect: Play(21,at,own,.8f); break;
                 case Fx.Stagger: if(own) Play(22,at,true,.77f); break;
                 case Fx.Swing:
                     Play(e.Amount==6?48:44+Mathf.Clamp(e.Flags,1,3),at,own,own?.66f:.39f);
                     break;
                 case Fx.Shot: Play(WeaponSound(e.Amount),at,own,own?.76f:.47f); break;
-                case Fx.Damage: if(own) Play(3,at,true,.9f); break;
+                case Fx.Damage: if(own) Play(e.Amount==0?64:3,at,true,e.Amount==0?.69f:.83f); break;
                 case Fx.Dodge: Play(5,at,own,.58f); break;
                 case Fx.Ping: Play(7,at,false,.75f); break;
                 case Fx.Charge: Play(8,at,false,.85f); break;
                 case Fx.Crash: Play(9,at,false,.85f); break;
                 case Fx.Pickup:
-                    if(e.Flags==10) { if(e.Amount>0) Play(9,at,own,.66f); break; }
-                    Play(6,at,own,.62f); break;
-                case Fx.Heal: case Fx.Tool: case Fx.Roar: Play(6,at,own,.62f); break;
+                    if(e.Flags==10) { if(e.Amount>0) Play(57,at,own,.66f); break; }
+                    Play(e.Flags==5 || e.Flags==8?59:e.Flags==7?62:e.Flags==9?63:6,at,own,.55f); break;
+                case Fx.Heal: Play(6,at,own,.61f);break;
+                case Fx.Tool: Play(e.Amount==1?58:e.Amount==2?63:6,at,own,.58f);break;
+                case Fx.Roar: Play(62,at,own,.62f); break;
                 case Fx.Hazard: Play(12,at,false,.35f); break;
             }
         }

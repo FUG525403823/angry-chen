@@ -5,8 +5,8 @@ namespace Ac.Remix
 {
     internal sealed partial class AudioRig
     {
-        const int ImpactClipCount=56;
-        static float ContactLength(int id) => id==48?.35f:id<=47?.219f:id==54?.42f:id==55?.12f:.279f;
+        const int ImpactClipCount=65;
+        static float ContactLength(int id) => id>=56?(id==56?.119f:id==60?.51f:id==64?.24f:.407f):id==48?.35f:id<=47?.219f:id==54?.42f:id==55?.12f:.279f;
         static double ImpactNoise(int id,double t,double q,double air,double bass)
         {
             // Decouple air displacement from contact. The first transient is
@@ -41,6 +41,31 @@ namespace Ac.Remix
                     double echo=Math.Max(0,t-.039);
                     return .94*air*snap+(1.95*bass+Wave(45*t+1.83*(1-Math.Exp(-t*85))))*Math.Exp(-10*t)
                         +.37*Wave(118*echo)*Math.Exp(-31*echo);
+                case 56: // Hunt, twin jaws close on a mark.
+                    return (.66*air+.84*Wave(1811*t))*snap+
+                        .47*Wave(2716*t)*Math.Exp(-Math.Abs(t-.031)*71);
+                case 57: // Compression front with a short, grainy return.
+                    return (1.67*bass+Wave(51*t+1.82*(1-Math.Exp(-t*42))))*Math.Exp(-t*11)
+                        +.37*air*Math.Exp(-Math.Abs(t-.087)*22);
+                case 58: // A brittle ice bloom. Stagger the tiny fractures.
+                    double chill=.74*Wave(2410*t-810*t*t)+.41*Wave(3299*t);
+                    return (chill+.38*air)*Math.Exp(-t*15)+.78*bass*Math.Exp(-t*8)
+                        +air*(.53*Math.Exp(-Math.Abs(t-.077)*77)+.32*Math.Exp(-Math.Abs(t-.146)*89));
+                case 59: // Expanding ward.
+                    return (.58*Wave(233*t+381*t*t)+.27*Wave(705*t+442*t*t)+.46*bass)*Math.Exp(-t*8);
+                case 60: // Shield pane separates and falls.
+                    double splinters=Wave(2152*t-1536*t*t)+Wave(3677*t-960*t*t);
+                    return (slam+air*snap)*.94+(.46*air+.33*splinters)*Math.Exp(-t*8)
+                        +(.56*bass+.21*air)*Math.Exp(-Math.Abs(t-.149)*21);
+                case 61: // Coolant valve and pressure hiss.
+                    return .9*slam+.34*Wave(963*t)*snap+(air-bass)*.91*Math.Exp(-Math.Abs(t-.063)*11);
+                case 62: // Rage ignition.
+                    return (1.57*bass+.84*Wave(71*t+165*t*t)+.22*air)*Math.Exp(-Math.Abs(t-.064)*9);
+                case 63: // Supply clamp locks in two steps.
+                    return (.83*air+.55*Wave(861*t))*snap+.55*slam+
+                        (.48*air+.66*Wave(1276*t))*Math.Exp(-Math.Abs(t-.139)*51);
+                case 64: // Armour takes all the incoming damage.
+                    return .49*slam+(.71*Wave(538*t-346*t*t)+.41*Wave(881*t)+.58*air)*Math.Exp(-t*21);
                 default: // Weak-point latch.
                     return (Wave(1949*t)*.66+Wave(2987*t)*.38+air*.54)*Math.Exp(-39*t);
             }

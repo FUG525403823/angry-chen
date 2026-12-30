@@ -23,27 +23,42 @@ namespace Ac.Remix
         {
             if(map>=6 && (map!=11 || n<2)) return Cached("Royal weak point "+map,a=>{
                 int core=Lit(map==7?0xff4361:map==8?0xffb433:map==9?0xeb89ff:0x5cf4ff);
-                for(int k=0;k<16;k++) {
-                    V P(int v)=>At(Mathf.Cos(v*Mathf.PI/8),Mathf.Sin(v*Mathf.PI/8),.22f)*.694f;
-                    a.Tube(P(k),P(k+1),.068f,.068f,k%4==0?Lit(Cream):core,6);
+                V Orbit(float t) => At(Mathf.Cos(t*Mathf.PI*2),Mathf.Sin(t*Mathf.PI*2),0);
+                a.Sweep(48,8,t=>Orbit(t)*.636f,t=>.072f,k=>C(Metallic(0x223153)),true);
+                a.Sweep(48,8,t=>Orbit(t)*.636f+V.back*.068f,t=>.044f,
+                    k=>C(k%12<2?Lit(Cream):core),true);
+                for(int i=0;i<4;i++) {
+                    var axis=Orbit(i*.25f);
+                    a.Tube(axis*.593f,axis*.467f,.093f,.022f,Metallic(Gold),12);
+                    a.Round(axis*.643f+V.back*.107f,.062f,Lit(Cream),9);
                 }
-                a.Star(V.forward*.53f,.405f,Lit(Cream),4);
-                a.Star(V.forward*.546f,.305f,core,4);
+                a.Star(V.back*.062f,.419f,Lit(Cream),4);
+                a.Star(V.back*.074f,.327f,core,4);
+                a.Ball(V.back*.091f,At(.104f,.104f,.061f),Lit(Cream));
             });
             int type=map==0?0:map==2?1:map==5 && n<2?2:3;
             return Cached("Shield target "+type,a=>{
                 int rim=Lit(0x42ceff), bright=Lit(0xffe24b);
                 if(type==0) {
-                    a.Tube(V.down*.44f,V.up*.06f,.34f,.29f,Gold);
-                    a.Tube(V.up*.06f,At(0,.64f,.12f),.295f,.03f,Lit(0xfffb92));
-                    a.Tube(V.down*.29f,V.down*.19f,.36f,.35f,rim);
+                    a.Tube(V.down*.44f,V.up*.06f,.34f,.29f,Metallic(Gold),24);
+                    a.Tube(V.up*.06f,At(0,.64f,.12f),.295f,.012f,Lit(0xfffb92),24);
+                    a.Tube(V.down*.36f,V.down*.13f,.376f,.35f,Metallic(Ink),24);
+                    a.Tube(V.down*.29f,V.down*.19f,.38f,.369f,rim,24);
+                    for(int i=0;i<8;i++) a.Round(Radius(i*45,.365f)-V.up*.245f,.044f,Metallic(Cream));
                 } else if(type==1 || type==2) {
-                    a.Box(V.zero,At(.9f,1.05f,.94f),Steel,.18f);
-                    a.Box(V.zero,At(.94f,.79f,.98f),type==1?0xe84c29:0x3068b4,.13f);
+                    a.Box(V.zero,At(.9f,1.05f,.94f),Metallic(Steel),.18f);
+                    a.Box(V.zero,At(.94f,.79f,.98f),Lacquer(type==1?0xe84c29:0x3068b4),.13f);
+                    for(int s=-1;s<=1;s+=2) {
+                        a.Box(At(.34f*s,0,-.466f),At(.112f,.79f,.126f),Metallic(Ink),.032f);
+                        for(int j=-1;j<=1;j+=2)
+                            a.Tube(At(.34f*s,.318f*j,-.521f),At(.34f*s,.318f*j,-.546f),.038f,.036f,Metallic(Cream),6);
+                    }
                     for(int i=-1;i<=1;i++)
                         a.Box(V.up*(i*.2f),At(.97f,.095f,1),type==1?bright:rim,.04f);
                 } else {
-                    a.Tube(V.back*.11f,V.forward*.11f,.38f,.38f,0x1e6bd9,12);
+                    a.Tube(V.back*.11f,V.forward*.11f,.45f,.45f,Lacquer(0x1e6bd9),24);
+                    a.Sweep(32,6,t=>Quaternion.AngleAxis(t*360,V.forward)*V.up*.449f+V.back*.09f,
+                        t=>.045f,j=>C(j%8==0?Lit(Cream):rim),true);
                     a.Star(V.back*.15f,.7f,bright);
                     a.Star(V.back*.17f,.32f,Lit(Cream));
                 }
@@ -51,11 +66,38 @@ namespace Ac.Remix
             });
         }
         static Mesh BottleMesh() => Cached("Cryo flask",a=>{
-            a.Tube(V.down*.34f,V.up*.28f,.22f,.22f,Steel,10);
-            a.Tube(V.down*.24f,V.up*.2f,.23f,.23f,Lit(0x27bbff),10);
-            a.Tube(V.up*.27f,V.up*.38f,.125f,.125f,Gold,8);
-            for(int j=0;j<4;j++)
-                a.Box(Radius(90*j,.23f),At(.08f,.32f,.028f),Lit(Cream),.012f,0,j*90);
+            int alloy=Metallic(0x94b6cf), dark=Metallic(0x243354), cold=Lit(0x79f8ff);
+            void Band(float low,float high,float r,float top,int col) =>
+                a.Tube(V.up*low,V.up*high,r,top,col,28);
+            Band(-.337f,-.283f,.189f,.241f,alloy);
+            Band(-.283f,.219f,.221f,.221f,Lacquer(0x079bfa));
+            Band(-.317f,-.244f,.236f,.244f,dark);
+            Band(-.253f,-.227f,.244f,.23f,cold);
+            Band(.172f,.208f,.231f,.244f,cold);
+            Band(.208f,.255f,.244f,.234f,dark);
+            Band(.255f,.297f,.235f,.152f,alloy);
+            Band(.296f,.324f,.137f,.137f,dark);
+            Band(.324f,.379f,.151f,.151f,Metallic(Gold));
+            Band(.379f,.386f,.114f,.104f,dark);
+            Band(.386f,.394f,.076f,.062f,cold);
+            for(int j=0;j<12;j++)
+                a.Box(Radius(j*30,.151f)+V.up*.349f,At(.031f,.047f,.012f),Metallic(0xcb7119),.003f,0,j*30);
+            for(int j=0;j<4;j++) {
+                V d=Radius(j*90+45,1);
+                a.Box(d*.221f-V.up*.029f,At(.055f,.419f,.033f),alloy,.011f,0,j*90+45);
+                a.Box(d*.239f-V.up*.029f,At(.017f,.312f,.006f),Lit(Cream),0,0,j*90+45);
+                for(int i=0;i<2;i++) a.Round(d*.241f+V.up*(i==0?-.279f:.23f),.015f,alloy);
+                // A six-spoke cryo seal with forked tips on each face.
+                V n=Radius(j*90,1), p=n*.223f-V.up*.023f;
+                a.Tube(p-n*.024f,p,.14f,.132f,dark,24);
+                for(int k=0;k<6;k++) {
+                    V axis=Quaternion.AngleAxis(k*60,n)*V.up;
+                    V side=V.Cross(axis,n);
+                    a.Beam(p,p+axis*.112f,.019f,.019f,cold);
+                    for(int s=-1;s<=1;s+=2)
+                        a.Beam(p+axis*.059f,p+axis*.091f+side*(s*.03f),.013f,.013f,Lit(Cream));
+                }
+            }
         });
         void DrawBarrier(State s)
         {
@@ -139,7 +181,7 @@ namespace Ac.Remix
                     point.y<=3.7f && (XZ(herd.Rows[j].At,point.y)-point).sqrMagnitude<=3.61f) stop=true;
                 if(stop || tick%4==0) {
                     int k=(tick-1)/4;
-                    if(!dots[k]) dots[k]=Put(arenaRoot,Cached("Arc dot",a=>a.Round(V.zero,.072f,Lit(Mint),6)),default,false);
+                    if(!dots[k]) dots[k]=Put(arenaRoot,Cached("Arc dot",a=>a.Round(V.zero,.072f,Lit(Mint),8)),default,false);
                     dots[k].gameObject.SetActive(true);
                     dots[k].position=point;
                     dots[k].localScale=V.one*(stop?2.7f:1);

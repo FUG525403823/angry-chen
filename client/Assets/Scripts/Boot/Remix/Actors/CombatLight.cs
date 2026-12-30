@@ -8,7 +8,7 @@ namespace Ac.Remix
     // the same impulse at the same age is identical at 30, 60 or 144 Hz.
     internal sealed partial class CombatLight
     {
-        enum Kind { Hit, Slam, Parry, Break, Smoke, Chip }
+        enum Kind { Hit, Slam, Parry, Break, Smoke, Chip, Wave, Fracture, Dash }
         struct Burst
         {
             public V At,Axis;
@@ -17,21 +17,31 @@ namespace Ac.Remix
             public int Tint,Hot,Step,Count;
         }
         const int White=0xfffee9, Frost=0x6aefff, Tangerine=0xff772e;
-        readonly Burst[] bursts=new Burst[72];
+        // A four-player pellet volley must not evict a parry or a breaking
+        // shield. Upload only live vertices, all in the same draw call.
+        readonly Burst[] actions=new Burst[16], strikes=new Burst[32], debris=new Burst[64];
         readonly FlareBatch batch;
-        int next;
+        int nextAction,nextStrike,nextDebris;
         V eye,x,y;
-        public CombatLight(Transform parent) => batch=new FlareBatch(parent,"Contact light",1536,-12);
+        public CombatLight(Transform parent) => batch=new FlareBatch(parent,"Contact light",3328,-12);
         public void Dispose() => batch.Dispose();
         public void Clear() {
-            System.Array.Clear(bursts,0,bursts.Length);
+            System.Array.Clear(actions,0,actions.Length);
+            System.Array.Clear(strikes,0,strikes.Length);
+            System.Array.Clear(debris,0,debris.Length);
             System.Array.Clear(rays,0,rays.Length);
-            nextRay=next=0;
+            nextRay=nextAction=nextStrike=nextDebris=0;
             batch.Hide();
         }
+        static void Queue(Burst[] pool,ref int next,Burst b) {
+            pool[next]=b;
+            next=(next+1)%pool.Length;
+        }
         void Add(Burst b) {
-            bursts[next]=b;
-            next=(next+1)%bursts.Length;
+            if(b.Type==Kind.Chip || b.Type==Kind.Smoke || b.Type==Kind.Break)
+                Queue(debris,ref nextDebris,b);
+            else if(b.Type==Kind.Hit) Queue(strikes,ref nextStrike,b);
+            else Queue(actions,ref nextAction,b);
         }
 
         public void Hit(V at,V direction,Surface surface,int step,bool weak,bool kill,bool own)
@@ -56,8 +66,8 @@ namespace Ac.Remix
         {
             bool shield=surface==Surface.Shield,soft=surface==Surface.Wool;
             Add(new Burst {Type=Kind.Break,At=at,Life=big?.54f:.376f,
-                Tint=shield?0x00a9ff:soft?0xffab69:0xff6739,
-                Hot=shield?0x56ffff:soft?Cream:0xffcd64,Axis=V.up,
+                Tint=shield?0x00a9ff:soft?0xffab69:surface==Surface.Shell?0xbd44ff:0xff6739,
+                Hot=shield?0x56ffff:soft?Cream:surface==Surface.Shell?0xe7ff83:0xffcd64,Axis=V.up,
                 Count=big?33:soft?6:13,Scale=big?1.63f:.77f,Power=big?1:.8f});
         }
         public void Draw(Transform camera,float dt)
@@ -65,15 +75,26 @@ namespace Ac.Remix
             batch.Begin();
             eye=camera.position;x=camera.right;y=camera.up;
             V forward=camera.forward;
+            Illuminate(actions,nextAction,dt,forward);
             Tracers(dt,forward);
+            Illuminate(strikes,nextStrike,dt,forward);
+            Illuminate(debris,nextDebris,dt,forward);
+            batch.End();
+        }
+        void Illuminate(Burst[] bursts,int next,float dt,V forward)
+        {
             for(int i=0;i<bursts.Length;i++) {
-                ref var b=ref bursts[i];
+                int index=next-1-i;
+                ref var b=ref bursts[index<0?index+bursts.Length:index];
                 if(b.Life<=0) continue;
                 float t=b.Age/b.Life;
                 b.Age+=dt;
                 if(t>=1) {b.Life=0;continue;}
                 V gap=b.At-eye;
                 if(V.Dot(forward,gap)<-b.Scale || gap.sqrMagnitude>82*82) continue;
+                if(b.Type==Kind.Wave) { Radiate(b,t);continue; }
+                if(b.Type==Kind.Fracture) { Rupture(b,t);continue; }
+                if(b.Type==Kind.Dash) { Gust(b,t);continue; }
                 if(b.Type==Kind.Slam) { Fault(b,t);continue; }
                 if(b.Type==Kind.Smoke) { Smoke(b,t);continue; }
                 float scale=b.Scale*Mathf.Clamp(gap.magnitude*.31f,.44f,b.Type==Kind.Hit?1.68f:1);
@@ -82,7 +103,6 @@ namespace Ac.Remix
                 else if(b.Type==Kind.Chip) Chips(b,t,scale,strength);
                 else StrikeLight(b,t,scale,strength);
             }
-            batch.End();
         }
         void StrikeLight(Burst b,float t,float scale,float strength)
         {
