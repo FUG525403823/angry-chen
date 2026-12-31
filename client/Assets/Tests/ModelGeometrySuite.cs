@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Ac.Core;
 using Ac.View;
 using UnityEngine;
@@ -20,33 +21,45 @@ namespace Ac.Tests
         private static void ChecksCourtTops()
         {
             foreach (var court in Ac.Remix.Data.Courts)
-            for (int i = 0; i < court.Solids.Length; i++)
             {
-                var solid = court.Solids[i];
-                if (solid.Gx != 0 || solid.Gz != 0) continue;
-                var art = new Ac.Remix.Art();
-                Ac.Remix.Scenery.CourtSolid(art, solid, i, court.Id == 1);
-                var mesh = art.Finish(court.Name + " " + solid.Art + " #" + i);
-                try
+                var layers = new Dictionary<int, List<(Vector2[] face, int owner)>>();
+                var overlaps = new HashSet<string>();
+                for (int i = 0; i < court.Solids.Length; i++)
                 {
-                    var points = mesh.vertices;
-                    var triangles = mesh.triangles;
-                    var tops = new System.Collections.Generic.List<Vector2[]>();
-                    for (int n = 0; n < triangles.Length; n += 3)
+                    var solid = court.Solids[i];
+                    if (solid.Gx != 0 || solid.Gz != 0 || solid.Art == Ac.Remix.Data.Surface.Voussoir) continue;
+                    var art = new Ac.Remix.Art();
+                    Ac.Remix.Scenery.CourtSolid(art, solid, i, court.Id == 1);
+                    var mesh = art.Finish(court.Name + " " + solid.Art + " #" + i);
+                    try
                     {
-                        var a = points[triangles[n]];
-                        var b = points[triangles[n+1]];
-                        var c = points[triangles[n+2]];
-                        if (Mathf.Abs(a.y - solid.Top) > .002f || Mathf.Abs(a.y - b.y) > .00001f ||
-                            Mathf.Abs(a.y - c.y) > .00001f || Vector3.Cross(b-a,c-a).y <= 0) continue;
-                        var face = new[] { new Vector2(a.x,a.z), new Vector2(b.x,b.z), new Vector2(c.x,c.z) };
-                        foreach (var other in tops)
-                            SelfTest.True(Separated(face, other) || Separated(other, face),
-                                "exposed top faces must not overlap", mesh.name);
-                        tops.Add(face);
+                        bool hasCap = false;
+                        var points = mesh.vertices;
+                        var triangles = mesh.triangles;
+                        for (int n = 0; n < triangles.Length; n += 3)
+                        {
+                            var a = points[triangles[n]];
+                            var b = points[triangles[n+1]];
+                            var c = points[triangles[n+2]];
+                            if (Mathf.Abs(a.y - solid.Top) > .002f || Mathf.Abs(a.y - b.y) > .00001f ||
+                                Mathf.Abs(a.y - c.y) > .00001f || Vector3.Cross(b-a,c-a).y <= 0) continue;
+                            hasCap = true;
+                            // A parapet or door trim can extend past its owner
+                            // and collide with a neighbouring cap at this height.
+                            int height = Mathf.RoundToInt(a.y * 1000);
+                            if (!layers.TryGetValue(height, out var tops))
+                                layers.Add(height, tops = new List<(Vector2[], int)>());
+                            var face = new[] { new Vector2(a.x,a.z), new Vector2(b.x,b.z), new Vector2(c.x,c.z) };
+                            foreach (var other in tops)
+                                if (!Separated(face, other.face) && !Separated(other.face, face))
+                                    overlaps.Add(mesh.name + " overlaps " + court.Solids[other.owner].Art + " #" + other.owner);
+                            tops.Add((face, i));
+                        }
+                        SelfTest.True(hasCap, "missing cap at collision height", mesh.name);
                     }
+                    finally { Object.DestroyImmediate(mesh); }
                 }
-                finally { Object.DestroyImmediate(mesh); }
+                SelfTest.True(overlaps.Count == 0, "exposed top faces must not overlap", string.Join(", ", overlaps));
             }
         }
 

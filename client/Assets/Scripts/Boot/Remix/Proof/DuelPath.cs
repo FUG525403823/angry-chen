@@ -11,11 +11,6 @@ namespace Ac.Remix
         Point way;
         public static float Gap(Point a,Point b) => (float)Math.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Z-b.Z)*(a.Z-b.Z));
         public static Point Route(Court field, Point a,Point target) {
-            // Two identical controllers can otherwise mirror each other
-            // forever around the pillar in the freight tunnel.
-            if(field.Id==0 && Math.Abs(a.X)<3.2f && Math.Abs(a.Z)<3.6f &&
-               Math.Abs(target.X)<3.2f && Math.Abs(target.Z)<3.6f && a.Z*target.Z<0 &&
-               !field.Visible(a,Data.StandEye,target,Data.StandEye)) target=new Point(-2,0);
             int X(int key)=>key%80-40;
             int Z(int key)=>key/80-40;
             Point At(int key)=>new Point(X(key),Z(key));

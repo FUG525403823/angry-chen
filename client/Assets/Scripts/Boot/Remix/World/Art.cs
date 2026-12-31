@@ -16,10 +16,11 @@ namespace Ac.Remix
         // response. Tags 2–6 also encode the separate first-person finishes.
         // Scene finishes are passed through unchanged to RemixSurface.hlsl.
         public enum Ground { Grass=12, Dirt, Straw, Timber, Boardwalk, Basalt, Lava,
-                             Tile, Frost, Arcade, Deck, Pane, Planet, Cloud, Neon, Bark, BladeGrass }
+                             Tile, Frost, Arcade, Deck, Pane, Planet, Cloud, Neon, Bark, BladeGrass,
+                             Stucco, Ashlar, Cobbles, Pantile, Sand }
         public static int Finish(Ground style,int color) => (color&0xffffff) | ((int)style<<24);
         static byte FinishCode(int tag) {
-            if(tag>=(int)Ground.Grass && tag<=(int)Ground.BladeGrass) return (byte)tag;
+            if(tag>=(int)Ground.Grass && tag<=(int)Ground.Sand) return (byte)tag;
             switch(tag) {
                 case 0: return 255;
                 case 1: return 0;

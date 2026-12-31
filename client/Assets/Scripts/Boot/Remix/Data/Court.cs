@@ -48,11 +48,23 @@ namespace Ac.Remix
         { Id=id;Name=name;Hint=hint;Width=width;Depth=depth;Solids=solids;Starts=starts;Zones=zones; }
 
         public string Area(Point at,float y) {
-            if(Math.Abs(at.Z)>Depth-(Depth>25?7.7f:4.5f))
-                return Id==0?(at.Z<0?"沙丘营地":"风车营地"):(at.Z<0?"橙瓦门廊":"蓝藤门廊");
-            if(Id==0 && Math.Abs(at.X)<6 && Math.Abs(at.Z)<3.2f && y<2.65f) return "地下货道";
-            if(Id==1 && at.X>4 && at.X<14 && Math.Abs(at.Z)<6)
-                return y<2.6f?"公寓一层":(at.X<6?"公寓阳台":"公寓二层");
+            if(Math.Abs(at.X)<9.5f && Math.Abs(at.Z)>Depth-(Depth>25?7.7f:5.5f))
+                return Id==0?(at.Z<0?"南集市营地":"北城营地"):(at.Z<0?"橙瓦门廊":"蓝藤门廊");
+            if(Id==0) {
+                if(at.X>=-19.3f && at.X<=-11.9f && at.Z>=-9.1f && at.Z<5.45f) return "西地道";
+                if(at.X>-11.9f && at.X<-3.65f && at.Z>-5.45f && at.Z<-2.05f) return "茶铺低道";
+                if(at.X>=4 && at.X<=15.2f && at.Z>=-1.9f && at.Z<=1.6f && y<2.63f) return "吊桥下";
+                if(at.X>=4 && at.X<=14.4f && at.Z>=4.7f && at.Z<8.6f && y>=2.63f) return "吊桥";
+                if(at.X>=4 && at.X<=7.4f && at.Z>=-11.5f && at.Z<4.7f) return "拱廊近道";
+                if(at.X>=9.6f && at.X<=19.1f && at.Z>=8.6f && at.Z<=15.6f) return Zones[0].Name;
+                if(at.X>=16.1f && at.X<=19.1f && at.Z>=2.6f && at.Z<8.6f) return "长街上坡";
+            } else {
+                if(at.X>=6 && at.X<14 && Math.Abs(at.Z)<6) return y<2.62f?"公寓一层":"公寓二层";
+                if(at.X>=4.1f && at.X<6 && Math.Abs(at.Z)<2.5f && y>=2.66f) return "公寓阳台";
+                if(at.X>=14 && at.X<17.05f && at.Z>=1.6f && at.Z<=3.4f) return "洗衣巷低道";
+                if(at.X<-13 && at.Z>=-5.45f && at.Z<5.98f) return "香蕉弯巷";
+                if(at.X>=-18.1f && at.X<=-9.27f && at.Z>=7.3f && at.Z<14.75f) return Zones[1].Name;
+            }
             float best=float.MaxValue;
             string found=Name;
             foreach(var zone in Zones) {

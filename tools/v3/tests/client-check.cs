@@ -90,12 +90,28 @@ internal static class Check
                 Assert(field.Support(spawn,0,Data.StandHeight,0,out _,out _),"blocked start");
                 Assert(!field.Visible(spawn,1.55f,new Point(-spawn.X,-spawn.Z),1.55f),"spawn fire");
             }
-            Point at=field.Id==0?new Point(13.7f,0):new Point(10.1f,-12.75f);
+            Point at=field.Id==0?new Point(5.5f,-12.75f):new Point(10.1f,-12.75f);
             float h=0;
             for(int i=0;i<74;i++)
-                at=field.Move(at,field.Id==0?-.12f:0,field.Id==0?0:.12f,false,true,ref h);
+                at=field.Move(at,0,.12f,false,true,ref h);
             Assert(Math.Abs(h-3)<.01f,"slope arrival "+field.Name);
             Assert(!field.Visible(at,1.55f,at,4.55f),"through floor");
+            bool town=field.Id==1;
+            Point crossing=town?new Point(11,1):new Point(5.5f,0);
+            Assert(field.Area(crossing,0)==(town?"公寓一层":"吊桥下") &&
+                   field.Area(crossing,3)==(town?"公寓二层":"拱廊近道"),"level callout");
+            Point low=town?new Point(15.68f,2.5f):new Point(-11.25f,-3.72f);
+            Assert(!field.Support(low,0,Data.StandHeight,0,out _,out _) &&
+                   field.Support(low,0,Data.LowHeight,0,out _,out _),"low passage");
+            if(town) {
+                Assert(field.Visible(new Point(-5.5f,2.8f),2.95f,new Point(-5.5f,5.8f),2.95f) &&
+                    !field.Visible(new Point(-3.91f,2.8f),2.95f,new Point(-3.91f,5.8f),2.95f),"arch clearance");
+                Assert(!field.Visible(new Point(-2,-8.5f),7,new Point(-7,-8.5f),7) &&
+                    field.Visible(new Point(-2,-8.5f),8,new Point(-7,-8.5f),8),"pitched roof");
+            } else {
+                Assert(field.Visible(new Point(0,1),1.55f,new Point(0,5),1.55f) &&
+                    !field.Visible(new Point(1.85f,1),1.55f,new Point(1.85f,5),1.55f),"double doors");
+            }
         }
         int passes=0;
         foreach(var field in Data.Courts)

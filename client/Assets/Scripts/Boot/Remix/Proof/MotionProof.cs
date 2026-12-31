@@ -25,28 +25,44 @@ namespace Ac.Remix
         }
         static readonly Stop[][] courses={
             new[] {
-                new Stop(7.04f,-19),new Stop(7.04f,-11.84f),
-                new Stop(-1.92f,-11.84f),new Stop(-1.92f,-10),
+                new Stop(-6.41f,-21),new Stop(-6.41f,-14.2f),
+                new Stop(-1.92f,-14.2f),new Stop(-1.92f,-10),
                 new Stop(-1.92f,-7.93f,1.30f,Step.JumpBox,"crate"),
-                new Stop(-1.92f,-4.04f),new Stop(-1.92f,0,0,Step.Walk,"underpass",0),
-                new Stop(-1.92f,-4.04f),new Stop(15.64f,-4.04f),
-                new Stop(15.64f,-5.42f,0,Step.EnterLow,"crawl",180),
-                new Stop(15.64f,-7,0,Step.LeaveLow),new Stop(15.64f,-5.42f,0,Step.EnterLow),
-                new Stop(15.64f,-3.94f,0,Step.LeaveLow),new Stop(14,0),
-                new Stop(3,0,3,Step.Walk,"ramp",-90),new Stop(2.4f,-1.77f,3,Step.Walk,"gallery",180)
+                new Stop(-1.92f,-3.72f),new Stop(0,-.36f,0,Step.Walk,"mid"),
+                new Stop(0,4.92f),new Stop(0,-3.72f),new Stop(-9.71f,-3.72f),
+                new Stop(-11.3f,-3.72f,0,Step.EnterLow,"crawl",-90),
+                new Stop(-15.82f,-3.72f,0,Step.LeaveLow),new Stop(-16.19f,0,0,Step.Walk,"tunnel"),
+                new Stop(-16.19f,7.27f),new Stop(-15.32f,11,0,Step.Walk,"spices",154),
+                new Stop(-16.19f,7.27f),new Stop(-16.19f,-3.72f),
+                new Stop(-11.3f,-3.72f,0,Step.EnterLow),new Stop(-9.53f,-3.72f,0,Step.LeaveLow),
+                new Stop(1.68f,-3.72f),new Stop(1.68f,-12.84f),new Stop(5.19f,-12.84f),
+                new Stop(5.02f,0,3,Step.Walk,"gallery",-47),new Stop(5.02f,6.55f,3),
+                new Stop(13.87f,6.55f,3,Step.Walk,"bridge",-90),
+                new Stop(14.01f,12,3,Step.Walk,"terrace",143),new Stop(14.04f,10,3),
+                new Stop(17.62f,10,3),new Stop(17.62f,-.18f,0,Step.Walk,"ramp",180),
+                new Stop(5.51f,-.18f,0,Step.Walk,"underpass",90),
+                new Stop(18.38f,-.18f),new Stop(18.38f,-16.21f,0,Step.Walk,"long")
             },
             new[] {
-                new Stop(10.09f,-17),new Stop(10.09f,-12.6f,0,Step.Walk,"stairs",0),
+                new Stop(7.04f,-21),new Stop(7.04f,-14.32f),
+                new Stop(10.09f,-14.32f),new Stop(10.09f,-12.6f,0,Step.Walk,"stairs",0),
                 new Stop(10.09f,-3.52f,3),new Stop(7.57f,-3.52f,3),new Stop(7.57f,0,3),
-                new Stop(5.21f,0,3,Step.Walk,"balcony",-90),
+                new Stop(5.21f,0,3,Step.Walk,"balcony",-70),
                 new Stop(7.57f,0,3),new Stop(7.57f,3.26f,3),new Stop(11.45f,3.26f,3),
                 new Stop(11.45f,5.06f,3,Step.Walk,"apartment",0),
-                new Stop(11.45f,13.24f),new Stop(16.66f,13.24f),
-                new Stop(16.66f,7.46f),new Stop(15.68f,3.94f),
+                new Stop(11.45f,13.62f),new Stop(15.97f,13.62f),
+                new Stop(15.97f,8.16f),new Stop(17.72f,8.16f),new Stop(17.72f,5.61f),
+                new Stop(15.68f,5.61f),new Stop(15.68f,3.94f),
                 new Stop(15.68f,2.5f,0,Step.EnterLow,"crawl",180),new Stop(15.68f,.63f,0,Step.LeaveLow),
                 new Stop(15.68f,-3.97f),new Stop(15.68f,-5.96f,1.30f,Step.JumpBox,"planter",180),
                 new Stop(15.68f,-8.45f),new Stop(12.48f,-8.45f),new Stop(12.48f,-4.44f),
-                new Stop(12.1f,2.74f,0,Step.Walk,"ground-floor",-90)
+                new Stop(12.1f,2.74f,0,Step.Walk,"ground-floor",-90),
+                new Stop(12.46f,-13.79f),new Stop(-.18f,-13.79f,0,Step.Walk,"street"),
+                new Stop(-15.65f,-13.79f),new Stop(-15.65f,-4.97f),new Stop(-17.62f,-4.97f),
+                new Stop(-17.62f,-.87f,0,Step.Walk,"bend",39),new Stop(-15.86f,-.87f),
+                new Stop(-15.86f,7.51f,0,Step.Walk,"fountain",29),new Stop(-11.61f,7.96f),
+                new Stop(-11.61f,11.9f),new Stop(-6.65f,11.9f,0,Step.Walk,"winery",180),
+                new Stop(-6.65f,7.68f),new Stop(-5.54f,7.68f),new Stop(-5.54f,4.2f,0,Step.Walk,"arch",180)
             }
         };
         void Traverse(State s)

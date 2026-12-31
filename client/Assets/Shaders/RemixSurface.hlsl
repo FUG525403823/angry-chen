@@ -25,6 +25,54 @@ half GroundStrip(float x,float halfWidth,float blur)
     return 1-smoothstep(halfWidth-blur,halfWidth+blur,abs(x));
 }
 
+// Street finishes use world metres. Filter the mortar and grain separately
+// so a grazing angle never resolves a whole distant row as a bright line.
+half3 CourtLight(half kind,float3 p,half3 n,half3 lit)
+{
+    float2 face=abs(n.y)>.68?p.xz:float2(abs(n.x)>.68?p.z:p.x,p.y);
+    float px=max(.0001,BandWidth(face));
+    half grain=1-smoothstep(.008,.051,px);
+    half medium=1-smoothstep(.052,.35,px);
+    half broad=Soil(face*.46+3.2)-.5;
+    half mottle=Soil(face*2.3-.61)-.5;
+    half fleck=Soil(face*34.7)-.5;
+    half relief=1+.117*broad+.078*mottle*medium+.108*grain*fleck;
+    if(kind==29) { // Lime wash darkens at the base and wears through in patches.
+        half foot=1-smoothstep(.04,1.45,p.y+.31*mottle+.33*broad);
+        half worn=smoothstep(.21,.43,broad*.44+mottle*.71+.12*fleck*grain);
+        return lit*(relief-.163*foot-.103*worn*medium)+half3(.029,.013,.003)*worn*medium;
+    }
+    if(kind==33) { // Hard-packed sand with windblown aggregate.
+        float drift=Soil(face*float2(.26,.082)+.53*broad);
+        half dust=Soil(face*float2(8.1,6.4))-.5;
+        return lit*(relief+.113*(drift-.55)+.085*dust*medium)+
+            half3(.049,.042,.022)*grain*smoothstep(.31,.475,fleck);
+    }
+    bool roof=kind==32, street=kind==31;
+    if(roof && abs(n.x)>abs(n.z)) face=face.yx;
+    float2 unit=roof?float2(.28,.421):street?float2(.48,.286):float2(.89,.419);
+    float2 tile=face/unit;
+    float2 aa=clamp(fwidth(tile)*.63,.003,.32);
+    half visible=1-smoothstep(.17,.72,px/min(unit.x,unit.y));
+    if(!roof) {
+        tile+=.043*float2(mottle,broad);
+        tile.x+=.5*frac(floor(tile.y)*.5)*2+.08*GroundHash(floor(tile.yy));
+    }
+    float2 local=frac(tile)-.5;
+    half variation=GroundHash(floor(tile))-.5;
+    float2 inset=.5-abs(local);
+    half seam=max(GroundStrip(inset.x,.009/unit.x,aa.x),GroundStrip(inset.y,.009/unit.y,aa.y));
+    half shade=variation*(street?.145:.114)-.275*seam;
+    if(roof) shade+=.124*cos(local.x*6.283185)+.084*local.y;
+    else {
+        float2 edge=abs(local)-float2(.426,.383);
+        float chamfer=length(max(0,edge)*unit);
+        shade-=.141*smoothstep(.016,.037,chamfer);
+        shade+=.058*smoothstep(.3,.47,local.y);
+    }
+    return lit*(relief+shade*visible);
+}
+
 // Values match Art.Ground. Only tagged scenery enters these branches.
 // Avoid screen-space noise so two players see the same material landmarks.
 half3 SurfaceLight(half kind,float3 p,half3 n,half3 eye,half3 albedo,half3 lit)

@@ -56,7 +56,8 @@ AC_TEST(remix_three_dimensional_floor_stairs_and_overhang) {
 }
 
 AC_TEST(remix_courts_have_safe_starts_return_routes_and_open_crossings) {
-  for(const auto& layout:kCourts) {
+  for(std::size_t court=0;court<kCourts.size();++court) {
+    const auto& layout=kCourts[court];
     const auto arena=layout.arena();
     for(const auto& start:layout.starts) for(float side:{-1.f,1.f}) {
       float floor=0,cap=0;
@@ -103,12 +104,44 @@ AC_TEST(remix_courts_have_safe_starts_return_routes_and_open_crossings) {
       });
     };
     for(auto p:layout.starts) AC_CHECK(reaches(p,0) && reaches(p*-1,0));
-    const bool town=layout.width==25 || layout.width==19;
-    Vec crossing=town?Vec{11,1}:Vec{2,0};
+    const bool town=court>=2;
+    Vec crossing=town?Vec{11,1}:Vec{5.5f,0};
     std::printf("COURT width=%.0f depth=%.0f connected=%zu under=%d upper=%d\n",layout.width,layout.depth,queue.size(),
                 int(reaches(crossing,0)),int(reaches(crossing,3)));
     AC_CHECK(reaches(crossing,0) && reaches(crossing,3));
-    AC_CHECK(reaches({-layout.width+2,0},0) && reaches({layout.width-2,0},0));
+    // The outer blocks seal the perimeter. Both flanks, both landmarks
+    // and the lower shortcuts must instead be connected by walkable streets.
+    if(town) {
+      AC_CHECK(reaches({-17.5f,0},0) && reaches({16,0},0));
+      AC_CHECK(reaches({2.5f,1.5f},0) && reaches({-14,8},0));
+      AC_CHECK(reaches({-5,4},0) && reaches({5,0},3));
+    } else {
+      AC_CHECK(reaches({-16,0},0) && reaches({19,0},0));
+      AC_CHECK(reaches({14,12},3) && reaches({-15,11},0));
+      AC_CHECK(reaches({0,3.5f},0) && reaches({11,6},3));
+    }
     AC_CHECK(arena.trace(crossing,{1,0},.45f,1.55f,6.f)<.45f);
+    // These positions have standing cover, but a crouching player can
+    // move and fire beneath the lintel in both sized layouts.
+    const Vec low=town?Vec{15.68f,2.5f}:Vec{-11.25f,-3.72f};
+    float floor=0,head=0;
+    AC_CHECK(!arena.support(low,kPlayerRadius,0,kStandHeight,0,floor,head));
+    AC_CHECK(arena.support(low,kPlayerRadius,0,kLowHeight,0,floor,head) && head==1.36f);
+    const Vec along=town?Vec{0,1}:Vec{1,0};
+    AC_CHECK(arena.trace(low-along,along,2,kLowEye)==2);
+    AC_CHECK(arena.trace(low-along,along,2,kStandEye)<1);
+    if(town) {
+      // The crown of an arch is clear, but its haunch blocks a high shot.
+      AC_CHECK(arena.trace({-5.5f,2.8f},{0,1},3,2.95f)==3);
+      AC_CHECK(arena.trace({-3.91f,2.8f},{0,1},3,2.95f)<.5f);
+      AC_CHECK(arena.trace({-2,-8.5f},{-1,0},5,7)<4);
+      AC_CHECK(arena.trace({-2,-8.5f},{-1,0},5,8)==5);
+      AC_CHECK(arena.trace({-14,8.4f},{0,1},4.7f,kLowEye)<1);
+      AC_CHECK(arena.trace({-14,8.4f},{0,1},4.7f,kStandEye)==4.7f);
+    } else {
+      AC_CHECK(arena.trace({0,1},{0,1},4,kStandEye)==4);
+      AC_CHECK(arena.trace({1.85f,1},{0,1},4,kStandEye)<3);
+      AC_CHECK(arena.trace({2,0},{1,0},14,kStandEye)==14);
+    }
   }
 }

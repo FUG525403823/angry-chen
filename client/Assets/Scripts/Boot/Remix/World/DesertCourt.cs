@@ -6,19 +6,6 @@ namespace Ac.Remix
 {
     internal sealed partial class Scenery
     {
-        static void DesertCactus(Art a,V at,float h)
-        {
-            V P(float x,float y)=>at+At(x*h,y*h,0);
-            a.Tube(at,P(0,.9f),h*.089f,h*.082f,0x358659,7);
-            a.Round(P(0,.9f),h*.082f,0x54a061,7);
-            for(int i=-1;i<=1;i+=2) {
-                float y=i==1?.33f:.53f;
-                a.Tube(P(0,y),P(i*.221f,y+.056f),h*.064f,h*.06f,0x3f9c64,7);
-                a.Tube(P(i*.221f,y+.045f),P(i*.232f,y+.305f),h*.063f,h*.052f,0x54a854,7);
-                a.Round(P(i*.232f,y+.305f),h*.055f,0x93b851,7);
-            }
-            a.Round(P(.032f,1),h*.054f,0xff4a40,7);
-        }
         static void Freight(Art a,Solid s)
         {
             float h=s.Top-s.Bottom,w=s.W*2,d=s.D*2;
@@ -89,51 +76,167 @@ namespace Ac.Remix
             a.Box(c+At(0,1.18f,-d),At(w*2,.755f,.042f),Finish(Ground.Timber,0xa16136));
         }
 
+        static void Palm(Art a,V p,float height)
+        {
+            V crown=p+At(.087f,1,.024f)*height;
+            for(int i=0;i<15;i++) {
+                V q=V.Lerp(p,crown,i/15f);
+                float r=height*(.026f-.0006f*i);
+                a.Tube(q,V.Lerp(p,crown,(i+1)/15f),r*.87f,r,i%2==0?0x8b5f3a:0x976738,7);
+            }
+            for(int i=0;i<13;i++) {
+                V dir=Radius(i*137.5f,1),side=V.Cross(V.up,dir);
+                float y=.33f*(i%3)-.31f;
+                V Spine(float t)=>crown+(dir*t+V.up*(y*t+.42f*Mathf.Sin(t*Mathf.PI)))*height*.356f;
+                for(int k=0;k<7;k++) {
+                    float t=k/7f;
+                    V root=Spine(t),tip=Spine(t+1/7f);
+                    a.Beam(root,tip,.051f,.047f,0x6f7933);
+                    for(int s=-1;s<=1;s+=2) {
+                        V leaf=tip+(side*(s*.139f)+dir*.097f-V.up*.109f)*height*.36f*
+                            (.29f+.71f*Mathf.Sin((.055f+t)*Mathf.PI));
+                        int color=i%3==0?0x698035:i%3==1?0x42744c:0x749339;
+                        a.Tri(root,tip,leaf,V.up,color);
+                        a.Tri(root,tip,leaf,V.down,color);
+                    }
+                }
+            }
+        }
+
+        static void Rooftop(Art a,V p,V away,int seed)
+        {
+            V across=V.Cross(V.up,away);
+            V basePt=p+across*.79f;
+            if(seed%2==0) {
+                a.Tube(basePt,basePt+V.up*1.56f,.86f,.86f,0x587379,12);
+                for(int i=0;i<3;i++)
+                    a.Tube(basePt+V.up*(.11f+i*.691f),basePt+V.up*(.2f+i*.691f),.88f,.88f,0x354754,12);
+                a.Tube(basePt+V.up*1.56f,basePt+V.up*1.743f,.84f,.37f,0x446172,12);
+            } else {
+                var head=basePt+V.up*1.07f;
+                a.Beam(basePt,head,.107f,.107f,Steel);
+                V axis=(V.up-away).normalized;
+                a.Tube(head-axis*.33f,head,.168f,.94f,0xc6b09b,12);
+                a.Tube(head,head+axis*.067f,.94f,.91f,0xf6e6c8,12);
+                a.Beam(head,head+axis*.61f,.061f,.061f,Ink);
+                a.Round(head+axis*.61f,.121f,Steel,6);
+            }
+            p-=across*1.12f;
+            a.Beam(p,p+V.up*3.05f,.062f,.062f,Steel);
+            for(int i=0;i<4;i++) {
+                var stem=p+V.up*(2.21f+i*.261f);
+                a.Beam(stem-across*.58f,stem+across*.58f,.046f,.038f,Steel);
+            }
+        }
+
+        // Recessed shopfront. The scarfs, pitchers and trays all stay
+        // shallower than the clearance around a standing player.
+        static void Souk(Art a,V wall,float width,int pattern)
+        {
+            var blue=pattern==0?0x285e6c:pattern==1?0x89402f:0x315269;
+            V p=wall+V.back*.041f;
+            float half=width*.5f-.39f;
+            a.Box(p+V.up*1.46f,At(half*2,2.88f,.077f),Finish(Ground.Timber,0x67412e));
+            a.Box(p+At(0,1.68f,-.051f),At(half*2-.2f,1.71f,.05f),0x463331);
+            a.Box(p+At(0,2.72f,-.102f),At(half*2,.26f,.172f),Finish(Ground.Timber,blue));
+            a.Box(p+At(0,.82f,-.144f),At(half*2,.114f,.27f),Finish(Ground.Timber,0x95603c));
+            int n=Mathf.FloorToInt(half*2/.43f);
+            for(int i=0;i<n;i++) {
+                V at=p+At(((i+.5f)/n*2-1)*half,2.72f,-.197f);
+                a.Quad(at-V.right*.146f,at+V.up*.096f,at+V.right*.146f,at-V.up*.096f,
+                    V.back,i%2==0?0xf2c46f:0xed944b);
+            }
+            for(int j=-1;j<=1;j+=2) {
+                V post=p+V.right*(j*(half-.099f));
+                a.Box(post+At(0,1.31f,-.133f),At(.17f,2.48f,.18f),Finish(Ground.Timber,blue));
+                StreetLamp(a,post+At(0,2.38f,-.135f),V.back);
+                for(int i=0;i<3;i++) {
+                    var roll=post+At(-j*(.34f+.26f*i),1.95f,-.12f);
+                    var cloth=Fabric(i==0?0xc96c3b:i==1?0xbd933b:blue);
+                    a.Box(roll,At(.239f,1.21f,.083f),cloth);
+                    for(int k=0;k<3;k++)
+                        a.Box(roll+At(0,-.529f+.063f*k,-.051f),At(.235f,.031f,.032f),0xfac581);
+                }
+            }
+            for(int i=0;i<6;i++) {
+                V clay=p+At((i-2.5f)*.312f,.877f,-.191f);
+                float h=.247f+(i%3)*.097f;
+                int glaze=i%2==0?0xc6773b:0xe5b569;
+                a.Tube(clay,clay+V.up*h*.6f,.076f,.131f,glaze,7);
+                a.Tube(clay+V.up*h*.6f,clay+V.up*h,.131f,.06f,glaze,7);
+                a.Tube(clay+V.up*h,clay+V.up*(h+.048f),.081f,.081f,blue,7);
+            }
+        }
+
+        static void Canopy(Art a,V p,V normal,float w,float reach,int color)
+        {
+            V line=V.Cross(normal,V.up);
+            var end=p+normal*reach-V.up*.55f;
+            int count=Mathf.CeilToInt(w/.37f);
+            for(int i=0;i<count;i++) {
+                V l=line*(w*(i/(float)count-.5f)),r=l+line*(w/count);
+                int cloth=Fabric(i%2==0?color:0xe7ce9f);
+                a.Quad(p+l,p+r,end+r,end+l,V.up,cloth);
+                a.Quad(p+l,p+r,end+r,end+l,V.down,cloth);
+                a.Quad(end+l,end+r,end+r-V.up*.17f,end+l-V.up*.17f,normal,cloth);
+            }
+            for(int i=-1;i<=1;i+=2) {
+                V offset=line*(i*(w*.5f-.075f));
+                a.Beam(p+offset-V.up*1.14f,end+offset,.067f,.067f,Brown);
+            }
+        }
+
         void DesertLife(Court f,string id)
         {
-            Put(Root,Cached(id+"station",a=>{
-                for(int j=-1;j<=1;j+=2) {
-                    // Recessed lighting marks the two entrances below the overpass.
-                    for(int i=-1;i<=1;i+=2) {
-                        var lamp=At(j*2.07f,2.606f,i*2.08f);
-                        a.Box(lamp,At(1.57f,.072f,.304f),Ink);
-                        a.Box(lamp-V.up*.037f,At(1.45f,.057f,.206f),Lit(0xffd99a));
-                    }
-                    var aim=At(j*4.72f,1.32f,3.23f*j);
-                    for(int i=-1;i<=1;i+=2)
-                        a.Beam(aim,aim+At(.62f*j,i*.48f,0),.06f,.151f,0xffdf74);
-                    a.Box(At(0,2.82f,j*3.204f),At(11.98f,.169f,.024f),0x284964);
-                    for(int i=-14;i<=14;i++)
-                        a.Box(At(i*.394f,2.82f,j*3.218f),At(.204f,.154f,.024f),0xffc638,0,0,0,21);
-                    float z=(f.Depth+4.52f)*j;
-                    a.Box(At(0,9,z),At(9.3f,3.4f,.28f),0x87543a);
-                    for(int i=-1;i<=1;i+=2) {
-                        a.Box(At(3.3f*i,4.5f,z),At(.337f,9,.282f),Metallic(Steel));
-                        a.Beam(At(3.3f*i,5.6f,z),At(-3.3f*i,7.72f,z),.14f,.11f,Ink);
-                    }
-                    CourtBadge(a,At(0,9,z-j*.16f),-j,false,1.97f);
+            Put(Root,Cached(id+"old city",a=>{
+                // Rooftop silhouettes remain behind the playable parapets.
+                for(int i=-1;i<=1;i+=2) {
+                    var p=At(i*(f.Width+7),0,i*13);
+                    a.Tube(p,p+V.up*14.6f,2.19f,1.84f,Finish(Ground.Stucco,0xe8c28f),12);
+                    a.Tube(p+V.up*12,p+V.up*12.52f,2.04f,2.56f,0xb77a4c,12);
+                    a.Tube(p+V.up*14.6f,p+V.up*15.21f,2.11f,2.11f,0xf9e1b5,12);
+                    a.Ball(p+V.up*15.17f,At(1.91f,2.09f,1.91f),0x2c7d82,16,8);
+                    a.Tube(p+V.up*17,p+V.up*18.62f,.11f,.045f,Gold,7);
+                    a.Round(p+V.up*17.63f,.27f,Gold);
+                    V dome=At(-i*7,0,i*(f.Depth+8));
+                    a.Tube(dome,dome+V.up*9.41f,5.2f,5.2f,0xcc9056,12);
+                    a.Ball(dome+V.up*9.22f,At(5,4.16f,5),0x458b94,16,8);
+                    Palm(a,dome+V.right*6,12);
                 }
+                Rooftop(a,At(-8.4f,6.25f,.4f),V.left,4);
+                Rooftop(a,At(11.1f,7.55f,-5),V.back,3);
+                Rooftop(a,At(21,7.7f,14),V.right,2);
+                Rooftop(a,At(-8,6.7f,-8.8f),V.left,1);
+                a.Beam(At(-8.4f,6.25f,1.5f),At(-8.4f,7.98f,1.5f),.116f,.116f,Steel);
+                a.Beam(At(11.1f,7.55f,-4.1f),At(11.1f,8.79f,-4.1f),.116f,.116f,Steel);
+                for(int i=0;i<3;i++) {
+                    V Wire(float t)=>V.Lerp(At(-8.4f,7.89f-i*.21f,1.5f),At(11.1f,8.73f-i*.21f,-4.1f),t)
+                        -V.up*(.74f*Mathf.Sin(t*Mathf.PI));
+                    for(int j=0;j<12;j++) a.Beam(Wire(j/12f),Wire((j+1)/12f),.031f,.029f,0x433a35);
+                }
+                Canopy(a,At(15.2f,4.29f,-5.6f),V.right,4.93f,1.32f,0xb34923);
+                for(int i=0;i<4;i++) {
+                    float z=-7.71f+3.82f*i;
+                    var beam=At(-15.6f,3.113f,z);
+                    a.Box(beam,At(7.4f,.27f,.29f),Finish(Ground.Timber,0x735338));
+                    a.Box(beam-V.up*.163f,At(1.44f,.11f,.348f),Ink);
+                    a.Box(beam-V.up*.231f,At(1.32f,.04f,.276f),Lit(0xffdf85));
+                }
+                for(int i=0;i<2;i++)
+                    a.Box(At(6.91f+5.46f*i,i==0?2.551f:3.021f,-.1f),At(.38f,.159f,1.56f),Lit(0xffd797));
+                // The walls facing both spawns and both sides of mid give
+                // directions. Unarrowed signs identify the actual sites.
+                Plaque(a,At(-2.62f,1.91f,f.Depth>25?-17.85f:-17.84f),V.back,1,-1);
+                Plaque(a,At(2.14f,1.91f,f.Depth>25?-17.85f:-17.84f),V.back,0,1);
+                Plaque(a,At(-2.4f,1.83f,17.87f),V.forward,1,1);
+                Plaque(a,At(2.4f,1.83f,17.87f),V.forward,0,-1);
+                Plaque(a,At(0,4.48f,2.7f),V.back,0,1,.83f);
+                Plaque(a,At(0,4.48f,4),V.forward,1,1,.83f);
+                Plaque(a,At(-13.67f,4.43f,-10.25f),V.back,1);
+                Plaque(a,At(18,4.35f,-14.6f),V.back,0);
+                Plaque(a,At(-11.4f,2.13f,6.5f),V.forward,1,0,1.53f);
+                Plaque(a,At(14.03f,1.78f,8.6f),V.back,0,0,1.3f);
             }));
-            for(int i=0;i<4;i++) {
-                V loc=At((i%2==0?1:-1)*(f.Width+9),0,(i<2?1:-1)*(f.Depth+3));
-                var mast=Put(Root,Cached("Courts • sand mill",a=>{
-                    a.Tube(V.zero,V.up*12,.59f,.251f,Cream,10);
-                    for(int j=0;j<4;j++) a.Tube(V.up*(9+j*.68f),V.up*(9.3f+j*.68f),.36f,.34f,0xce4d34,10);
-                    a.Box(V.up*12,At(1.05f,1.05f,1.41f),0xe78743,.17f);
-                }),loc);
-                mast.localRotation=Quaternion.LookRotation(-loc.normalized);
-                var sails=Put(mast,Cached("Courts • painted sails",a=>{
-                    for(int j=0;j<6;j++) {
-                        var rot=Quaternion.Euler(0,0,60*j);
-                        a.Beam(V.zero,rot*(V.up*5.33f),.179f,.174f,Steel);
-                        a.Box(rot*At(.33f,3.32f,0),At(.722f,3.76f,.084f),Cream,.009f,0,0,j*60);
-                        a.Box(rot*At(.33f,4.63f,.044f),At(.722f,.41f,.057f),Red,.008f,0,0,j*60);
-                    }
-                    a.Round(V.zero,.621f,Gold,10);
-                }),At(0,12,.91f));
-                float rate=8.8f+i*1.7f;
-                movers.Add(t=>sails.localRotation=Quaternion.Euler(0,0,t*rate));
-            }
         }
     }
 }

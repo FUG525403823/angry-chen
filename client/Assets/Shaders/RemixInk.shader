@@ -145,6 +145,8 @@ Shader "Ac/RemixInk"
                 }
                 if(code>=12 && code<=27)
                     lit=SurfaceLight(code,input.positionWS,n,eye,albedo,lit);
+                if(code>=29 && code<=33)
+                    lit=CourtLight(code,input.positionWS,n,lit);
                 lit+=FlashLighting(input.positionWS,n,albedo,metal?1:0);
                 // An ordinary depth-tested rim on the visible silhouette only.
                 half3 col=lerp(lit,_SquadRim.rgb,_SquadRim.a*smoothstep(.48,.9,grazing));

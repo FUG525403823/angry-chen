@@ -344,7 +344,7 @@ for(const [key,v] of Object.entries(rules)) {
 cs += '    public static readonly string[][] Schools = {\n'+schools.map(row=>
   '        new[] { '+row.map(x=>JSON.stringify(x)).join(', ')+' },\n').join('')+'    };\n';
 // PvP solids are [centerX,centerZ,halfWidth,halfDepth,bottom,top,gradeX,gradeZ,art].
-// A paired row also has a counterpart rotated 180 degrees around the origin.
+// The central streets are shared. Only the approaches and outer blocks change size.
 const duel=d.versus;
 assert.equal(duel.arenas.length,2);
 for(const [k,v] of Object.entries(duel.settings)) {
@@ -362,19 +362,69 @@ for(const k of ['health','damage','falloffStart','falloffMin','headshot']) {
 cpp+='struct Court { float width,depth; std::span<const Volume> solids; std::span<const Vec> starts;\n'+
   '  Arena arena() const {return {width,{},{},kTravelStep,solids,depth};}\n};\n';
 cs+='    public enum Surface { '+duel.materials.join(', ')+' }\n';
+const {archSteps,archRise,springHeight,pitch:roofPitch,ridgeLimit}=duel.architecture;
+assert(Number.isInteger(archSteps) && archSteps>=4 && archSteps<=16);
+assert(springHeight>d.movement.standHeight && archRise>0 && roofPitch>0 && ridgeLimit>0);
+cs+='    public const int ArchSteps = '+archSteps+';\n'+
+    '    public const float ArchRise = '+literal(archRise)+', SpringHeight = '+literal(springHeight)+';\n';
 const fieldRows=[],stageRows=[];
 for(const [id,field] of duel.arenas.entries()) for(const size of ['large','small']) {
   const i=fieldRows.length, {bounds,starts}=field[size];
-  const all=[...field.solids];
-  for (const row of field.paired.concat(size==='large'?field.outer:[])) {
-    all.push(row,row.map((x,n)=>[0,1,6,7].includes(n)?-x:x));
+  const all=Object.values(field.core).flat().concat(Object.values(field[size].blocks).flat());
+  const {playerRadius}=d.collision;
+  for(const [j,row] of all.entries()) {
+    const [x,z,w,h,b,t,gx,gz,art]=row;
+    assert(!['Gable','Voussoir'].includes(art),'Generated solids cannot be authored directly');
+    const graded=art==='Step' || art==='Incline';
+    assert(graded ? (gx===0)!==(gz===0) && Math.abs(t-b-Math.abs(w*gx+h*gz))<.001 : gx===0 && gz===0,
+           'Invalid grade '+row);
+    if(art==='Crawl') assert(d.movement.lowHeight<=b && b<d.movement.standHeight);
+    for(const [px,pz] of starts) for(const side of [-1,1])
+      assert(b>=d.movement.standHeight || Math.abs(px*side-x)>=w+playerRadius ||
+             Math.abs(pz*side-z)>=h+playerRadius,field.name+' blocked spawn at '+row);
+    for(let k=0;k<j;k++) {
+      const [xx,zz,ww,hh,bb,tt,u,v]=all[k];
+      const overlap=Math.min(ww+w-Math.abs(xx-x),hh+h-Math.abs(zz-z),
+        Math.min(t+Math.abs(w*gx+h*gz),tt+Math.abs(ww*u+hh*v))-Math.max(b,bb));
+      assert(overlap<.0001,field.name+' overlapping solids at '+row+' and '+all[k]);
+    }
   }
+  // Expand the walkable street primitives once. Both prediction and shots
+  // use these exact volumes, including the soffit at the side of each arch.
+  for(const [x,z,w,h,b,t,gx,gz,art] of all.slice()) {
+    const rounded = n => +n.toFixed(6);
+    if(art==='Arch') {
+      const across=w>=h, radius=across?w:h, depth=Math.min(archRise,b-springHeight);
+      assert(depth>0);
+      // Sample the rendered half-ellipse at equal angles. Shorter strips
+      // near the pillars keep the error at the edge below 9 cm.
+      for(const side of [-1,1]) for(let k=0;k<archSteps;k++) {
+        const start=k*Math.PI/(archSteps*2),end=(k+1)*Math.PI/(archSteps*2);
+        const offset=side*radius*(Math.sin(start)+Math.sin(end))/2;
+        const half=rounded(radius*(Math.sin(end)-Math.sin(start))/2);
+        const drop=depth*(1-(Math.cos(start)+Math.cos(end))/2);
+        all.push([rounded(x+(across?offset:0)),rounded(z+(across?0:offset)),
+          across?half:w,across?h:half,rounded(b-drop),b,0,0,'Voussoir']);
+      }
+    }
+    if(id===1 && ((art==='Plaster' && t-b>=5 && Math.min(w,h)>=1.15) || art==='Roof')) {
+      const across=w<=h, span=Math.min(w,h), pitch=rounded(Math.min(roofPitch,ridgeLimit/span));
+      for(const side of [-1,1]) {
+        all.push([x+(across?side*w/2:0),z+(across?0:side*h/2),across?w/2:w,across?h:h/2,t,
+          rounded(t+span*pitch/2),across?-side*pitch:0,across?0:-side*pitch,'Gable']);
+      }
+    }
+  }
+  assert.equal(field.zones[0][0][0],'A');
+  assert.equal(field.zones[1][0][0],'B');
+  assert(field.zones.every(([,x,z])=>Math.abs(x)<bounds[0] && Math.abs(z)<bounds[1]));
   assert(starts.length>=4 && starts.every(([x,z])=>Math.abs(x)<bounds[0] && Math.abs(z)<bounds[1]));
   assert(starts.every((s,n)=>starts.every((p,j)=>n===j || Math.hypot(s[0]-p[0],s[1]-p[1])>1)));
   const volumes=[],boxes=[];
   for(const row of all) {
     const [x,z,w,h,b,t,gx,gz,art]=row;
     const tag=duel.materials.indexOf(art);
+    assert(row.length===9 && row.slice(0,8).every(Number.isFinite),String(row));
     assert(tag>=0 && w>0 && h>0 && b>=0 && b<t && b<=t-Math.abs(gx*w)-Math.abs(gz*h)+.001);
     assert(Math.abs(x)+w<=bounds[0]+.001 && Math.abs(z)+h<=bounds[1]+.001,field.name+' '+size+' '+row);
     const list=(...a)=>a.map(literal).join(',');

@@ -13,10 +13,10 @@ namespace Ac.Remix
         {
             bool town=field.Id==1;
             string id="Versus "+field.Id+" "+field.Depth+" ";
-            if(town) Atmosphere(0x2574ce,0xffe4bf,0xffe78d,0xb9b2cf,0xffe6b5,1.33f,0,42,115);
-            else Atmosphere(0x137cca,0xffdb9f,0xfff0c4,0xb7adc3,0xffe4b7,1.41f,0,50,127);
-            key.transform.localRotation=Quaternion.Euler(town?48:52,town?32:-28,0);
-            key.shadowStrength=town?.74f:.69f;
+            if(town) Atmosphere(0x1767bd,0xffe6c7,0xfff1b5,0xb8bcd3,0xffe4b9,1.17f,0,39,109);
+            else Atmosphere(0x1477ba,0xffdfac,0xfff5d0,0xb1b9d1,0xffedd5,1.22f,0,43,111);
+            key.transform.localRotation=Quaternion.Euler(town?48:54,town?38:-36,0);
+            key.shadowStrength=town?.84f:.81f;
             Put(Root,Cached(id+"ground",a=>CourtPaving(a,field,town)));
             Put(Root,Cached(id+"skyline",a=>CourtVista(a,field,town)),default,false);
             for(int k=0;k<4;k++) {
@@ -51,67 +51,46 @@ namespace Ac.Remix
         static void CourtPaving(Art a,Court field,bool town)
         {
             float w=field.Width,d=field.Depth;
-            a.Box(V.down*.21f,At(w*2+3,.42f,d*2+3),Finish(town?Ground.Tile:Ground.Dirt,town?0xe4b88c:0xe2aa66));
-            var rand=new System.Random(17+field.Id);
-            for(int i=0;i<620;i++) {
-                float x=(float)(rand.NextDouble()*2-1)*w,z=(float)(rand.NextDouble()*2-1)*d;
-                float q=(float)rand.NextDouble();
-                if(town) {
-                    if(i%2==0) continue;
-                    x=Mathf.Round(x*2)*.5f;z=Mathf.Round(z*3)/3;
-                    a.Box(At(x,.001f,z),At(.457f,.003f,.29f),i%3==0?0xd9ab85:0xe6c79d);
-                } else {
-                    a.Box(At(x,.001f,z),At(.047f+q*.116f,.003f,.08f+q*.16f),i%3==0?0xc89055:0xedc17a,0,0,q*185);
+            a.Box(V.down*.21f,At(w*2+2,.42f,d*2+2),
+                Finish(town?Ground.Cobbles:Ground.Sand,town?0xb39c81:0xd2aa76));
+            // Only one sheet of paving. All paint is a single sided decal,
+            // above the base and below character contact shadows.
+            for(int side=-1;side<=1;side+=2) {
+                var tint=side<0?0xb84a35:0x396c89;
+                for(int j=0;j<4;j++) {
+                    var spawn=field.Starts[j];
+                    var at=At(-side*spawn.X,.013f,-side*spawn.Z);
+                    a.Ring(at,.62f,.065f,tint,16,true);
                 }
             }
-            for(int sign=-1;sign<=1;sign+=2) {
-                int side=sign==1?0x1c74d3:0xc44135;
-                float lane=w-(town?3.32f:3.51f);
-                a.Box(At(sign*lane,.001f,0),At(town?4.15f:5.09f,.004f,2*d-.08f),
-                    Finish(town?Ground.Tile:Ground.Dirt,town?0xb5806b:0xd8a060));
-                for(int j=-1;j<=1;j+=2) {
-                    float x=lane*sign+j*(town?1.97f:2.4f);
-                    a.Box(At(x,.005f,0),At(.118f,.004f,d*2),town?0xdab195:0xf9d890);
-                    for(float z=-d+1;z<d;z+=2.42f)
-                        a.Box(At(x-j*.16f,.005f,z),At(.105f,.004f,1.05f),town?0x855750:0xc3864e);
-                }
-                for(int i=-4;i<=4;i++) for(int j=-1;j<=1;j+=2) {
-                    float z=(d-1.16f)*sign;
-                    a.Beam(At(i*1.74f,.01f,z),At(i*1.74f+j*.43f,.01f,z+sign*.39f),.133f,.008f,side);
-                }
-                a.Box(At(0,.006f,sign*(d-.19f)),At(2*w,.006f,.22f),side);
-            }
-            if(town) {
-                a.Ring(V.up*.007f,4.6f,.4f,0xa9745e,40);
-                a.Ring(V.up*.009f,4.372f,.09f,Cream,40,true);
-                a.Ring(V.up*.007f,3.64f,.25f,0x3b8991,40,true);
-                a.Box(At(10,.007f,0),At(8,.009f,12),Finish(Ground.Tile,0xe2b480));
-            } else {
-                a.Box(At(0,.005f,0),At(12,.006f,6.4f),Finish(Ground.Boardwalk,0x926451));
-                for(int x=-2;x<=2;x++) for(int j=-1;j<=1;j+=2) {
-                    a.Box(At(x*1.2f,.012f,3.15f*j),At(.72f,.007f,.146f),0xf7c53c,0,0,24);
-                }
+            for(int site=0;site<2;site++) {
+                var zone=field.Zones[site];
+                var p=At(zone.X,(!town && site==0?3:0)+.012f,zone.Z);
+                float r=town && site==1?2.48f:town?1.64f:1.47f;
+                a.Ring(p,r,.114f,site==0?0xaa4331:0x285b72,36);
+                a.Ring(p,r+.217f,.064f,0xf5dca6,26,true);
+                if(town && site==1) continue;
+                DistrictLetter(a,p,V.right,V.forward,site,.94f,site==0?0xa53725:0x214c6a);
             }
         }
 
         static void CourtVista(Art a,Court field,bool town)
         {
             var roll=new System.Random(416);
-            for(int i=0;i<48;i++) {
-                float t=360f*i/48;
-                V center=Radius(t,63+roll.Next(18));
-                float h=roll.Next(6,22);
+            for(int i=0;i<36;i++) {
+                float t=360f*i/36;
+                V center=Radius(t,72+roll.Next(17));
+                float h=roll.Next(9,23);
                 if(town) {
-                    a.Ball(center-V.up*3,At(14,h,16),i%3==0?0x527e86:0x558895,9,6);
-                    if(i%2==0) a.Ball(center*.87f-V.up*2,At(8,h*.57f,11),0x668452,8,6);
+                    a.Ball(center-V.up*4,At(18,h*1.18f,18),i%3==0?0x5d8084:0x52748a,6,5);
+                    a.Ball(center*.81f-V.up*3,At(12,h*.71f,13),i%3==2?0x637751:0x587658,6,5);
                 } else {
-                    a.Ball(center-V.up*5,At(17,h*.81f,14),i%2==0?0xc0785f:0xe19965,7,5);
-                    if(i%4==0) a.Tube(center-V.up,center+V.up*h,9,6,0xc27b5e,7);
+                    a.Ball(center-V.up*5,At(18,h*.84f,16),i%2==0?0xbc825a:0xdca36d,6,5);
+                    if(i%3==0) a.Tube(center-V.up,center+V.up*h,10,6,0xc68e6d,7);
                 }
-                if(i%5==1) for(int j=0;j<5;j++)
-                    a.Ball(center+At(j*4-8,24+roll.Next(4),0),At(6,j==2?4:2,4),Finish(Ground.Cloud,0xfff6db),10,6);
             }
         }
+
         static void BorderHomes(Art a,Court f,int edge,bool town)
         {
             bool east=edge%2==1;
@@ -119,21 +98,26 @@ namespace Ac.Remix
             V outDir=(east?V.right:V.forward)*sign;
             V line=east?V.forward:V.right;
             float half=east?f.Depth:f.Width,reach=east?f.Width:f.Depth;
-            int count=Mathf.CeilToInt(half*2/6f);
+            int count=Mathf.CeilToInt(half*2/7.35f);
             float length=half*2/count;
             var roll=new System.Random(287+edge+f.Id*197);
             for(int i=0;i<count;i++) {
                 float pos=-half+(i+.5f)*length;
-                float h=(i%3==2?2.28f:3.76f)+roll.Next(0,4)*.96f;
-                V p=outDir*(reach+1.51f)+line*pos;
-                var home=new Solid(p.x,p.z,east?1.5f:length*.5f,east?length*.5f:1.5f,0,h,0,0,Mat.Plaster);
+                float h=(i%4==2?3.04f:5.55f)+roll.Next(0,4)*.82f;
+                V p=outDir*(reach+2.19f)+line*pos;
+                var home=new Solid(p.x,p.z,east?2.18f:length*.5f,east?length*.5f:2.18f,0,h,0,0,Mat.Plaster);
                 CourtHouse(a,home,i+19*edge,town,true);
                 if(town) {
-                    if(i%2==0) Cypress(a,p+outDir*1.96f,roll.Next(6,12));
-                    if(i%3==1) TownPot(a,p+V.up*h,1.45f);
+                    for(int j=-1;j<=1;j+=2) {
+                        var c=p+line*j*length*.25f;
+                        Gable(a,new Solid(c.x,c.z,east?2.18f:length*.25f,east?length*.25f:2.18f,h,h+length*.1f,
+                            east?0:-j*.4f,east?-j*.4f:0,Mat.Gable));
+                    }
+                    if(i%2==0) Cypress(a,p+outDir*3,roll.Next(8,15));
+                    if(i%3==1) Chimney(a,p+outDir*1.21f+line*1.36f+V.up*h,2.17f);
                 } else {
-                    if(i%3==1) DesertCactus(a,p+outDir*2,5.7f);
-                    if(i%2==0) DesertCactus(a,p+V.up*h,.92f);
+                    if(i%3==1) Palm(a,p+outDir*2.83f,roll.Next(8,14));
+                    if(i%3==2) Rooftop(a,p+V.up*h,outDir,i+edge);
                 }
             }
         }
@@ -150,33 +134,47 @@ namespace Ac.Remix
         {
             float y=(s.Bottom+s.Top)*.5f,h=s.Top-s.Bottom;
             var p=At(s.X,y,s.Z);var size=At(2*s.W,h,2*s.D);
-            int stone=town?0xdfb285:0xe3a362;
+            int stone=Finish(Ground.Stucco,town?0xd9a472:0xe1b17d);
             switch(s.Art) {
+                case Mat.Arch: Archway(a,s,town);return;
+                case Mat.Voussoir: return; // The arch owns the entire curved soffit.
+                case Mat.Gable: Gable(a,s);return;
+                case Mat.Fountain: TownFountain(a,s);return;
+                case Mat.Logs: Lumber(a,s);return;
                 case Mat.Step:case Mat.Incline: CourtSlope(a,s,town);return;
                 case Mat.Van: DesertTruck(a,s);return;
                 case Mat.Barrel: TownWine(a,s);return;
                 case Mat.Planter: TownGarden(a,s);return;
                 case Mat.Gate: CourtDoor(a,s,town);return;
                 case Mat.Crate: Freight(a,s);return;
-                case Mat.Plaster: CourtHouse(a,s,index,town,false);return;
+                case Mat.Market:case Mat.Plaster: CourtHouse(a,s,index,town,false);return;
                 case Mat.Column:
                     if(town && s.Top>8) {TownTower(a,s);return;}
                     Band(a,s,s.Bottom,s.Bottom+.29f,town?0xb16c5a:0x916040,.018f,.016f);
-                    Band(a,s,s.Bottom+.29f,s.Top-.29f,town?0xe5c09a:0xd1894e,.025f);
-                    Band(a,s,s.Top-.29f,s.Top,town?0xb16c5a:0x916040,.018f,.016f);
+                    Band(a,s,s.Bottom+.29f,s.Top-.29f,Finish(Ground.Ashlar,town?0xe5c09a:0xd7ab75));
+                    Band(a,s,s.Top-.29f,s.Top,town?0xb16c5a:0x916040,0,.016f);
                     return;
                 case Mat.Crawl:
-                    a.Box(p,size,town?0xd47b55:0x20719b,.02f);
-                    for(int j=-1;j<=1;j+=2) for(int i=-2;i<=2;i++) {
-                        a.Box(p+At(i*.5f,-h*.5f+.18f,j*(s.D+.007f)),At(.26f,.25f,.015f),Gold,0,0,0,-33);
+                    Band(a,s,s.Bottom,s.Bottom+.26f,Finish(Ground.Timber,0x754830));
+                    Band(a,s,s.Bottom+.26f,s.Top,Finish(Ground.Ashlar,town?0xcc9c70:0xc79866));
+                    for(int j=-1;j<=1;j+=2) {
+                        var normal=s.W>s.D?V.forward:V.right;
+                        var tangent=V.Cross(V.up,normal);
+                        var low=p-V.up*(h*.5f-.13f)+normal*(j*(Mathf.Min(s.W,s.D)+.02f));
+                        for(int k=-1;k<=1;k++)
+                            a.Beam(low+tangent*(.4f*k-.052f)+V.up*.095f,
+                                low+tangent*(.4f*k+.052f)-V.up*.095f,.036f,.101f,0xf6c066);
                     }
                     return;
                 case Mat.Wood:case Mat.Railing:case Mat.Slab:case Mat.Tile:case Mat.Roof:
-                    int skin=s.Art==Mat.Tile || s.Art==Mat.Roof?Finish(Ground.Tile,0xb95438):
-                        s.Art==Mat.Slab && town?Finish(Ground.Boardwalk,0xb67349):Finish(Ground.Timber,town?0xa55737:0x965134);
+                    int skin=s.Art==Mat.Tile || s.Art==Mat.Roof?Finish(Ground.Pantile,0x995237):
+                        s.Art==Mat.Slab?town?Finish(Ground.Timber,0x83452a):Finish(Ground.Ashlar,0xb38a61):
+                        Finish(Ground.Timber,town?0x924031:0x825035);
                     float cap=s.Top-Mathf.Min(.11f,h*.31f);
                     Band(a,s,s.Bottom,cap,skin);
-                    Band(a,s,cap,s.Top,s.Art==Mat.Roof?0xdf8151:town?0xe0b389:0xe9ad6e,.022f,.012f);
+                    int capColor=s.Art==Mat.Roof?0xae5836:s.Art==Mat.Slab || s.Art==Mat.Wood?
+                        town?Finish(Ground.Timber,0xaa7046):Finish(Ground.Ashlar,0xccab85):town?0xc48d64:0xeec792;
+                    Band(a,s,cap,s.Top,capColor,0,.009f);
                     if(s.Art==Mat.Railing || s.Art==Mat.Wood && h>1) {
                         int n=Mathf.CeilToInt(Mathf.Max(s.W,s.D)*2);
                         for(int j=0;j<n;j++) {
@@ -187,14 +185,11 @@ namespace Ac.Remix
                     }
                     return;
                 default:
-                    int tint=s.Art==Mat.Stone?town?0xc5916f:0xf0b573:stone;
-                    if(s.Art==Mat.Stone && s.X==0 && s.Z==0 && town) {TownFountain(a,s);return;}
+                    int tint=s.Art==Mat.Stone?Finish(Ground.Ashlar,town?0xbf9573:0xcba176):stone;
                     if(h<=1.2f) {a.Box(p,size,tint,.018f);return;}
                     Band(a,s,s.Bottom,s.Bottom+.24f,0x94634c,.012f);
                     Band(a,s,s.Bottom+.24f,s.Top-.24f,tint);
-                    Band(a,s,s.Top-.24f,s.Top,0xffcf92,.018f,.012f);
-                    if(s.W>4) for(int j=-1;j<=1;j+=2)
-                        CourtBadge(a,p+At(0,.06f,j*(s.D+.025f)),j,town,Mathf.Min(1,h*.35f));
+                    Band(a,s,s.Top-.24f,s.Top,Finish(Ground.Ashlar,town?0xd4b28e:0xe6c394),0,.012f);
                     return;
             }
         }
@@ -215,9 +210,9 @@ namespace Ac.Remix
                 float stepHeight=2*(s.Top-s.Bottom)/steps;
                 for(int i=0;i<steps;i++) {
                     V foot=first+run*i;
-                    V front=foot+V.up*((i+.5f)*stepHeight);
+                    V front=foot+V.up*((i==steps-1?steps:i+.5f)*stepHeight);
                     V back=front+run,lip=front+run*.19f;
-                    V low=front-V.up*(i==0?stepHeight*.5f:stepHeight);
+                    V low=foot+V.up*(Mathf.Max(i-.5f,0)*stepHeight);
                     a.Quad(low-cross,low+cross,front+cross,front-cross,-toward,0xb07855);
                     a.Quad(front-cross,front+cross,lip+cross,lip-cross,V.up,0xe9b883);
                     a.Quad(lip-cross,lip+cross,back+cross,back-cross,V.up,i%2==0?0xd4a076:0xdba77c);
@@ -226,9 +221,14 @@ namespace Ac.Remix
                         a.Quad(foot+edge,front+edge,back+edge,foot+run+edge,edge,0xae7250);
                     }
                 }
+                // The foot of the upper deck can also be viewed from the
+                // passage behind it. Close the stair stringer at that end.
+                var end=first+run*steps;
+                var topEnd=end+V.up*(steps*stepHeight);
+                a.Quad(end-cross,topEnd-cross,topEnd+cross,end+cross,toward,Finish(Ground.Ashlar,0xae7956));
                 return;
             }
-            int top=Finish(town?Ground.Tile:Ground.Boardwalk,town?0xd59364:0xbb8052);
+            int top=Finish(town?Ground.Cobbles:Ground.Ashlar,town?0xb69a80:0xc69969);
             V Bottom(int x,int z)=>At(s.X+x*s.W,s.Bottom,s.Z+z*s.D);
             V Up(int x,int z) {
                 V p=Bottom(x,z);p.y=s.Roof(p.x,p.z);return p;
@@ -246,11 +246,6 @@ namespace Ac.Remix
             for(int i=-1;i<=1;i+=2) {
                 Wall(Bottom(i,-1),Up(i,-1),Up(i,1),Bottom(i,1),V.right*i,town?0xb57852:0x875336);
                 Wall(Bottom(-1,i),Up(-1,i),Up(1,i),Bottom(1,i),V.forward*i,town?0xce956f:0x986341);
-            }
-            const int count=14;
-            for(int i=0;i<count;i++) {
-                V plank=center+rise*((i+.5f)*2/count-1)+normal*.012f;
-                a.Beam(plank-cross,plank+cross,.052f,.016f,i%3==0?0xf5bc6a:0x825032);
             }
             for(int j=-1;j<=1;j+=2) {
                 var p=center+cross*(j*.92f)+normal*.024f;

@@ -44,6 +44,12 @@ namespace Ac.Remix
             var radar=Panel(page,-645,-302,224,238,Alpha(Dark,.88f),9).transform;
             plan=Rect(radar,"Plan",0,-10,201,201).gameObject.AddComponent<DuelMap>();
             plan.Show(s.Court,me.Height);
+            for(int k=0;k<2;k++) {
+                var site=s.Court.Zones[k];
+                var pos=plan.Position(new Point(site.X,site.Z));
+                Label(plan.transform,k==0?"A":"B",pos.x,-pos.y,16,
+                    k==0?C(0xffad7c):C(0x7cefff),22,TextAnchor.MiddleCenter,true,1.45f);
+            }
             duelLocation=Label(radar,"",0,102,18,Paper,217);
             teamPing=Mark(plan.transform,Icon.Flag,0,0,19,Sun);
             signalLife=0;
