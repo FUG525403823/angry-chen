@@ -58,7 +58,7 @@ namespace Ac.Remix
                 new Stop(15.68f,-8.45f),new Stop(12.48f,-8.45f),new Stop(12.48f,-4.44f),
                 new Stop(12.1f,2.74f,0,Step.Walk,"ground-floor",-90),
                 new Stop(12.46f,-13.79f),new Stop(-.18f,-13.79f,0,Step.Walk,"street"),
-                new Stop(-15.65f,-13.79f),new Stop(-15.65f,-4.97f),new Stop(-17.62f,-4.97f),
+                new Stop(-16.25f,-13.79f),new Stop(-16.25f,-4.97f),new Stop(-17.62f,-4.97f),
                 new Stop(-17.62f,-.87f,0,Step.Walk,"bend",39),new Stop(-15.86f,-.87f),
                 new Stop(-15.86f,7.51f,0,Step.Walk,"fountain",29),new Stop(-11.61f,7.96f),
                 new Stop(-11.61f,11.9f),new Stop(-6.65f,11.9f,0,Step.Walk,"winery",180),
