@@ -54,30 +54,31 @@ namespace Ac.Remix
         {
             float w=s.W,d=s.D,h=s.Top;
             V p=At(s.X,0,s.Z);
-            // Tight casks in a timber rack, with a solid backing and a flush lid.
-            a.Box(p+V.up*h*.5f,At(2*w,h,2*d),Finish(Ground.Timber,0x57362a),.027f);
+            // Recess the rack below the cask lids. Each stave, cap and
+            // hoop ends at a different radius or height.
+            Band(a,s,0,.09f,0x915331,.015f);
+            Band(a,s,.09f,h-.17f,Finish(Ground.Timber,0x57362a),-.06f);
+            Band(a,s,h-.17f,h-.096f,0x915331,.014f);
             int nx=Mathf.Max(1,Mathf.RoundToInt(w*2)),nz=Mathf.Max(1,Mathf.RoundToInt(d*2));
             for(int x=0;x<nx;x++) for(int z=0;z<nz;z++) {
                 float r=Mathf.Min(w/nx,d/nz);
                 V center=p+At(((x+.5f)/nx*2-1)*w,0,((z+.5f)/nz*2-1)*d);
                 a.Tube(center,center+V.up*.5f*h,r*.92f,r+.058f,Finish(Ground.Timber,0x92542e),10);
-                a.Tube(center+V.up*.5f*h,center+V.up*h,r+.058f,r*.92f,Finish(Ground.Timber,0x9e5a34),10);
-                a.Tube(center+V.up*h,center+V.up*(h+.006f),r*.826f,r*.826f,0xc47b48,10);
+                a.Tube(center+V.up*.5f*h,center+V.up*(h-.04f),r+.058f,r*.92f,Finish(Ground.Timber,0x9e5a34),10);
+                a.Tube(center+V.up*(h-.04f),center+V.up*h,r*.826f,r*.826f,0xc47b48,10);
                 for(int i=0;i<3;i++) {
                     float y=h*(.15f+.35f*i),radius=r+(i==1?.071f:.014f);
                     a.Tube(center+V.up*(y-.049f),center+V.up*(y+.049f),radius,radius,Metallic(0x3f3a44),10);
                 }
             }
-            for(int i=-1;i<=1;i+=2) a.Box(p+V.up*(h*.5f+i*(h*.5f-.045f)),
-                At(2*w+.027f,.09f,2*d+.027f),0x915331);
         }
         static void TownTower(Art a,Solid s)
         {
             var p=V.up*s.Bottom;
             float h=s.Top-s.Bottom;
-            a.Box(p+V.up*h*.5f,At(1.6f,h,1.6f),0xe19054,.031f);
+            a.Box(p+V.up*(h-.12f)*.5f,At(1.6f,h-.12f,1.6f),0xe19054,.031f);
             for(int x=-1;x<=1;x+=2) for(int z=-1;z<=1;z+=2)
-                a.Box(p+At(x*.692f,h*.5f,z*.692f),At(.248f,h,.248f),0xffd89f);
+                a.Box(p+At(x*.692f,(h-.12f)*.5f,z*.692f),At(.248f,h-.12f,.248f),0xffd89f);
             foreach(float y in new[]{1.42f,4.35f,4.71f,7.4f,8.4f}) {
                 a.Box(V.up*y,At(1.69f,.15f,1.69f),0x9d4934);
                 a.Box(V.up*(y+.114f),At(1.72f,.08f,1.72f),0xffdda6);
@@ -103,10 +104,11 @@ namespace Ac.Remix
         }
         static void TownFountain(Art a,Solid s)
         {
-            a.Box(V.up*(s.Top-.019f),At(3.4f,.039f,3.4f),Lacquer(0x31b5ca));
+            Band(a,s,0,s.Top-.15f,0xc5916f);
+            a.Box(V.up*(s.Top-.12f),At(2.92f,.06f,2.92f),Lacquer(0x31b5ca));
             for(int i=-1;i<=1;i+=2) {
-                a.Box(At(i*1.58f,1.05f,0),At(.24f,.165f,3.42f),0xffcd92,.02f);
-                a.Box(At(0,1.05f,i*1.58f),At(3.42f,.165f,.24f),0xffcd92,.02f);
+                a.Box(At(i*1.58f,s.Top-.075f,0),At(.24f,.15f,3.4f),0xffcd92,.014f);
+                a.Box(At(0,s.Top-.075f,i*1.58f),At(2.92f,.15f,.24f),0xffcd92,.014f);
                 for(int j=-2;j<=2;j++) {
                     a.Box(At(i*1.703f,.553f,.647f*j),At(.049f,.641f,.612f),0xcd976e);
                     a.Box(At(.647f*j,.553f,i*1.703f),At(.612f,.641f,.049f),0xcd976e);

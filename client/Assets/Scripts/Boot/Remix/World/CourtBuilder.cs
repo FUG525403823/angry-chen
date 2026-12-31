@@ -138,7 +138,15 @@ namespace Ac.Remix
             }
         }
 
-        static void CourtSolid(Art a,Solid s,int index,bool town)
+        // A cap is a slice of the solid, never another full box with its top
+        // at the same height. Keep trim below the exposed deck on all four sides.
+        static void Band(Art a,Solid s,float bottom,float top,int color,float lip=0,float bevel=0)
+        {
+            if(top<=bottom) return;
+            a.Box(At(s.X,(bottom+top)*.5f,s.Z),At(2*(s.W+lip),top-bottom,2*(s.D+lip)),color,bevel);
+        }
+
+        internal static void CourtSolid(Art a,Solid s,int index,bool town)
         {
             float y=(s.Bottom+s.Top)*.5f,h=s.Top-s.Bottom;
             var p=At(s.X,y,s.Z);var size=At(2*s.W,h,2*s.D);
@@ -153,9 +161,9 @@ namespace Ac.Remix
                 case Mat.Plaster: CourtHouse(a,s,index,town,false);return;
                 case Mat.Column:
                     if(town && s.Top>8) {TownTower(a,s);return;}
-                    a.Box(p,size,town?0xe5c09a:0xd1894e,.032f);
-                    for(int j=-1;j<=1;j+=2)
-                        a.Box(p+V.up*j*(h*.5f-.15f),At(size.x+.033f,.29f,size.z+.033f),town?0xb16c5a:0x916040,.016f);
+                    Band(a,s,s.Bottom,s.Bottom+.29f,town?0xb16c5a:0x916040,.018f,.016f);
+                    Band(a,s,s.Bottom+.29f,s.Top-.29f,town?0xe5c09a:0xd1894e,.025f);
+                    Band(a,s,s.Top-.29f,s.Top,town?0xb16c5a:0x916040,.018f,.016f);
                     return;
                 case Mat.Crawl:
                     a.Box(p,size,town?0xd47b55:0x20719b,.02f);
@@ -166,32 +174,60 @@ namespace Ac.Remix
                 case Mat.Wood:case Mat.Railing:case Mat.Slab:case Mat.Tile:case Mat.Roof:
                     int skin=s.Art==Mat.Tile || s.Art==Mat.Roof?Finish(Ground.Tile,0xb95438):
                         s.Art==Mat.Slab && town?Finish(Ground.Boardwalk,0xb67349):Finish(Ground.Timber,town?0xa55737:0x965134);
-                    a.Box(p,size,skin,.012f);
+                    float cap=s.Top-Mathf.Min(.11f,h*.31f);
+                    Band(a,s,s.Bottom,cap,skin);
+                    Band(a,s,cap,s.Top,s.Art==Mat.Roof?0xdf8151:town?0xe0b389:0xe9ad6e,.022f,.012f);
                     if(s.Art==Mat.Railing || s.Art==Mat.Wood && h>1) {
                         int n=Mathf.CeilToInt(Mathf.Max(s.W,s.D)*2);
                         for(int j=0;j<n;j++) {
                             var offset=s.W>s.D?At(((j+.5f)/n*2-1)*s.W,0,0):At(0,0,((j+.5f)/n*2-1)*s.D);
-                            a.Box(p+offset,s.W>s.D?At(.101f,h,size.z+.04f):At(size.x+.04f,h,.101f),0x553635);
+                            a.Box(p+offset-V.up*(s.Top-cap)*.5f,
+                                s.W>s.D?At(.101f,cap-s.Bottom,size.z+.034f):At(size.x+.034f,cap-s.Bottom,.101f),0x553635);
                         }
                     }
-                    a.Box(p+V.up*(h*.5f-.048f),At(size.x+.052f,.096f,size.z+.052f),
-                        s.Art==Mat.Roof?0xdf8151:town?0xe0b389:0xe9ad6e,.015f);
                     return;
                 default:
-                    a.Box(p,size,s.Art==Mat.Stone?town?0xc5916f:0xf0b573:stone,.018f);
+                    int tint=s.Art==Mat.Stone?town?0xc5916f:0xf0b573:stone;
                     if(s.Art==Mat.Stone && s.X==0 && s.Z==0 && town) {TownFountain(a,s);return;}
-                    if(h>1.2f) {
-                        for(int j=-1;j<=1;j+=2) {
-                            a.Box(p+V.up*j*(h*.5f-.125f),At(size.x+.026f,.24f,size.z+.026f),j<0?0x94634c:0xffcf92);
-                            if(s.W>4) CourtBadge(a,p+At(0,.06f,j*(s.D+.025f)),j,town,Mathf.Min(1,h*.35f));
-                        }
-                    }
+                    if(h<=1.2f) {a.Box(p,size,tint,.018f);return;}
+                    Band(a,s,s.Bottom,s.Bottom+.24f,0x94634c,.012f);
+                    Band(a,s,s.Bottom+.24f,s.Top-.24f,tint);
+                    Band(a,s,s.Top-.24f,s.Top,0xffcf92,.018f,.012f);
+                    if(s.W>4) for(int j=-1;j<=1;j+=2)
+                        CourtBadge(a,p+At(0,.06f,j*(s.D+.025f)),j,town,Mathf.Min(1,h*.35f));
                     return;
             }
         }
 
         static void CourtSlope(Art a,Solid s,bool town)
         {
+            // The collision surface stays continuous. A visible stair has
+            // treads and risers only, with no sloping face cutting through them.
+            bool along=s.Gz!=0;
+            V toward=along?V.forward*Mathf.Sign(s.Gz):V.right*Mathf.Sign(s.Gx);
+            V cross=along?V.right*s.W:V.forward*s.D;
+            V rise=toward*(along?s.D:s.W)+V.up*(s.Top-s.Bottom);
+            V center=At(s.X,s.Top,s.Z);
+            if(s.Art==Mat.Step) {
+                int steps=Mathf.CeilToInt((s.Top-s.Bottom)*2/.16f);
+                V first=center-rise;
+                V run=toward*(2*(along?s.D:s.W)/steps);
+                float stepHeight=2*(s.Top-s.Bottom)/steps;
+                for(int i=0;i<steps;i++) {
+                    V foot=first+run*i;
+                    V front=foot+V.up*((i+.5f)*stepHeight);
+                    V back=front+run,lip=front+run*.19f;
+                    V low=front-V.up*(i==0?stepHeight*.5f:stepHeight);
+                    a.Quad(low-cross,low+cross,front+cross,front-cross,-toward,0xb07855);
+                    a.Quad(front-cross,front+cross,lip+cross,lip-cross,V.up,0xe9b883);
+                    a.Quad(lip-cross,lip+cross,back+cross,back-cross,V.up,i%2==0?0xd4a076:0xdba77c);
+                    for(int j=-1;j<=1;j+=2) {
+                        V edge=cross*j;
+                        a.Quad(foot+edge,front+edge,back+edge,foot+run+edge,edge,0xae7250);
+                    }
+                }
+                return;
+            }
             int top=Finish(town?Ground.Tile:Ground.Boardwalk,town?0xd59364:0xbb8052);
             V Bottom(int x,int z)=>At(s.X+x*s.W,s.Bottom,s.Z+z*s.D);
             V Up(int x,int z) {
@@ -211,21 +247,13 @@ namespace Ac.Remix
                 Wall(Bottom(i,-1),Up(i,-1),Up(i,1),Bottom(i,1),V.right*i,town?0xb57852:0x875336);
                 Wall(Bottom(-1,i),Up(-1,i),Up(1,i),Bottom(1,i),V.forward*i,town?0xce956f:0x986341);
             }
-            bool along=s.Gz!=0;
-            int count=s.Art==Mat.Step?24:14;
-            V toward=along?V.forward*Mathf.Sign(s.Gz):V.right*Mathf.Sign(s.Gx);
-            V cross=along?V.right*s.W:V.forward*s.D;
-            V rise=toward*(along?s.D:s.W)+V.up*(s.Top-s.Bottom);
+            const int count=14;
             for(int i=0;i<count;i++) {
-                V center=At(s.X,s.Top,s.Z)+rise*((i+.5f)*2/count-1);
-                if(s.Art==Mat.Step) {
-                    float length=s.D*2/count;
-                    a.Box(center+V.down*.087f,At(2*s.W,.176f,length),i%2==0?0xe1ab82:0xdba37b);
-                    a.Box(center-toward*(length*.46f)-V.up*.015f,At(2*s.W,.034f,.023f),0xffce8e);
-                } else a.Beam(center-cross,center+cross,.052f,.022f,i%3==0?0xf5bc6a:0x825032);
+                V plank=center+rise*((i+.5f)*2/count-1)+normal*.012f;
+                a.Beam(plank-cross,plank+cross,.052f,.016f,i%3==0?0xf5bc6a:0x825032);
             }
             for(int j=-1;j<=1;j+=2) {
-                var p=At(s.X,s.Top,s.Z)+cross*(j*.92f);
+                var p=center+cross*(j*.92f)+normal*.024f;
                 a.Beam(p-rise,p+rise,.104f,.045f,town?0xf8ceb0:0x62403b);
             }
         }

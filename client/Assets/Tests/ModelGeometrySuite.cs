@@ -8,10 +8,60 @@ namespace Ac.Tests
     {
         public static void Register()
         {
+            SelfTest.Add("models.court_top_faces", ChecksCourtTops);
             SelfTest.Add("models.weapon_surface", ChecksWeaponSurface);
             SelfTest.Add("models.round_surfaces", ChecksRoundSurfaces);
             SelfTest.Add("models.weapon_muzzle_attachment", ChecksMuzzleAttachment);
             SelfTest.Add("models.emblem_surface_attachment", ChecksEmblemSurfaceAttachment);
+        }
+
+        // The lid and the box used to draw different materials in the same
+        // plane. Test the real meshes including their trim, not just the AABBs.
+        private static void ChecksCourtTops()
+        {
+            foreach (var court in Ac.Remix.Data.Courts)
+            for (int i = 0; i < court.Solids.Length; i++)
+            {
+                var solid = court.Solids[i];
+                if (solid.Gx != 0 || solid.Gz != 0) continue;
+                var art = new Ac.Remix.Art();
+                Ac.Remix.Scenery.CourtSolid(art, solid, i, court.Id == 1);
+                var mesh = art.Finish(court.Name + " " + solid.Art + " #" + i);
+                try
+                {
+                    var points = mesh.vertices;
+                    var triangles = mesh.triangles;
+                    var tops = new System.Collections.Generic.List<Vector2[]>();
+                    for (int n = 0; n < triangles.Length; n += 3)
+                    {
+                        var a = points[triangles[n]];
+                        var b = points[triangles[n+1]];
+                        var c = points[triangles[n+2]];
+                        if (Mathf.Abs(a.y - solid.Top) > .002f || Mathf.Abs(a.y - b.y) > .00001f ||
+                            Mathf.Abs(a.y - c.y) > .00001f || Vector3.Cross(b-a,c-a).y <= 0) continue;
+                        var face = new[] { new Vector2(a.x,a.z), new Vector2(b.x,b.z), new Vector2(c.x,c.z) };
+                        foreach (var other in tops)
+                            SelfTest.True(Separated(face, other) || Separated(other, face),
+                                "exposed top faces must not overlap", mesh.name);
+                        tops.Add(face);
+                    }
+                }
+                finally { Object.DestroyImmediate(mesh); }
+            }
+        }
+
+        // An upward triangle is clockwise in XZ. A shared edge is valid.
+        private static bool Separated(Vector2[] a, Vector2[] b)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var edge = a[(i+1)%3] - a[i];
+                var normal = new Vector2(-edge.y, edge.x).normalized;
+                if (Vector2.Dot(b[0]-a[i],normal) >= -.00001f &&
+                    Vector2.Dot(b[1]-a[i],normal) >= -.00001f &&
+                    Vector2.Dot(b[2]-a[i],normal) >= -.00001f) return true;
+            }
+            return false;
         }
 
         private static void ChecksWeaponSurface()

@@ -15,18 +15,10 @@ namespace Ac.Remix
             int shutter=town?(index%3==0?0x477b69:0x275661):0x176da4;
             float h=s.Top-s.Bottom,w=2*s.W,d=2*s.D;
             V p=At(s.X,s.Bottom,s.Z);
-            a.Box(p+V.up*h*.5f,At(w,h,d),body,.014f);
-            a.Box(p+V.up*.225f,At(w+.032f,.45f,d+.032f),dark);
-            a.Box(p+V.up*(h-.123f),At(w+.052f,.243f,d+.052f),town?0xb55439:0xffdf9e,.019f);
-            a.Box(p+V.up*(h-.353f),At(w+.042f,.079f,d+.042f),town?0x884333:0xc88752);
-            if(town) {
-                // The tile band lies entirely inside the upper edge of cover.
-                int rows=Mathf.Clamp(Mathf.RoundToInt(w*4),1,51);
-                for(int k=0;k<rows;k++) {
-                    float x=w*((k+.5f)/rows-.5f);
-                    a.Box(p+At(x,h-.057f,0),At(w/rows*.87f,.113f,d+.069f),k%4==0?0xdd7148:0xcc603e,.013f);
-                }
-            }
+            Band(a,s,s.Bottom,s.Bottom+.45f,dark,.016f);
+            Band(a,s,s.Bottom+.45f,s.Top-.265f,body);
+            Band(a,s,s.Top-.265f,s.Top-.19f,town?0x884333:0xc88752,.022f);
+            Band(a,s,s.Top-.19f,s.Top,town?0xbd5638:0xffdf9e,.036f,.012f);
             for(int face=0;face<4;++face) {
                 bool side=face%2==1;
                 int sign=face<2?1:-1;

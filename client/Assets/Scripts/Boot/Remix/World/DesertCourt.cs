@@ -23,11 +23,24 @@ namespace Ac.Remix
         {
             float h=s.Top-s.Bottom,w=s.W*2,d=s.D*2;
             V c=At(s.X,s.Bottom+h*.5f,s.Z);
-            a.Box(c,At(w,h,d),Finish(Ground.Timber,0xc77a3c),.015f);
+            // The lid terminates at the server's step height. Straps are
+            // inset into its own row so there is only one top face per texel.
+            var timber=Finish(Ground.Timber,0xc77a3c);
+            const float rim=.113f,strap=.044f,lip=.021f;
+            Band(a,s,s.Bottom,s.Bottom+rim,0x783e26,.01f,.008f);
+            Band(a,s,s.Bottom+rim,s.Top-rim,timber);
+            Band(a,s,s.Top-rim,s.Top-lip,0x783e26,.01f);
+            float last=-s.W;
+            void Lid(float x0,float x1,int color) {
+                a.Box(At(s.X+(x0+x1)*.5f,s.Top-lip*.5f,s.Z),At(x1-x0,lip,d+.02f),color);
+            }
             for(int i=-1;i<=1;i+=2) {
-                a.Box(c+V.up*i*(h*.5f-.066f),At(w+.019f,.131f,d+.016f),0x783e26,.012f);
+                float buckle=i*w*.297f;
+                Lid(last,buckle-strap,timber);
+                Lid(buckle-strap,buckle+strap,Metallic(0x354457));
+                last=buckle+strap;
                 for(int j=-1;j<=1;j+=2)
-                    a.Box(c+At(i*(s.W-.066f),0,j*(s.D-.066f)),At(.157f,h,.157f),0xf2ac5e,.013f);
+                    a.Box(c+At(i*(s.W-.066f),0,j*(s.D-.066f)),At(.157f,h-rim*2,.157f),0xf2ac5e,.013f);
                 int n=Mathf.Max(1,Mathf.RoundToInt(w/2.45f));
                 for(int j=0;j<n;j++) {
                     var mid=c+At(w*((j+.5f)/n-.5f),0,i*(s.D+.008f));
@@ -39,12 +52,11 @@ namespace Ac.Remix
                         a.Ball(label+At(k*.117f,.042f,.016f*i),At(.116f,.132f,.024f),0xfff5d6,7,4);
                     a.Ball(label+At(0,-.055f,.038f*i),At(.113f,.12f,.022f),Ink,7,4);
                 }
-                for(int j=-1;j<=1;j+=2) {
-                    a.Box(c+At(i*w*.297f,0,j*s.D),At(.068f,h,.052f),Metallic(0x354457));
-                    a.Box(c+At(i*w*.297f,h*.5f,0),At(.068f,.016f,d),Metallic(0x354457));
-                }
+                for(int j=-1;j<=1;j+=2)
+                    a.Box(c+At(buckle,-lip*.5f,j*s.D),At(2*strap,h-lip,.052f),Metallic(0x354457));
                 a.Beam(c+At(i*s.W,-h*.4f,-d*.42f),c+At(i*s.W,h*.4f,d*.42f),.056f,.156f,0x925036);
             }
+            Lid(last,s.W,timber);
         }
         // The loaded bed, covered cab and high canvas top form one full-height
         // blocker. Windows are opaque, just as the server treats them.
@@ -53,9 +65,9 @@ namespace Ac.Remix
             V c=At(s.X,0,s.Z);
             float w=s.W,d=s.D;
             int rust=0xc04c32;
-            a.Box(c+V.up*.41f,At(w*2,.82f,d*2),rust,.024f);
-            a.Box(c+V.up*1.18f,At(w*2,.8f,d*2),0x383f53,.022f);
-            a.Box(c+V.up*1.568f,At(w*2,.124f,d*2),0xe9bf8c,.036f);
+            Band(a,s,0,.80f,rust);
+            Band(a,s,.80f,1.51f,0x383f53);
+            Band(a,s,1.51f,s.Top,0xe9bf8c,.018f,.024f);
             for(int j=-1;j<=1;j+=2) {
                 a.Box(c+At(j*w,1.18f,-.94f),At(.054f,.755f,2.57f),Finish(Ground.Timber,0xb4743b));
                 for(int i=-1;i<=1;i+=2) {
