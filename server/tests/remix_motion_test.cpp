@@ -59,6 +59,8 @@ AC_TEST(remix_courts_have_safe_starts_return_routes_and_open_crossings) {
   for(std::size_t court=0;court<kCourts.size();++court) {
     const auto& layout=kCourts[court];
     const auto arena=layout.arena();
+    const float scale=layout.scale;
+    auto world=[scale](float x,float z) {return Vec{x*scale,z*scale};};
     for(const auto& start:layout.starts) for(float side:{-1.f,1.f}) {
       float floor=0,cap=0;
       AC_CHECK(arena.support(start*side,kPlayerRadius,0,kStandHeight,0,floor,cap));
@@ -73,16 +75,19 @@ AC_TEST(remix_courts_have_safe_starts_return_routes_and_open_crossings) {
     // reversible edges: a fall off a roof is not proof of an accessible exit.
     struct Node { Vec pos; float y; };
     std::vector<Node> queue;
-    std::vector<unsigned> visited(160*160);
+    const int halfX=static_cast<int>(std::ceil(layout.width*2));
+    const int halfZ=static_cast<int>(std::ceil(layout.depth*2));
+    const int stride=2*halfX+1;
+    std::vector<unsigned> visited(static_cast<std::size_t>(stride*(2*halfZ+1)));
     auto add=[&](Vec point,float y) {
-      if(std::abs(point.x)>38 || std::abs(point.z)>38) return;
-      const auto key=static_cast<int>(point.x*2+80)+160*static_cast<int>(point.z*2+80);
+      if(std::abs(point.x)>layout.width || std::abs(point.z)>layout.depth) return;
+      const auto key=static_cast<std::size_t>(std::lround(point.x*2)+halfX+stride*(std::lround(point.z*2)+halfZ));
       const auto bit=1u<<std::clamp(static_cast<int>(y*2+.5f),0,31);
       if(visited[key]&bit) return;
       visited[key]|=bit;
       queue.push_back({point,y});
     };
-    add({0,-layout.depth+3},0);
+    add({0,-layout.depth+3*scale},0);
     for(std::size_t i=0;i<queue.size();++i) {
       const auto here=queue[i];
       for(Vec delta:{Vec{.5f,0},Vec{-.5f,0},Vec{0,.5f},Vec{0,-.5f}}) {
@@ -105,43 +110,45 @@ AC_TEST(remix_courts_have_safe_starts_return_routes_and_open_crossings) {
     };
     for(auto p:layout.starts) AC_CHECK(reaches(p,0) && reaches(p*-1,0));
     const bool town=court>=2;
-    Vec crossing=town?Vec{11,1}:Vec{5.5f,0};
+    Vec crossing=town?world(11,1):world(5.5f,0);
     std::printf("COURT width=%.0f depth=%.0f connected=%zu under=%d upper=%d\n",layout.width,layout.depth,queue.size(),
                 int(reaches(crossing,0)),int(reaches(crossing,3)));
     AC_CHECK(reaches(crossing,0) && reaches(crossing,3));
     // The outer blocks seal the perimeter. Both flanks, both landmarks
     // and the lower shortcuts must instead be connected by walkable streets.
     if(town) {
-      AC_CHECK(reaches({-17.5f,0},0) && reaches({16,0},0));
-      AC_CHECK(reaches({2.5f,1.5f},0) && reaches({-14,8},0));
-      AC_CHECK(reaches({-5,4},0) && reaches({5,0},3));
+      AC_CHECK(reaches(world(-17.5f,0),0) && reaches(world(16,0),0));
+      AC_CHECK(reaches(world(2.5f,1.5f),0) && reaches(world(-14,8),0));
+      AC_CHECK(reaches(world(-5,4),0) && reaches(world(5,0),3));
     } else {
-      AC_CHECK(reaches({-16,0},0) && reaches({19,0},0));
-      AC_CHECK(reaches({14,12},3) && reaches({-15,11},0));
-      AC_CHECK(reaches({0,3.5f},0) && reaches({11,6},3));
+      AC_CHECK(reaches(world(-16,0),0) && reaches(world(19,0),0));
+      AC_CHECK(reaches(world(14,12),3) && reaches(world(-15,11),0));
+      AC_CHECK(reaches(world(0,3.5f),0) && reaches(world(11,6),3));
     }
     AC_CHECK(arena.trace(crossing,{1,0},.45f,1.55f,6.f)<.45f);
     // These positions have standing cover, but a crouching player can
     // move and fire beneath the lintel in both sized layouts.
-    const Vec low=town?Vec{15.68f,2.5f}:Vec{-11.25f,-3.72f};
+    const Vec low=town?world(15.68f,2.5f):world(-11.25f,-3.72f);
     float floor=0,head=0;
     AC_CHECK(!arena.support(low,kPlayerRadius,0,kStandHeight,0,floor,head));
     AC_CHECK(arena.support(low,kPlayerRadius,0,kLowHeight,0,floor,head) && head==1.36f);
     const Vec along=town?Vec{0,1}:Vec{1,0};
-    AC_CHECK(arena.trace(low-along,along,2,kLowEye)==2);
-    AC_CHECK(arena.trace(low-along,along,2,kStandEye)<1);
+    AC_CHECK(arena.trace(low-along*scale,along,2*scale,kLowEye)==2*scale);
+    AC_CHECK(arena.trace(low-along*scale,along,2*scale,kStandEye)<scale);
     if(town) {
       // The crown of an arch is clear, but its haunch blocks a high shot.
-      AC_CHECK(arena.trace({-5.5f,2.8f},{0,1},3,2.95f)==3);
-      AC_CHECK(arena.trace({-3.91f,2.8f},{0,1},3,2.95f)<.5f);
-      AC_CHECK(arena.trace({-2,-8.5f},{-1,0},5,7)<4);
-      AC_CHECK(arena.trace({-2,-8.5f},{-1,0},5,8)==5);
-      AC_CHECK(arena.trace({-14,8.4f},{0,1},4.7f,kLowEye)<1);
-      AC_CHECK(arena.trace({-14,8.4f},{0,1},4.7f,kStandEye)==4.7f);
+      AC_CHECK(arena.trace(world(-5.5f,2.8f),{0,1},3*scale,2.95f)==3*scale);
+      AC_CHECK(arena.trace(world(-3.91f,2.8f),{0,1},3*scale,2.95f)<.5f*scale);
+      AC_CHECK(arena.trace(world(-2,-8.5f),{-1,0},5*scale,7)<4*scale);
+      AC_CHECK(arena.trace(world(-2,-8.5f),{-1,0},5*scale,8)==5*scale);
+      // The fountain retains its physical size as the courtyard expands.
+      const auto south=world(-14,10.82f)-Vec{0,2.42f};
+      AC_CHECK(arena.trace(south,{0,1},4.7f,kLowEye)<1);
+      AC_CHECK(arena.trace(south,{0,1},4.7f,kStandEye)==4.7f);
     } else {
-      AC_CHECK(arena.trace({0,1},{0,1},4,kStandEye)==4);
-      AC_CHECK(arena.trace({1.85f,1},{0,1},4,kStandEye)<3);
-      AC_CHECK(arena.trace({2,0},{1,0},14,kStandEye)==14);
+      AC_CHECK(arena.trace(world(0,1),{0,1},4*scale,kStandEye)==4*scale);
+      AC_CHECK(arena.trace(world(1.85f,1),{0,1},4*scale,kStandEye)<3*scale);
+      AC_CHECK(arena.trace(world(2,0),{1,0},14*scale,kStandEye)==14*scale);
     }
   }
 }

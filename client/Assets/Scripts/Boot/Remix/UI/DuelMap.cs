@@ -33,9 +33,9 @@ namespace Ac.Remix
                 mesh.AddVert(new Vector3(r,b),c,Vector2.zero);
                 mesh.AddTriangle(k,k+1,k+2);mesh.AddTriangle(k,k+2,k+3);
             }
-            Box(0,0,field.Width+.29f,field.Depth+.29f,0x96b8cd);
+            Box(0,0,field.Width+.29f*field.Scale,field.Depth+.29f*field.Scale,0x96b8cd);
             Box(0,0,field.Width,field.Depth,0x344663);
-            for(int j=-1;j<=1;j+=2) Box(0,j*(field.Depth-1),field.Width,1,j<0?0xa3464a:0x3668a3);
+            for(int j=-1;j<=1;j+=2) Box(0,j*(field.Depth-field.Scale),field.Width,field.Scale,j<0?0xa3464a:0x3668a3);
             // Show the accessible floor below an arch or a balcony. Roof
             // pitches are collision shapes, never a climbable route on radar.
             for(int pass=0;pass<3;pass++) foreach(var s in field.Solids) {
@@ -48,12 +48,13 @@ namespace Ac.Remix
                 bool solid=s.Top>level*3+1.32f && !incline && !crawl && !deck;
                 if((deck?0:solid?2:1)!=pass) continue;
                 int shade=deck?0x4f6372:crawl?0x469a90:incline?0xb88552:solid?0xb7c6cf:0x7288a2;
-                Box(s.X,s.Z,Mathf.Max(.15f,s.W),Mathf.Max(.15f,s.D),shade);
+                float stroke=.15f*field.Scale;
+                Box(s.X,s.Z,Mathf.Max(stroke,s.W),Mathf.Max(stroke,s.D),shade);
                 if(!incline) continue;
                 for(int i=1;i<=3;i++) {
                     float t=(i-2)*.53f;
-                    if(s.Gx!=0) Box(s.X+t*s.W,s.Z,.15f,s.D*.65f,0xe5c389);
-                    else Box(s.X,s.Z+t*s.D,s.W*.65f,.15f,0xe5c389);
+                    if(s.Gx!=0) Box(s.X+t*s.W,s.Z,stroke,s.D*.65f,0xe5c389);
+                    else Box(s.X,s.Z+t*s.D,s.W*.65f,stroke,0xe5c389);
                 }
             }
         }

@@ -44,17 +44,19 @@ internal static class Check
     }
     // Exercise the same pursuit used by the scripted matches. Run regular
     // movement with centimetre snapshots and different command cadences.
-    static bool ReachSightLine(Court field,int red,int blue,int offset)
+    static int ReachSightLine(Court field,int red,int blue,int offset)
     {
         var spawn=field.Starts[0];
         var at=new[]{spawn,new Point(-spawn.X,-spawn.Z)};
         var view=new Point[2];var goal=new Point[2];var move=new Point[2];
         int[] next={0,0};
-        for(int tick=0;tick<11*Data.Hz;tick++) {
+        // Allow a full spawn-to-spawn sprint plus detours through the streets.
+        int limit=(int)Math.Ceiling((DuelPath.Gap(at[0],at[1])/Data.Sprint+4)*Data.Hz);
+        for(int tick=0;tick<limit;tick++) {
             if(tick%2==0) {
                 for(int i=0;i<2;i++) view[i]=new Point((float)Math.Round(at[i].X,2),(float)Math.Round(at[i].Z,2));
                 if(DuelPath.Gap(view[0],view[1])<24 &&
-                   field.Visible(view[0],Data.StandEye,view[1],Data.StandEye)) return true;
+                   field.Visible(view[0],Data.StandEye,view[1],Data.StandEye)) return tick;
                 for(int i=0;i<2;i++) if(tick>=next[i] || DuelPath.Gap(view[i],goal[i])<.6f) {
                     goal[i]=DuelPath.Route(field,view[i],view[1-i]);
                     next[i]=tick+13;
@@ -70,7 +72,7 @@ internal static class Check
                 at[i]=field.Move(at[i],move[i].X,move[i].Z,false,true,ref floor);
             }
         }
-        return false;
+        return -1;
     }
     static void Courts()
     {
@@ -90,35 +92,47 @@ internal static class Check
                 Assert(field.Support(spawn,0,Data.StandHeight,0,out _,out _),"blocked start");
                 Assert(!field.Visible(spawn,1.55f,new Point(-spawn.X,-spawn.Z),1.55f),"spawn fire");
             }
-            Point at=field.Id==0?new Point(5.5f,-12.75f):new Point(10.1f,-12.75f);
+            bool town=field.Id==1;
+            Point at=field.World(town?10.1f:5.5f,-12.75f);
+            float distance=field.World(0,-3.87f).Z-at.Z;
             float h=0;
-            for(int i=0;i<74;i++)
+            for(int i=0;i<(int)Math.Ceiling(distance/.12f);i++)
                 at=field.Move(at,0,.12f,false,true,ref h);
             Assert(Math.Abs(h-3)<.01f,"slope arrival "+field.Name);
             Assert(!field.Visible(at,1.55f,at,4.55f),"through floor");
-            bool town=field.Id==1;
-            Point crossing=town?new Point(11,1):new Point(5.5f,0);
+            Point crossing=town?field.World(11,1):field.World(5.5f,0);
             Assert(field.Area(crossing,0)==(town?"公寓一层":"吊桥下") &&
                    field.Area(crossing,3)==(town?"公寓二层":"拱廊近道"),"level callout");
-            Point low=town?new Point(15.68f,2.5f):new Point(-11.25f,-3.72f);
+            Point low=town?field.World(15.68f,2.5f):field.World(-11.25f,-3.72f);
             Assert(!field.Support(low,0,Data.StandHeight,0,out _,out _) &&
                    field.Support(low,0,Data.LowHeight,0,out _,out _),"low passage");
             if(town) {
-                Assert(field.Visible(new Point(-5.5f,2.8f),2.95f,new Point(-5.5f,5.8f),2.95f) &&
-                    !field.Visible(new Point(-3.91f,2.8f),2.95f,new Point(-3.91f,5.8f),2.95f),"arch clearance");
-                Assert(!field.Visible(new Point(-2,-8.5f),7,new Point(-7,-8.5f),7) &&
-                    field.Visible(new Point(-2,-8.5f),8,new Point(-7,-8.5f),8),"pitched roof");
+                Assert(field.Visible(field.World(-5.5f,2.8f),2.95f,field.World(-5.5f,5.8f),2.95f) &&
+                    !field.Visible(field.World(-3.91f,2.8f),2.95f,field.World(-3.91f,5.8f),2.95f),"arch clearance");
+                Assert(!field.Visible(field.World(-2,-8.5f),7,field.World(-7,-8.5f),7) &&
+                    field.Visible(field.World(-2,-8.5f),8,field.World(-7,-8.5f),8),"pitched roof");
             } else {
-                Assert(field.Visible(new Point(0,1),1.55f,new Point(0,5),1.55f) &&
-                    !field.Visible(new Point(1.85f,1),1.55f,new Point(1.85f,5),1.55f),"double doors");
+                Assert(field.Visible(field.World(0,1),1.55f,field.World(0,5),1.55f) &&
+                    !field.Visible(field.World(1.85f,1),1.55f,field.World(1.85f,5),1.55f),"double doors");
             }
         }
         int passes=0;
-        foreach(var field in Data.Courts)
+        foreach(var field in Data.Courts) {
+            var times=new float[4*4*6];
+            int count=0;
             for(int a=1;a<=4;a++) for(int b=1;b<=4;b++) for(int start=0;start<6;start++) {
-                Assert(ReachSightLine(field,a,b,start),"approach "+field.Name+" "+field.Depth+" "+a+"/"+b+"/"+start);
-                ++passes;
+                int tick=ReachSightLine(field,a,b,start);
+                Assert(tick>=0,"approach "+field.Name+" "+field.Depth+" "+a+"/"+b+"/"+start);
+                times[count++]=(float)tick/Data.Hz;
             }
+            Array.Sort(times);
+            var first=field.Starts[0];
+            Console.WriteLine("COURT map={0} size={1}x{2}m spawnGap={3:F2}m approaches={4} "+
+                "visibleWithin24m min={5:F2}s median={6:F2}s p95={7:F2}s max={8:F2}s",
+                field.Id,field.Width*2,field.Depth*2,DuelPath.Gap(first,new Point(-first.X,-first.Z)),count,
+                times[0],(times[count/2-1]+times[count/2])/2,times[(count*95+99)/100-1],times[count-1]);
+            passes+=count;
+        }
         Console.WriteLine("REMIX COURTS PASS approaches="+passes);
     }
     static void Main()

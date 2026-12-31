@@ -85,7 +85,7 @@ namespace Ac.Preview
                 btn.FlatAppearance.BorderSize=0;
                 btn.Click+=click;Controls.Add(btn);return btn;
             }
-            Caption("巷战交锋",30,17,230,48,sun,24,true);
+            Caption("长街远战",30,17,230,48,sun,24,true);
             Caption("团队击杀赛   /   1v1 – 4v4",213,27,224,36,Color.White,11,true);
             solo=Action("单人试玩",449,20,140,ink,(s,e)=>Play("127.0.0.1"));
             Caption("在可信局域网中使用，直连不加密。请勿把 UDP 8788 暴露到公网。",32,72,576,30,ink);

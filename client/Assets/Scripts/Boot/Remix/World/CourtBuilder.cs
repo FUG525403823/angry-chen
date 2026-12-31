@@ -13,8 +13,9 @@ namespace Ac.Remix
         {
             bool town=field.Id==1;
             string id="Versus "+field.Id+" "+field.Depth+" ";
-            if(town) Atmosphere(0x1767bd,0xffe6c7,0xfff1b5,0xb8bcd3,0xffe4b9,1.17f,0,39,109);
-            else Atmosphere(0x1477ba,0xffdfac,0xfff5d0,0xb1b9d1,0xffedd5,1.22f,0,43,111);
+            float scale=field.Scale;
+            if(town) Atmosphere(0x1767bd,0xffe6c7,0xfff1b5,0xb8bcd3,0xffe4b9,1.17f,0,39*scale,109*scale);
+            else Atmosphere(0x1477ba,0xffdfac,0xfff5d0,0xb1b9d1,0xffedd5,1.22f,0,43*scale,111*scale);
             key.transform.localRotation=Quaternion.Euler(town?48:54,town?38:-36,0);
             key.shadowStrength=town?.84f:.81f;
             Put(Root,Cached(id+"ground",a=>CourtPaving(a,field,town)));
@@ -32,10 +33,12 @@ namespace Ac.Remix
             }
             contact.End();
             // Cull architecture by neighbourhood. Each batch uses one material.
-            for(int z=-1;z<=1;++z) for(int x=-1;x<=1;++x) {
+            int radius=field.Small?1:2;
+            float cellX=field.Width*2/(2*radius+1),cellZ=field.Depth*2/(2*radius+1);
+            for(int z=-radius;z<=radius;++z) for(int x=-radius;x<=radius;++x) {
                 int north=z,east=x;
-                bool InBlock(Solid s)=>Mathf.Clamp(Mathf.RoundToInt(s.X/13),-1,1)==east &&
-                    Mathf.Clamp(Mathf.RoundToInt(s.Z/17),-1,1)==north;
+                bool InBlock(Solid s)=>Mathf.Clamp(Mathf.RoundToInt(s.X/cellX),-radius,radius)==east &&
+                    Mathf.Clamp(Mathf.RoundToInt(s.Z/cellZ),-radius,radius)==north;
                 if(!System.Array.Exists(field.Solids,InBlock)) continue;
                 Put(Root,Cached(id+"district "+x+" "+z,a=>{
                     for(int j=0;j<field.Solids.Length;j++) {
@@ -66,24 +69,30 @@ namespace Ac.Remix
             for(int site=0;site<2;site++) {
                 var zone=field.Zones[site];
                 var p=At(zone.X,(!town && site==0?3:0)+.012f,zone.Z);
-                float r=town && site==1?2.48f:town?1.64f:1.47f;
-                a.Ring(p,r,.114f,site==0?0xaa4331:0x285b72,36);
-                a.Ring(p,r+.217f,.064f,0xf5dca6,26,true);
+                // The fountain stays a fixed size. Painted letters on the
+                // other sites should remain legible across the wider streets.
+                float paint=Mathf.Sqrt(field.Scale);
+                float r=town && site==1?2.48f:(town?1.64f:1.47f)*paint;
+                a.Ring(p,r,.114f*paint,site==0?0xaa4331:0x285b72,36);
+                a.Ring(p,r+.217f*paint,.064f*paint,0xf5dca6,26,true);
                 if(town && site==1) continue;
-                DistrictLetter(a,p,V.right,V.forward,site,.94f,site==0?0xa53725:0x214c6a);
+                DistrictLetter(a,p,V.right,V.forward,site,.94f*paint,site==0?0xa53725:0x214c6a);
             }
         }
 
         static void CourtVista(Art a,Court field,bool town)
         {
             var roll=new System.Random(416);
-            for(int i=0;i<36;i++) {
-                float t=360f*i/36;
-                V center=Radius(t,72+roll.Next(17));
-                float h=roll.Next(9,23);
+            // Keep even the nearest foothills beyond the farthest corner.
+            float edge=Mathf.Sqrt(field.Width*field.Width+field.Depth*field.Depth);
+            int hills=Mathf.CeilToInt((edge+36)*.46f);
+            for(int i=0;i<hills;i++) {
+                float t=360f*i/hills,offset=roll.Next(17);
+                V center=Radius(t,edge+36+offset);
+                float h=roll.Next(9,23)*Mathf.Sqrt(field.Scale);
                 if(town) {
                     a.Ball(center-V.up*4,At(18,h*1.18f,18),i%3==0?0x5d8084:0x52748a,6,5);
-                    a.Ball(center*.81f-V.up*3,At(12,h*.71f,13),i%3==2?0x637751:0x587658,6,5);
+                    a.Ball(Radius(t,edge+21+offset*.6f)-V.up*3,At(12,h*.71f,13),i%3==2?0x637751:0x587658,6,5);
                 } else {
                     a.Ball(center-V.up*5,At(18,h*.84f,16),i%2==0?0xbc825a:0xdca36d,6,5);
                     if(i%3==0) a.Tube(center-V.up,center+V.up*h,10,6,0xc68e6d,7);
@@ -204,7 +213,9 @@ namespace Ac.Remix
             V rise=toward*(along?s.D:s.W)+V.up*(s.Top-s.Bottom);
             V center=At(s.X,s.Top,s.Z);
             if(s.Art==Mat.Step) {
-                int steps=Mathf.CeilToInt((s.Top-s.Bottom)*2/.16f);
+                // Preserve a human stride on a longer, shallower stair.
+                int steps=Mathf.CeilToInt(Mathf.Max((s.Top-s.Bottom)*2/.16f,
+                    2*(along?s.D:s.W)/.4f));
                 V first=center-rise;
                 V run=toward*(2*(along?s.D:s.W)/steps);
                 float stepHeight=2*(s.Top-s.Bottom)/steps;

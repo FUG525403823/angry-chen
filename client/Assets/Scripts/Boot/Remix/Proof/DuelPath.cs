@@ -10,57 +10,88 @@ namespace Ac.Remix
         uint nextPath,tap;
         Point way;
         public static float Gap(Point a,Point b) => (float)Math.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Z-b.Z)*(a.Z-b.Z));
-        public static Point Route(Court field, Point a,Point target) {
-            int X(int key)=>key%80-40;
-            int Z(int key)=>key/80-40;
-            Point At(int key)=>new Point(X(key),Z(key));
-            // Replicated positions are rounded to centimetres. A grid point
-            // exactly tangent to cover can still be several millimetres
-            // inside it on the server. Keep the fixture clear of both edges.
-            bool Free(Point p) {
-                const float margin=Data.PlayerRadius+.06f;
-                if(Math.Abs(p.X)+margin>field.Width || Math.Abs(p.Z)+margin>field.Depth) return false;
-                foreach(var s in field.Solids)
-                    if(s.Bottom<Data.StandHeight && Math.Abs(p.X-s.X)<s.W+margin &&
-                       Math.Abs(p.Z-s.Z)<s.D+margin && s.Roof(p.X,p.Z)>.001f) return false;
-                return true;
-            }
-            var path=new int[6400];
-            int[] offsets={1,-1,80,-80};
-            var todo=new Queue<int>();
-            int start=40+(int)Math.Round(a.X)+80*(40+(int)Math.Round(a.Z)),best=start;
-            path[start]=-1;todo.Enqueue(start);
-            float dist=Gap(a,target);
-            while(todo.Count>0) {
-                int at=todo.Dequeue();var p=At(at);
-                float gap=Gap(p,target);
-                if(gap<dist) {best=at;dist=gap;}
-                if(dist<1.1f) break;
-                foreach(int offset in offsets) {
-                    int k=at+offset;
-                    if(path[k]!=0 || !Free(At(k))) continue;
-                    if(!Free(new Point((X(k)+p.X)*.5f,(Z(k)+p.Z)*.5f))) continue;
-                    path[k]=at;
-                    todo.Enqueue(k);
+        // All simulated seats on a thread share each court's static edges
+        // and reuse search buffers. No map-sized allocations per pursuit.
+        [ThreadStatic] static Dictionary<Court,Grid> grids;
+        public static Point Route(Court field,Point a,Point target) {
+            if(grids==null) grids=new Dictionary<Court,Grid>();
+            if(!grids.TryGetValue(field,out var grid)) grids.Add(field,grid=new Grid(field));
+            return grid.Next(field,a,target);
+        }
+        sealed class Grid
+        {
+            readonly int halfX,halfZ,stride;
+            readonly int[] offsets,path,todo;
+            readonly byte[] exits;
+            Point At(int k)=>new Point(k%stride-halfX,k/stride-halfZ);
+            public Grid(Court field) {
+                // Border cells cannot be entered, even when the start rounds
+                // onto the last metre of the map. This also prevents row wrap.
+                halfX=(int)Math.Ceiling(field.Width)+2;
+                halfZ=(int)Math.Ceiling(field.Depth)+2;
+                stride=halfX*2+1;
+                offsets=new[]{1,-1,stride,-stride};
+                int count=stride*(halfZ*2+1);
+                path=new int[count];todo=new int[count];exits=new byte[count];
+                bool Free(Point p) {
+                    // Keep centimetre-rounded snapshots clear of cover.
+                    const float margin=Data.PlayerRadius+.06f;
+                    if(Math.Abs(p.X)+margin>field.Width || Math.Abs(p.Z)+margin>field.Depth) return false;
+                    foreach(var s in field.Solids)
+                        if(s.Bottom<Data.StandHeight && Math.Abs(p.X-s.X)<s.W+margin &&
+                           Math.Abs(p.Z-s.Z)<s.D+margin && s.Roof(p.X,p.Z)>.001f) return false;
+                    return true;
+                }
+                // Check destination and midpoint. A player whose nearest
+                // grid point is inside cover can still walk away from it.
+                for(int k=0;k<count;k++) {
+                    var dest=At(k);
+                    if(!Free(dest)) continue;
+                    for(int i=0;i<offsets.Length;i++) {
+                        int from=k-offsets[i];
+                        var p=At(from);
+                        if(Free(new Point((dest.X+p.X)*.5f,(dest.Z+p.Z)*.5f)))
+                            exits[from]|=(byte)(1<<i);
+                    }
                 }
             }
-            if(best==start) return target;
-            // Skip only corners which are clear for a standing character.
-            while(best!=start) {
-                Point b=At(best);
-                float h=0;
-                if(Gap(a,b)<4 && Gap(field.Move(a,b.X-a.X,b.Z-a.Z,false,true,ref h),b)<.06f)
-                    return b;
-                if(path[best]==start) return b;
-                best=path[best];
+            public Point Next(Court field,Point a,Point target) {
+                int x=(int)Math.Round(a.X),z=(int)Math.Round(a.Z);
+                if(Math.Abs(x)>=halfX || Math.Abs(z)>=halfZ) throw new ArgumentOutOfRangeException(nameof(a));
+                int start=halfX+x+stride*(halfZ+z),best=start;
+                Array.Clear(path,0,path.Length);
+                path[start]=-1;todo[0]=start;
+                float dist=Gap(a,target);
+                for(int first=0,count=1;first<count;first++) {
+                    int at=todo[first];
+                    float gap=Gap(At(at),target);
+                    if(gap<dist) {best=at;dist=gap;}
+                    if(dist<1.1f) break;
+                    for(int i=0;i<offsets.Length;i++) {
+                        if((exits[at]&(1<<i))==0) continue;
+                        int k=at+offsets[i];
+                        if(path[k]!=0) continue;
+                        path[k]=at;
+                        todo[count++]=k;
+                    }
+                }
+                // Skip only corners which are clear for a standing character.
+                while(best!=start) {
+                    Point b=At(best);
+                    float h=0;
+                    if(Gap(a,b)<4 && Gap(field.Move(a,b.X-a.X,b.Z-a.Z,false,true,ref h),b)<.06f)
+                        return b;
+                    if(path[best]==start) return b;
+                    best=path[best];
+                }
+                return target;
             }
-            return target;
         }
         // Hold fire until the last runner is clear of the firing line.
         // Put the two sword users on opposite ends, away from the other side.
         static readonly int[] lanes={0,-2,1,-1,3,-3,2,0};
         static Point Position(State s,int id) {
-            float z=s.Map==0?-31.5f:-28;
+            float z=s.Court.Starts[0].Z;
             return id==0?new Point(-6,z):new Point(3,z+lanes[id]*.96f);
         }
         public static bool InPosition(State s) {

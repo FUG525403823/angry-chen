@@ -41,6 +41,25 @@ void hit(Versus& r,int source,int victim,int damage) {
 }
 }
 
+AC_TEST(remix_versus_expanded_courts_and_team_waypoints) {
+  for(int map=0;map<2;map++) for(int seats:{2,4,6,8}) {
+    auto r=versus(seats,map);
+    const auto& field=r.layout();
+    const bool small=seats<=4;
+    AC_CHECK(field.width*2==(small?(map?66:69):(map?108:120)));
+    AC_CHECK(field.depth*2==(small?72:(map?132:144)));
+    // A lateral ping at the back of spawn must still reach the far exit.
+    place(r,0,{-11.f*field.scale,-field.depth+1.f},90);
+    command(r,0,Op::Ping,0,90);
+    auto side=r.players[0].side;
+    AC_CHECK(r.pings[side].life==4*kHz && !r.pings[1-side].life);
+    AC_CHECK(std::abs(r.pings[side].at.x-11.f*field.scale)<.01f);
+    r.players[0].pingLock=0;
+    place(r,0,{0,-field.depth+1.f});
+    command(r,0,Op::Ping);
+    AC_CHECK(r.pings[side].at.z<-16*field.scale);
+  }
+}
 AC_TEST(remix_versus_lobby_roles_swap_limit_and_equip) {
   Versus r;
   for(int n=0;n<7;n++) AC_CHECK(r.add("test")==n);
@@ -212,10 +231,13 @@ AC_TEST(remix_versus_real_guard_scan_slash_and_parry) {
   command(duel,1,Op::Fire,0,180);moveTime(duel);
   AC_CHECK(duel.players[0].body.hp<110);
   auto& f=duel.players[0].body;
-  duel.players[1].body.at={0,-17};f.rage=100;
+  // Straddle the south spawn wall at melee-skill range, then face the
+  // same target at the same distance on the open side of the street.
+  const float wall=-17.17f*duel.layout().scale;
+  f.at={0,wall+4};duel.players[1].body.at={0,wall-2};f.rage=100;
   command(duel,0,Op::Rage,0,180);moveTime(duel);
   AC_CHECK(duel.players[1].body.hp==150);
-  duel.players[1].body.at={0,-6};
+  duel.players[1].body.at={0,wall+10};
   duel.slash(0,f.at,{0,1},true);duel.resolve();
   AC_CHECK(duel.players[1].body.hp==150-kPvSlash);
 }
@@ -321,7 +343,9 @@ AC_TEST(remix_versus_rewind_crouched_and_airborne_targets_across_cover) {
     AC_CHECK(t.hp==20 && shooter.body.shots==2);
   }
   auto r=versus();
-  place(r,0,{-1.8f,-10},0,3);place(r,1,{-1.8f,-6},180);
+  // Aim across the low crate, keeping the shooter-to-cover distance fixed.
+  const Vec crate=Vec{-2.15f,-8}*r.layout().scale;
+  place(r,0,crate+Vec{.35f,-2},0,3);place(r,1,crate+Vec{.35f,2},180);
   auto& enemy=r.players[1];
   enemy.input.controls.held=Crouch;enemy.input.lastInput=r.now;
   moveTime(r);
@@ -334,7 +358,7 @@ AC_TEST(remix_versus_rewind_crouched_and_airborne_targets_across_cover) {
   r.skill(0,0,true);
   AC_CHECK(enemy.marked==kPvMarkTicks);
   const auto contact=enemy.contact;
-  enemy.body.at={0,-17};
+  enemy.body.at={0,-17.17f*r.layout().scale-2};
   moveTime(r,3);
   r.skill(0,180,false);
   AC_CHECK(enemy.marked==kPvMarkTicks-3 && (enemy.contact-contact).len()<.001f);
@@ -343,7 +367,8 @@ AC_TEST(remix_versus_rewind_crouched_and_airborne_targets_across_cover) {
 AC_TEST(remix_versus_apartment_floor_blocks_shots_scans_melee_and_damage) {
   for(bool upstairs:{true,false}) {
     auto room=versus(2,1);
-    place(room,0,{12,-3},0,3);place(room,1,{12,0},180);
+    const float x=12*room.layout().scale;
+    place(room,0,{x,-3},0,3);place(room,1,{x,0},180);
     auto& f=room.players[0].body;auto& t=room.players[1].body;
     (upstairs?f:t).height=3;
     moveTime(room);
@@ -351,7 +376,7 @@ AC_TEST(remix_versus_apartment_floor_blocks_shots_scans_melee_and_damage) {
     room.skill(0,0,true);
     command(room,0,Op::Fire,0,0,upstairs?-45.f:45.f);moveTime(room);
     AC_CHECK(!room.players[1].marked && t.hp==150 && f.shots==1);
-    f.at={12,-1};moveTime(room);
+    f.at={x,-1};moveTime(room);
     f.role=2;f.gun=2;f.recoil={};f.cooldown=0;
     command(room,0,Op::Fire);room.slash(0,f.at,{0,1},true);moveTime(room);
     AC_CHECK(t.hp==150 && f.shots==2 && !f.hits);

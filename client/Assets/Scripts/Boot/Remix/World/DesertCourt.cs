@@ -189,53 +189,61 @@ namespace Ac.Remix
         void DesertLife(Court f,string id)
         {
             Put(Root,Cached(id+"old city",a=>{
+                // Anchor fixtures in the same street plan as the collision
+                // volumes. Only spanning members grow with the street width.
+                float scale=f.Scale;
+                V Place(float x,float y,float z)=>XZ(f.World(x,z),y);
                 // Rooftop silhouettes remain behind the playable parapets.
                 for(int i=-1;i<=1;i+=2) {
-                    var p=At(i*(f.Width+7),0,i*13);
+                    var p=At(i*(f.Width+7),0,i*13*scale);
                     a.Tube(p,p+V.up*14.6f,2.19f,1.84f,Finish(Ground.Stucco,0xe8c28f),12);
                     a.Tube(p+V.up*12,p+V.up*12.52f,2.04f,2.56f,0xb77a4c,12);
                     a.Tube(p+V.up*14.6f,p+V.up*15.21f,2.11f,2.11f,0xf9e1b5,12);
                     a.Ball(p+V.up*15.17f,At(1.91f,2.09f,1.91f),0x2c7d82,16,8);
                     a.Tube(p+V.up*17,p+V.up*18.62f,.11f,.045f,Gold,7);
                     a.Round(p+V.up*17.63f,.27f,Gold);
-                    V dome=At(-i*7,0,i*(f.Depth+8));
+                    V dome=At(-i*7*scale,0,i*(f.Depth+8));
                     a.Tube(dome,dome+V.up*9.41f,5.2f,5.2f,0xcc9056,12);
                     a.Ball(dome+V.up*9.22f,At(5,4.16f,5),0x458b94,16,8);
                     Palm(a,dome+V.right*6,12);
                 }
-                Rooftop(a,At(-8.4f,6.25f,.4f),V.left,4);
-                Rooftop(a,At(11.1f,7.55f,-5),V.back,3);
-                Rooftop(a,At(21,7.7f,14),V.right,2);
-                Rooftop(a,At(-8,6.7f,-8.8f),V.left,1);
-                a.Beam(At(-8.4f,6.25f,1.5f),At(-8.4f,7.98f,1.5f),.116f,.116f,Steel);
-                a.Beam(At(11.1f,7.55f,-4.1f),At(11.1f,8.79f,-4.1f),.116f,.116f,Steel);
+                Rooftop(a,Place(-8.4f,6.25f,.4f),V.left,4);
+                Rooftop(a,Place(11.1f,7.55f,-5),V.back,3);
+                Rooftop(a,Place(21,7.7f,14),V.right,2);
+                Rooftop(a,Place(-8,6.7f,-8.8f),V.left,1);
+                a.Beam(Place(-8.4f,6.25f,1.5f),Place(-8.4f,7.98f,1.5f),.116f,.116f,Steel);
+                a.Beam(Place(11.1f,7.55f,-4.1f),Place(11.1f,8.79f,-4.1f),.116f,.116f,Steel);
                 for(int i=0;i<3;i++) {
-                    V Wire(float t)=>V.Lerp(At(-8.4f,7.89f-i*.21f,1.5f),At(11.1f,8.73f-i*.21f,-4.1f),t)
+                    V Wire(float t)=>V.Lerp(Place(-8.4f,7.89f-i*.21f,1.5f),Place(11.1f,8.73f-i*.21f,-4.1f),t)
                         -V.up*(.74f*Mathf.Sin(t*Mathf.PI));
                     for(int j=0;j<12;j++) a.Beam(Wire(j/12f),Wire((j+1)/12f),.031f,.029f,0x433a35);
                 }
-                Canopy(a,At(15.2f,4.29f,-5.6f),V.right,4.93f,1.32f,0xb34923);
-                for(int i=0;i<4;i++) {
-                    float z=-7.71f+3.82f*i;
-                    var beam=At(-15.6f,3.113f,z);
-                    a.Box(beam,At(7.4f,.27f,.29f),Finish(Ground.Timber,0x735338));
+                Canopy(a,Place(15.2f,4.29f,-5.6f),V.right,4.93f*scale,1.32f,0xb34923);
+                int joists=Mathf.RoundToInt(4*scale);
+                for(int i=0;i<joists;i++) {
+                    float z=-9.1f+14.55f*(i+.5f)/joists;
+                    var beam=Place(-15.6f,3.12f,z);
+                    a.Box(beam,At(7.4f*scale,.27f,.29f),Finish(Ground.Timber,0x735338));
                     a.Box(beam-V.up*.163f,At(1.44f,.11f,.348f),Ink);
                     a.Box(beam-V.up*.231f,At(1.32f,.04f,.276f),Lit(0xffdf85));
                 }
-                for(int i=0;i<2;i++)
-                    a.Box(At(6.91f+5.46f*i,i==0?2.551f:3.021f,-.1f),At(.38f,.159f,1.56f),Lit(0xffd797));
+                for(int i=-1;i<=1;i+=2) {
+                    a.Box(Place(5.7f+i*.85f,2.56f,-.1f),At(.38f,.159f,1.56f),Lit(0xffd797));
+                    a.Box(Place(11.3f+i*1.95f,3.03f,-.1f),At(.38f,.159f,1.56f),Lit(0xffd797));
+                }
                 // The walls facing both spawns and both sides of mid give
                 // directions. Unarrowed signs identify the actual sites.
-                Plaque(a,At(-2.62f,1.91f,f.Depth>25?-17.85f:-17.84f),V.back,1,-1);
-                Plaque(a,At(2.14f,1.91f,f.Depth>25?-17.85f:-17.84f),V.back,0,1);
-                Plaque(a,At(-2.4f,1.83f,17.87f),V.forward,1,1);
-                Plaque(a,At(2.4f,1.83f,17.87f),V.forward,0,-1);
-                Plaque(a,At(0,4.48f,2.7f),V.back,0,1,.83f);
-                Plaque(a,At(0,4.48f,4),V.forward,1,1,.83f);
-                Plaque(a,At(-13.67f,4.43f,-10.25f),V.back,1);
-                Plaque(a,At(18,4.35f,-14.6f),V.back,0);
-                Plaque(a,At(-11.4f,2.13f,6.5f),V.forward,1,0,1.53f);
-                Plaque(a,At(14.03f,1.78f,8.6f),V.back,0,0,1.3f);
+                float south=f.Small?-17.84f:-17.85f;
+                Plaque(a,Place(-2.62f,1.91f,south),V.back,1,-1,1.32f);
+                Plaque(a,Place(2.14f,1.91f,south),V.back,0,1,1.32f);
+                Plaque(a,Place(-2.4f,1.83f,17.87f),V.forward,1,1,1.32f);
+                Plaque(a,Place(2.4f,1.83f,17.87f),V.forward,0,-1,1.32f);
+                Plaque(a,Place(0,4.48f,2.7f),V.back,0,1,1.04f);
+                Plaque(a,Place(0,4.48f,4),V.forward,1,1,1.04f);
+                Plaque(a,Place(-13.67f,4.65f,-10.25f),V.back,1,0,1.15f);
+                Plaque(a,Place(18,4.4f,-14.6f),V.back,0,0,.94f);
+                Plaque(a,Place(-11.4f,2.13f,6.5f),V.forward,1,0,1.68f);
+                Plaque(a,Place(14.03f,1.78f,8.6f),V.back,0,0,1.42f);
             }));
         }
     }

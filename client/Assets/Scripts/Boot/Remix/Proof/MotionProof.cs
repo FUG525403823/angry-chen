@@ -83,7 +83,15 @@ namespace Ac.Remix
                 duelDone=true;Leave();Application.Quit(0);return;
             }
             var goal=path[waypoint];
-            float gap=DuelPath.Gap(me.At,goal.At);
+            Point target=s.Court.World(goal.At.X,goal.At.Z);
+            // Approach the box at the same take-off distance on every layout.
+            // Sprint and jump physics stay in metres when the streets grow.
+            if(waypoint+1<path.Length && path[waypoint+1].Move==Step.JumpBox) {
+                Point landing=path[waypoint+1].At;
+                Point top=s.Court.World(landing.X,landing.Z);
+                target=new Point(top.X+goal.At.X-landing.X,top.Z+goal.At.Z-landing.Z);
+            }
+            float gap=DuelPath.Gap(me.At,target);
             float drift=DuelPath.Gap(me.At,new Point(feet.x,feet.z));
             peakDrift=Math.Max(peakDrift,drift);
             if(s.Elapsed-entered>320 || !me.Online || me.Hp==0) {
@@ -92,7 +100,7 @@ namespace Ac.Remix
             }
             if(arrived<0 && gap<.21f) arrived=s.Elapsed;
             if(arrived<0) {
-                pose=new Sample {Yaw=(float)(Math.Atan2(goal.At.X-me.At.X,goal.At.Z-me.At.Z)*180/Math.PI),Z=1};
+                pose=new Sample {Yaw=(float)(Math.Atan2(target.X-me.At.X,target.Z-me.At.Z)*180/Math.PI),Z=1};
                 if(goal.Move==Step.EnterLow || goal.Move==Step.JumpBox) pose.Held=Held.Crouch;
                 if(goal.Move==Step.JumpBox && captured.Add("leap"+waypoint)) {
                     if(session.Press(Op.Jump,pose)) BeginJump();

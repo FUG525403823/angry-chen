@@ -119,6 +119,10 @@ namespace Ac.Remix
                 a.Box(p+V.up*y,At(1.69f,.15f,1.69f),0x9d4934);
                 a.Box(p+V.up*(y+.114f),At(1.76f,.078f,1.76f),0xffdda6);
             }
+            // The clock tower moves with the square but its footprint stays
+            // fixed. Mount each plaque on the masonry face, like the clock.
+            for(int i=-1;i<=1;i+=2)
+                Plaque(a,p+V.up*2.14f+V.forward*(i*s.D),V.forward*i,0,0,.74f);
             for(int k=0;k<4;k++) {
                 V outward=Radius(90*k,1);
                 V right=V.Cross(V.up,outward);
@@ -208,61 +212,64 @@ namespace Ac.Remix
                 }
             }
             Put(Root,Cached(id+"terraces",a=>{
-                Belfry(a,At(-14,0,field.Depth+9));
+                float scale=field.Scale;
+                V Place(float x,float y,float z)=>XZ(field.World(x,z),y);
+                Belfry(a,At(-14*scale,0,field.Depth+9));
                 for(int i=-1;i<=1;i+=2) {
-                    for(int k=0;k<6;k++)
-                        Cypress(a,At(i*(field.Width+5.61f),0,-16+k*6),9+k%3*2);
-                    for(int k=0;k<5;k++)
-                        Cypress(a,At(7+k*3.17f,0,i*(field.Depth+5.83f)),9+k%2*2);
+                    for(int k=0;k<Mathf.RoundToInt(6*scale);k++)
+                        Cypress(a,At(i*(field.Width+5.61f),0,-16*scale+k*6),9+k%3*2);
+                    for(int k=0;k<Mathf.RoundToInt(5*scale);k++)
+                        Cypress(a,At(7*scale+k*3.17f,0,i*(field.Depth+5.83f)),9+k%2*2);
                 }
-                Chimney(a,At(11.02f,6.51f,4.22f),2.83f);
-                Chimney(a,At(-16.23f,6.54f,16.34f),2.18f);
-                Chimney(a,At(-19.18f,5.42f,-9.33f),2.64f);
-                Chimney(a,At(-2.58f,5.71f,10),2.13f);
-                Laundry(a,At(13.96f,5.57f,-4.21f),At(17.66f,5.9f,-2.8f),3);
-                Laundry(a,At(13.96f,5.74f,1.6f),At(18.88f,5.21f,.31f),1);
-                Laundry(a,At(-17.58f,5.01f,-9.34f),At(-14.13f,5.36f,-11.65f),2);
-                Laundry(a,At(-3.26f,5.7f,-8.53f),At(2.87f,5.41f,-10.61f),0);
-                Canopy(a,At(-6.26f,3.45f,-11.7f),V.back,4.92f,1.46f,0x9f3f37);
-                Canopy(a,At(4.99f,3.33f,-12.72f),V.back,3.77f,1.15f,0x3d6e52);
-                Canopy(a,At(-5.51f,3.14f,13.71f),V.back,3.59f,1.12f,0x933c34);
+                Chimney(a,Place(11.02f,6.51f,4.22f),2.83f);
+                Chimney(a,Place(-16.23f,6.54f,16.34f),2.18f);
+                Chimney(a,Place(-19.18f,5.42f,-9.33f),2.64f);
+                Chimney(a,Place(-2.58f,5.71f,10),2.13f);
+                Laundry(a,Place(13.96f,5.57f,-4.21f),Place(17.66f,5.9f,-2.8f),3);
+                Laundry(a,Place(13.96f,5.74f,1.6f),Place(18.88f,5.21f,.31f),1);
+                Laundry(a,Place(-17.58f,5.01f,-9.34f),Place(-14.13f,5.36f,-11.65f),2);
+                Laundry(a,Place(-3.26f,5.7f,-8.53f),Place(2.87f,5.41f,-10.61f),0);
+                Canopy(a,Place(-6.26f,3.45f,-11.7f),V.back,4.92f*scale,1.46f,0x9f3f37);
+                Canopy(a,Place(4.99f,3.33f,-12.72f),V.back,3.77f*scale,1.15f,0x3d6e52);
+                Canopy(a,Place(-5.51f,3.14f,13.71f),V.back,3.59f*scale,1.12f,0x933c34);
+                int beams=Mathf.RoundToInt(5*scale);
                 for(int i=-1;i<=1;i+=2) {
                     // Stained timber joists demarcate the open balcony.
-                    V root=At(5.83f,6.12f,i*2.36f);
-                    a.Beam(root,root-V.right*1.88f,.149f,.216f,Finish(Ground.Timber,0x744527));
-                    a.Beam(root-V.right*1.52f,root-V.up*1.013f,.149f,.155f,0x824d32);
-                    Vine(a,root-V.right*1.72f,V.forward*i,1.17f);
-                    Vine(a,At(5.84f,6.08f,i*4.32f),V.forward*i,2.12f);
-                    TownPot(a,At(5.49f,3,i*2.22f),.87f);
-                    StreetLamp(a,At(5.96f,2.24f,i*2.47f),V.left);
-                    StreetLamp(a,At(13.64f,5,i*3.01f),V.left);
-                    StreetLamp(a,At(-8.09f,2.7f,11.83f+i*2.11f),V.left);
+                    V root=Place(5.83f,6.27f,i*2.36f);
+                    V tip=Place(4.14f,5.78f,i*2.36f);
+                    a.Beam(root,tip,.149f,.216f,Finish(Ground.Timber,0x744527));
+                    a.Beam(V.Lerp(root,tip,.89f),Place(6.03f,5.04f,i*2.36f),.149f,.155f,0x824d32);
+                    Vine(a,tip,V.forward*i,1.17f);
+                    Vine(a,Place(5.84f,6.08f,i*4.32f),V.forward*i,2.12f);
+                    TownPot(a,Place(5.49f,3,i*2.22f),.87f);
+                    StreetLamp(a,Place(6,2.24f,i*2.47f),V.left);
+                    StreetLamp(a,Place(13.6f,5,i*3.01f),V.left);
+                    StreetLamp(a,Place(-8.1f,2.7f,11.83f+i*2.11f),V.left);
                     for(int j=0;j<=1;j++) {
-                        var foot=At(10,3*j,i*4.16f);
-                        a.Box(foot+V.up*.008f,At(3.31f,.016f,2.29f),Fabric(j==1?0xa03e32:0x3b6c76));
+                        var foot=Place(10,3*j,i*4.16f);
+                        a.Box(foot+V.up*.008f,At(3.31f*scale,.016f,2.29f*scale),Fabric(j==1?0xa03e32:0x3b6c76));
                         for(int b=-1;b<=1;b+=2)
-                            a.Box(foot+At(b*1.46f,.021f,0),At(.061f,.01f,2.19f),0xe7ae71);
-                        for(int k=0;k<=4;k++) {
-                            var beam=At(10,(j==0?2.62f:6.05f)-.054f,(k+.51f)*i);
-                            a.Box(beam,At(7.32f,.108f,.135f),Finish(Ground.Timber,0x5f3c2e));
+                            a.Box(foot+At(b*1.46f*scale,.021f,0),At(.061f,.01f,2.19f*scale),0xe7ae71);
+                        for(int k=0;k<beams;k++) {
+                            var beam=Place(10,(j==0?2.62f:6.05f)-.047f,5*(k+.5f)/beams*i);
+                            a.Box(beam,At(7.32f*scale,.108f,.135f),Finish(Ground.Timber,0x5f3c2e));
                         }
                     }
                 }
-                a.Box(At(4.14f,6.11f,0),At(.18f,.21f,4.66f),Finish(Ground.Timber,0x813e29));
-                Canopy(a,At(5.845f,6.41f,0),V.left,5.18f,1.91f,0x426858);
-                for(int k=0;k<7;k++) {
-                    var p=At(15.74f+.792f*k,4.06f,6.624f);
+                a.Box(Place(4.14f,5.78f,0),At(.18f,.21f,4.72f*scale),Finish(Ground.Timber,0x813e29));
+                Canopy(a,Place(5.845f,6.41f,0),V.left,5.18f*scale,1.91f*scale,0x426858);
+                int vines=Mathf.RoundToInt(6*scale);
+                for(int k=0;k<=vines;k++) {
+                    var p=Place(15.74f+4.752f*k/vines,4.06f,6.68f);
                     Vine(a,p,V.right,k%2==0?1.18f:.67f);
                 }
-                Plaque(a,At(-2.68f,1.91f,-17.92f),V.back,1,-1);
-                Plaque(a,At(2.59f,1.91f,-17.92f),V.back,0,1);
-                Plaque(a,At(-2.1f,1.93f,18.36f),V.forward,1,1);
-                Plaque(a,At(3.21f,1.93f,18.36f),V.forward,0,-1);
-                Plaque(a,At(-4.92f,1.92f,-1.95f),V.back,0,1,.89f);
-                Plaque(a,At(-15.22f,1.79f,-4.24f),V.back,1,0,.86f);
-                Plaque(a,At(-19.05f,1.86f,8.45f),V.back,1,0,1.18f);
-                Plaque(a,At(0,1.91f,2.29f),V.back,0,0,.87f);
-                Plaque(a,At(0,1.91f,3.89f),V.forward,0,0,.87f);
+                Plaque(a,Place(-2.68f,1.91f,-17.92f),V.back,1,-1,1.32f);
+                Plaque(a,Place(2.59f,1.91f,-17.92f),V.back,0,1,1.32f);
+                Plaque(a,Place(-2.1f,1.93f,18.36f),V.forward,1,1,1.32f);
+                Plaque(a,Place(3.21f,1.93f,18.36f),V.forward,0,-1,1.32f);
+                Plaque(a,Place(-4.92f,1.92f,-1.95f),V.back,0,1,1.12f);
+                Plaque(a,Place(-15.22f,1.79f,-4.24f),V.back,1,0,1.03f);
+                Plaque(a,Place(-19.05f,1.86f,8.45f),V.back,1,0,1.42f);
             }));
         }
     }

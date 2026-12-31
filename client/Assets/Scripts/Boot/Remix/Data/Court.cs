@@ -40,15 +40,21 @@ namespace Ac.Remix
     {
         public readonly int Id;
         public readonly string Name,Hint;
-        public readonly float Width,Depth;
+        public readonly float Width,Depth,Scale;
+        public readonly bool Small;
         public readonly Solid[] Solids;
         public readonly Point[] Starts;
         public readonly Zone[] Zones;
-        public Court(int id,string name,string hint,float width,float depth,Solid[] solids,Point[] starts,Zone[] zones)
-        { Id=id;Name=name;Hint=hint;Width=width;Depth=depth;Solids=solids;Starts=starts;Zones=zones; }
+        public Court(int id,string name,string hint,float width,float depth,float scale,bool small,
+                     Solid[] solids,Point[] starts,Zone[] zones)
+        { Id=id;Name=name;Hint=hint;Width=width;Depth=depth;Scale=scale;Small=small;Solids=solids;Starts=starts;Zones=zones; }
 
-        public string Area(Point at,float y) {
-            if(Math.Abs(at.X)<9.5f && Math.Abs(at.Z)>Depth-(Depth>25?7.7f:5.5f))
+        public Point World(float x,float z) => new Point(x*Scale,z*Scale);
+
+        public string Area(Point position,float y) {
+            // Named passage boundaries use the street plan. Heights remain in metres.
+            var at=new Point(position.X/Scale,position.Z/Scale);
+            if(Math.Abs(at.X)<9.5f && Math.Abs(at.Z)>Depth/Scale-(Small?5.5f:7.7f))
                 return Id==0?(at.Z<0?"南集市营地":"北城营地"):(at.Z<0?"橙瓦门廊":"蓝藤门廊");
             if(Id==0) {
                 if(at.X>=-19.3f && at.X<=-11.9f && at.Z>=-9.1f && at.Z<5.45f) return "西地道";
@@ -68,7 +74,7 @@ namespace Ac.Remix
             float best=float.MaxValue;
             string found=Name;
             foreach(var zone in Zones) {
-                float x=zone.X-at.X,z=zone.Z-at.Z,d=x*x+z*z;
+                float x=zone.X-position.X,z=zone.Z-position.Z,d=x*x+z*z;
                 if(d<best) {best=d;found=zone.Name;}
             }
             return found;

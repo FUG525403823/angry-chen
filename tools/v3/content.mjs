@@ -359,7 +359,7 @@ for(const k of ['health','damage','falloffStart','falloffMin','headshot']) {
   cpp+='inline constexpr std::array<'+type+','+v.length+'> kPv'+cap(k)+'{'+v.map(literal).join(',')+'};\n';
   cs+='    public static readonly '+type+'[] Pv'+cap(k)+'={'+v.map(literal).join(',')+'};\n';
 }
-cpp+='struct Court { float width,depth; std::span<const Volume> solids; std::span<const Vec> starts;\n'+
+cpp+='struct Court { float width,depth,scale; std::span<const Volume> solids; std::span<const Vec> starts;\n'+
   '  Arena arena() const {return {width,{},{},kTravelStep,solids,depth};}\n};\n';
 cs+='    public enum Surface { '+duel.materials.join(', ')+' }\n';
 const {archSteps,archRise,springHeight,pitch:roofPitch,ridgeLimit}=duel.architecture;
@@ -368,9 +368,32 @@ assert(springHeight>d.movement.standHeight && archRise>0 && roofPitch>0 && ridge
 cs+='    public const int ArchSteps = '+archSteps+';\n'+
     '    public const float ArchRise = '+literal(archRise)+', SpringHeight = '+literal(springHeight)+';\n';
 const fieldRows=[],stageRows=[];
+const rounded = n => +n.toFixed(6);
+// Streets expand in plan view only. Keep loose cover and landmark props at
+// human scale. An upper crate moves with the crate beneath it, offset intact.
+const fixedCover=new Set(['Crate','Van','Barrel','Planter','Logs','Fountain']);
+function placeBlocks(rows,scale) {
+  return rows.map(([x,z,w,h,b,t,gx,gz,art]) => {
+    let cx=x,cz=z;
+    if(art==='Crate' && b>0) {
+      const under=rows.find(([u,v,a,d,,top,,,kind])=>kind==='Crate' && b===top &&
+          Math.abs(x-u)+w<=a+.0001 && Math.abs(z-v)+h<=d+.0001);
+      if(under) [cx,cz]=under;
+    }
+    const prop=fixedCover.has(art) || (art==='Wood' && b===0) || (art==='Column' && t>8);
+    const size=prop?1:scale;
+    return [rounded(x+cx*(scale-1)),rounded(z+cz*(scale-1)),rounded(w*size),rounded(h*size),
+            b,t,rounded(gx/size),rounded(gz/size),art];
+  });
+}
+assert(duel.scales.large>duel.scales.small && duel.scales.small>=1);
 for(const [id,field] of duel.arenas.entries()) for(const size of ['large','small']) {
-  const i=fieldRows.length, {bounds,starts}=field[size];
-  const all=Object.values(field.core).flat().concat(Object.values(field[size].blocks).flat());
+  const i=fieldRows.length, scale=duel.scales[size];
+  const project=([x,z])=>[rounded(x*scale),rounded(z*scale)];
+  const bounds=project(field[size].bounds),starts=field[size].starts.map(project);
+  const zones=field.zones.map(([name,x,z])=>[name,...project([x,z])]);
+  assert(bounds.every(n=>n>0 && n*100<32767),'Court exceeds signed centimetre range');
+  const all=placeBlocks(Object.values(field.core).flat().concat(Object.values(field[size].blocks).flat()),scale);
   const {playerRadius}=d.collision;
   for(const [j,row] of all.entries()) {
     const [x,z,w,h,b,t,gx,gz,art]=row;
@@ -392,7 +415,6 @@ for(const [id,field] of duel.arenas.entries()) for(const size of ['large','small
   // Expand the walkable street primitives once. Both prediction and shots
   // use these exact volumes, including the soffit at the side of each arch.
   for(const [x,z,w,h,b,t,gx,gz,art] of all.slice()) {
-    const rounded = n => +n.toFixed(6);
     if(art==='Arch') {
       const across=w>=h, radius=across?w:h, depth=Math.min(archRise,b-springHeight);
       assert(depth>0);
@@ -407,8 +429,8 @@ for(const [id,field] of duel.arenas.entries()) for(const size of ['large','small
           across?half:w,across?h:half,rounded(b-drop),b,0,0,'Voussoir']);
       }
     }
-    if(id===1 && ((art==='Plaster' && t-b>=5 && Math.min(w,h)>=1.15) || art==='Roof')) {
-      const across=w<=h, span=Math.min(w,h), pitch=rounded(Math.min(roofPitch,ridgeLimit/span));
+    if(id===1 && ((art==='Plaster' && t-b>=5 && Math.min(w,h)>=1.15*scale) || art==='Roof')) {
+      const across=w<=h, span=Math.min(w,h), pitch=rounded(Math.min(roofPitch/scale,ridgeLimit/span));
       for(const side of [-1,1]) {
         all.push([x+(across?side*w/2:0),z+(across?0:side*h/2),across?w/2:w,across?h:h/2,t,
           rounded(t+span*pitch/2),across?-side*pitch:0,across?0:-side*pitch,'Gable']);
@@ -417,7 +439,7 @@ for(const [id,field] of duel.arenas.entries()) for(const size of ['large','small
   }
   assert.equal(field.zones[0][0][0],'A');
   assert.equal(field.zones[1][0][0],'B');
-  assert(field.zones.every(([,x,z])=>Math.abs(x)<bounds[0] && Math.abs(z)<bounds[1]));
+  assert(zones.every(([,x,z])=>Math.abs(x)<bounds[0] && Math.abs(z)<bounds[1]));
   assert(starts.length>=4 && starts.every(([x,z])=>Math.abs(x)<bounds[0] && Math.abs(z)<bounds[1]));
   assert(starts.every((s,n)=>starts.every((p,j)=>n===j || Math.hypot(s[0]-p[0],s[1]-p[1])>1)));
   const volumes=[],boxes=[];
@@ -433,10 +455,11 @@ for(const [id,field] of duel.arenas.entries()) for(const size of ['large','small
   }
   cpp+='inline constexpr std::array<Volume,'+all.length+'> kSolidsPv'+i+'{{\n'+volumes.join(',\n')+'\n}};\n';
   cpp+='inline constexpr std::array<Vec,'+starts.length+'> kStartsPv'+i+'{{'+starts.map(a=>'{'+a.map(literal)+'}').join(',')+'}};\n';
-  fieldRows.push('  {'+bounds+',kSolidsPv'+i+',kStartsPv'+i+'}');
-  stageRows.push('        new Court('+id+','+JSON.stringify(field.name)+','+JSON.stringify(field.hint)+','+bounds+',new Solid[]{\n'+
+  const dimensions=[...bounds,scale].map(literal).join(',');
+  fieldRows.push('  {'+dimensions+',kSolidsPv'+i+',kStartsPv'+i+'}');
+  stageRows.push('        new Court('+id+','+JSON.stringify(field.name)+','+JSON.stringify(field.hint)+','+dimensions+','+(size==='small')+',new Solid[]{\n'+
     boxes.join(',\n')+'\n        },new Point[]{'+starts.map(a=>'new Point('+a.map(literal)+')').join(',')+'},new Zone[]{\n'+
-    field.zones.map(([name,x,z])=>'            new Zone('+JSON.stringify(name)+','+literal(x)+','+literal(z)+')').join(',\n')+'\n        })');
+    zones.map(([name,x,z])=>'            new Zone('+JSON.stringify(name)+','+literal(x)+','+literal(z)+')').join(',\n')+'\n        })');
 }
 cpp+='inline constexpr std::array<Court,4> kCourts{{\n'+fieldRows.join(',\n')+'\n}};\n';
 cs+='    public static readonly Court[] Courts={\n'+stageRows.join(',\n')+'\n    };\n';

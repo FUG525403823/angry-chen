@@ -35,21 +35,31 @@ namespace Ac.Remix
                 V home=p+normal*limit;
                 void Trim(V at,float length,float height,float thickness,int tint) =>
                     a.Box(at,side?At(thickness,height,length):At(length,height,thickness),tint);
-                bool depot=!border && !side && s.Bottom==0 && span>=14 && Mathf.Abs(s.Z)>20 && sign*s.Z>0;
+                // Both spawn halls straddle the centre line and are shallow.
+                // Street-facing houses can now exceed the old width threshold.
+                bool depot=!border && !side && s.Bottom==0 && Mathf.Abs(s.X)<s.W &&
+                    s.D<s.W*.25f && sign*s.Z>0;
                 bool bazaar=s.Art==Mat.Market && !side && sign<0;
                 if(bazaar) {
                     int pattern=home.z>0?1:home.x<0?0:2;
-                    Souk(a,home,span,pattern);
-                    Canopy(a,home+V.up*3.84f,normal,span-.21f,1.48f,
-                        pattern==0?0x297278:pattern==1?0xb54c35:0x306987);
+                    // Keep individual shop fronts and their wares at street scale.
+                    int shops=Mathf.Max(1,Mathf.RoundToInt(span/6.2f));
+                    float width=span/shops;
+                    for(int shop=0;shop<shops;shop++) {
+                        V door=home+across*((shop+.5f)*width-span*.5f);
+                        int style=(pattern+shop)%3;
+                        Souk(a,door,width,style);
+                        Canopy(a,door+V.up*3.84f,normal,width-.21f,1.48f,
+                            style==0?0x297278:style==1?0xb54c35:0x306987);
+                    }
                 }
                 if(depot) {
                     // Keep both exits readable from all four initial positions.
-                    Trim(home+V.up*1.87f+normal*.012f,span-.16f,1.97f,.024f,
+                    Trim(home+V.up*1.87f+normal*.012f,span-.16f,2.03f,.024f,
                         Finish(Ground.Stucco,town?0xc68f60:0xb78658));
                     for(int n=-1;n<=1;n+=2) {
                         var at=home+V.right*(n*span*.237f)+V.up*1.84f+normal*.021f;
-                        Plaque(a,at,normal,n==1?0:1,-sign*n,1.08f);
+                        Plaque(a,at,normal,n==1?0:1,-sign*n,Mathf.Clamp(span/22,1.08f,1.28f));
                         StreetLamp(a,at+V.up*1.38f,normal);
                     }
                 }
@@ -203,12 +213,14 @@ namespace Ac.Remix
                 V Edge(float t,float offset) =>middle+line*(Mathf.Sin(t)*(radius+offset))+
                     V.up*(Mathf.Cos(t)*(rise+offset));
                 // The keystone and voussoirs sit just ahead of the masonry.
-                for(int i=0;i<15;i++) {
-                    float a0=(i/15f-.5f)*Mathf.PI+.004f;
-                    float a1=((i+1)/15f-.5f)*Mathf.PI-.004f;
-                    float rim=i==7?.476f:.354f;
+                int stones=2*Mathf.Max(7,Mathf.CeilToInt(radius*2.6f))+1;
+                for(int i=0;i<stones;i++) {
+                    float a0=(i/(float)stones-.5f)*Mathf.PI+.004f;
+                    float a1=((i+1)/(float)stones-.5f)*Mathf.PI-.004f;
+                    bool key=i==stones/2;
+                    float rim=key?.476f:.354f;
                     a.Quad(Edge(a0,0),Edge(a1,0),Edge(a1,rim),Edge(a0,rim),n,
-                        i==7?0xffdeaa:i%2==0?0xe6bf92:0xce9f73);
+                        key?0xffdeaa:i%2==0?0xe6bf92:0xce9f73);
                 }
                 for(int j=-1;j<=1;j+=2) {
                     V foot=middle+line*(j*(radius+.173f));

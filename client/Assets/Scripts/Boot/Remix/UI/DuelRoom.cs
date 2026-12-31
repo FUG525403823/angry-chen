@@ -130,7 +130,7 @@ namespace Ac.Remix
                 courtPick[id].targetGraphic.color=id==s.Map?C(0x197764):Slate;
             }
             var field=Data.Courts[s.Map*2+(small?1:0)];
-            duelMap.text=(small?"小图":"全图")+"   /   "+field.Hint;
+            duelMap.text=(field.Small?"小图  ":"全图  ")+(field.Width*2)+"×"+(field.Depth*2)+" 米   /   "+field.Hint;
             bool full=s.CountSide(opposite)>=4,saturated=s.CountSide(opposite,me.Role)>=2;
             switchSide.interactable=!locked && (me.Swap>=0 || (!full && !saturated));
             switchText.text=me.Swap>=0?"撤销互换邀请":full?"满队可邀请互换":saturated?"对面同职业已满":"加入"+SideText(opposite);

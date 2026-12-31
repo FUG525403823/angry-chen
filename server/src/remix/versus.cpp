@@ -118,7 +118,7 @@ void Versus::action(int slot,const Action& a) {
   if(a.op==Op::Ping && p.pingLock==0) {
     const auto dir=forward(a.yaw);
     const float slope=std::tan(a.pitch*kRad);
-    float d=arena().trace(f.at,dir,22,f.eye(),slope);
+    float d=arena().trace(f.at,dir,22.f*layout().scale,f.eye(),slope);
     if(slope<0) d=std::min(d,-f.eye()/slope);
     Vec pos=f.at+dir*d;
     pos.x=std::clamp(pos.x,-layout().width,layout().width);
